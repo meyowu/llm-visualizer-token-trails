@@ -18,6 +18,9 @@ export class Stage {
   private zoomBtn: HTMLButtonElement
   /** On narrow screens: true shows the drawing at full size (scrolls), false scales it to fit. */
   private full = false
+  private life = new AbortController()
+  /** Aborted by destroy(): listeners outside the page's own elements (document, matchMedia) pass it, so a left page is let go. */
+  readonly signal = this.life.signal
 
   constructor(private host: HTMLElement, private minW: number, private minH: number, label: string) {
     this.scroll = document.createElement('div')
@@ -67,7 +70,7 @@ export class Stage {
   /** Re-render at the new resolution when the window moves to a screen with another pixel ratio. */
   private watchDpr() {
     const mq = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
-    mq.addEventListener('change', () => { if (this.host.isConnected) { this.resize(); this.watchDpr() } }, { once: true })
+    mq.addEventListener('change', () => { if (this.host.isConnected) { this.resize(); this.watchDpr() } }, { once: true, signal: this.signal })
   }
 
   /** Fade the edge the drawing continues past, while it scrolls sideways. */
@@ -95,6 +98,7 @@ export class Stage {
 
   destroy() {
     this.ro.disconnect()
+    this.life.abort()
   }
 }
 

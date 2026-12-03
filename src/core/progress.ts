@@ -8,10 +8,11 @@ import { pref } from './prefs'
 type Seen = Record<string, { steps: string[]; of: number }>
 const read = (): Seen => { try { return JSON.parse(pref.get('seen') ?? '{}') } catch { return {} } }
 
-/** Record that a page's step was reached; `of` is how many steps the page has. */
-export function markSeen(route: string, phase: string, of: number) {
-  const s = read(), e = s[route] ?? { steps: [], of }
-  if (!e.steps.includes(phase) || e.of !== of) { s[route] = { steps: [...new Set([...e.steps, phase])], of }; pref.set('seen', JSON.stringify(s)) }
+/** Record that a page's step was reached; `ids` are the page's steps (another page's, stored by an older version, are dropped). */
+export function markSeen(route: string, phase: string, ids: string[]) {
+  const s = read(), of = ids.length, e = s[route] ?? { steps: [], of }
+  const steps = [...new Set([...e.steps, phase])].filter((x) => ids.includes(x))
+  if (steps.join() !== e.steps.join() || e.of !== of) { s[route] = { steps, of }; pref.set('seen', JSON.stringify(s)) }
   pref.set('last', JSON.stringify({ route, phase }))
 }
 /** How far the reader got on a page: steps seen and steps in all (0 of 0 if never opened). */

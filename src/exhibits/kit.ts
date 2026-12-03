@@ -166,7 +166,7 @@ export function mountExhibit(root: HTMLElement, nav: Nav, o: ExhibitOptions): ()
   })
   stage.canvas.addEventListener('click', (e) => {
     const hit = pillAt(e)
-    if (hit) player.t = player.start(hit.phase) + 0.001
+    if (hit) player.seek(player.start(hit.phase) + 0.001)
   })
 
   if (reduced && player.t === 0) player.t = player.start(o.still[0]) + o.still[1]

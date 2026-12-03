@@ -34,8 +34,8 @@ const hex2 = (b: number) => b.toString(16).toUpperCase().padStart(2, '0')
 interface Fired { piece: number; step: number }
 
 let merges: Promise<Gpt2Bpe> | null = null
-/** GPT-2's merges.txt (456 KB) is loaded on first use of this page. */
-const loadBpe = () => (merges ??= import('../../lib/gpt2/merges.txt?raw').then((m) => new Gpt2Bpe(m.default)))
+/** GPT-2's merges.txt (456 KB) is loaded on first use of this page; a failed fetch is tried again on the next visit. */
+const loadBpe = () => (merges ??= import('../../lib/gpt2/merges.txt?raw').then((m) => new Gpt2Bpe(m.default), (err) => { merges = null; throw err }))
 
 export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
   const reduced = reducedMotion()

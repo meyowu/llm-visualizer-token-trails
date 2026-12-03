@@ -45,7 +45,8 @@ const sci = (v: number) => { const e = Math.floor(Math.log10(v)); return `10${[.
 
 let bpe: Gpt2Bpe | null = null
 let loading: Promise<void> | null = null
-const loadBpe = () => (loading ??= import('../../lib/gpt2/merges.txt?raw').then((m) => { bpe = new Gpt2Bpe(m.default) }))
+// a failed fetch is tried again on the next visit
+const loadBpe = () => (loading ??= import('../../lib/gpt2/merges.txt?raw').then((m) => { bpe = new Gpt2Bpe(m.default) }, (err) => { loading = null; throw err }))
 
 const COMPARE: Record<string, [string, string]> = {
   size: ['the loss being measured', 'training/loss?phase=loss'],

@@ -50,7 +50,9 @@ const answered = (c: Check) => { try { return !!JSON.parse(pref.get('checks') ??
 
 /** The phase the next Player should open on, set by the router from a link like #/anatomy/unembed?phase=sample. */
 let pendingPhase: string | null = null
-export const openAtPhase = (id: string | null) => { pendingPhase = id }
+/** While a page mounts: the route of the page before it (itself after a language switch). */
+export const arrival = { from: null as string | null }
+export const openAtPhase = (id: string | null, from: string | null = null) => { pendingPhase = id; arrival.from = from }
 
 /**
  * Owns the phase timeline of one exhibit: time, play/pause, step buttons, speed, pacing, the
@@ -93,6 +95,8 @@ export class Player {
   private nextBtn: HTMLButtonElement
   private icon: SVGPathElement
   private offKeys: () => void
+  /** The page this player was mounted on: the address may name the next one while that one's code loads. */
+  private route = readAddress().route
 
   constructor(phases: Phase[], controls: HTMLElement, opts: { playing?: boolean } = {}) {
     let acc = 0
@@ -136,7 +140,7 @@ export class Player {
       const short = tr(p.short ?? p.name).replace(/_/g, ' '), full = tr(p.name).replace(/_/g, ' ')
       b.setAttribute('aria-label', short === full ? full : `${short}: ${full}`)
       b.title = full
-      b.addEventListener('click', (e) => { if (e.detail === 0) this.t = p.start + 0.001 })
+      b.addEventListener('click', (e) => { if (e.detail === 0) this.seek(p.start + 0.001) })
       tl.appendChild(b)
       this.segs.push({ el: b, fill: b.querySelector('.fill') as HTMLElement })
     })
@@ -144,7 +148,7 @@ export class Player {
     let dragging = false, wasPlaying = false
     tl.addEventListener('pointerdown', (e) => {
       const seg = (e.target as HTMLElement).closest('.seg'), lbl = (e.target as HTMLElement).closest('.lbl')
-      if (lbl && seg) { const p = this.phases[this.segs.findIndex((s) => s.el === seg)]; this.setHeld(false); this.t = p.start + 0.001; return }
+      if (lbl && seg) { const p = this.phases[this.segs.findIndex((s) => s.el === seg)]; this.seek(p.start + 0.001); return }
       dragging = true; wasPlaying = this.playing; this.setPlaying(false)
       tl.setPointerCapture(e.pointerId); this.seekFromX(e.clientX)
     })
@@ -211,7 +215,7 @@ export class Player {
       pendingPhase = null
     }
     // clicking the current page in the rail starts it over
-    controls.closest('.view')?.addEventListener('tt-restart', () => { this.card.hidden = true; this.setHeld(false); this.t = 0; this.setPlaying(true) })
+    controls.closest('.view')?.addEventListener('tt-restart', () => { this.card.hidden = true; this.seek(0); this.setPlaying(true) })
 
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName
@@ -220,7 +224,7 @@ export class Player {
       else if (e.key === 'ArrowRight') { e.preventDefault(); this.step(1) }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); this.step(-1) }
       // , and . nudge time while paused, for a frame-by-frame look
-      else if ((e.key === ',' || e.key === '.') && !this.playing) { this.setHeld(false); this.t = clamp(this.t + (e.key === '.' ? 0.1 : -0.1), 0, this.total - 0.001) }
+      else if ((e.key === ',' || e.key === '.') && !this.playing) this.seek(clamp(this.t + (e.key === '.' ? 0.1 : -0.1), 0, this.total - 0.001))
     }
     document.addEventListener('keydown', onKey)
     this.offKeys = () => document.removeEventListener('keydown', onKey)
@@ -262,6 +266,15 @@ export class Player {
   /** Captions are announced when the reader is in charge (paused, or stepping), not during Auto playback. */
   private syncLive() {
     this.btn.closest('.view')?.querySelector('.caption')?.setAttribute('aria-live', this.playing && !this.guided ? 'off' : 'polite')
+  }
+
+  /**
+   * Move to time t (a step's label, Replay, a pill on the canvas). A hold at the end of a step is let go, or the next
+   * Play would jump past the step just chosen.
+   */
+  seek(t: number) {
+    this.setHeld(false)
+    this.t = t
   }
 
   private setHeld(v: boolean) {
@@ -351,9 +364,9 @@ export class Player {
 
   /** Keep the address pointing at the current step, so a copied link opens here. */
   private linkPhase(id: string) {
-    if (!this.btn.isConnected || this.btn.closest('.leaving')) return
-    setParams({ phase: id })
-    markSeen(readAddress().route, id, this.phases.length)
+    if (!this.btn.isConnected || this.btn.closest('.leaving') || readAddress().route !== this.route) return
+    setParams({ phase: id }, this.route)
+    markSeen(this.route, id, this.phases.map((p) => p.id))
   }
 
   /** Show a question card; playback waits until it is answered or skipped. */
@@ -391,7 +404,7 @@ export class Player {
     this.card.hidden = false
     this.card.innerHTML = `<p class="coach-k">${tr('Recap')}</p><ul>${this.recap.map((r) => `<li>${withTerms(rich(tr(r)))}</li>`).join('')}</ul><div class="coach-go"><button type="button" class="chap replay">${tr('↺ Replay')}</button></div>`
     const go = this.card.querySelector('.coach-go')!
-    this.card.querySelector('.replay')!.addEventListener('click', () => { this.card.hidden = true; this.t = 0; this.setPlaying(true) })
+    this.card.querySelector('.replay')!.addEventListener('click', () => { this.card.hidden = true; this.seek(0); this.setPlaying(true) })
     const next = this.btn.closest('.view')?.querySelector('.chapnav .chap.next') as HTMLButtonElement | null
     if (next) {
       const b = document.createElement('button')
@@ -433,7 +446,7 @@ export class Player {
       const li = document.createElement('li')
       if (i === ci) li.setAttribute('aria-current', 'step')
       li.innerHTML = `<button type="button"><b>${rich(tr(p.name))}</b></button><p>${withTerms(rich(tr(text)))}</p>${shape ? `<code>${rich(tr(shape))}</code>` : ''}`
-      li.querySelector('button')!.addEventListener('click', () => { this.setHeld(false); this.t = p.start + 0.001 })
+      li.querySelector('button')!.addEventListener('click', () => this.seek(p.start + 0.001))
       ol.appendChild(li)
     })
   }

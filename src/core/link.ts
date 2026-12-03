@@ -36,9 +36,13 @@ export function readAddress(): { route: string; qs: string } {
 /** The query of the current route. */
 export const getParams = () => new URLSearchParams(readAddress().qs)
 
-/** Set or clear keys in the address without adding a history entry. */
-export function setParams(values: Record<string, string | null>) {
+/**
+ * Set or clear keys in the address without adding a history entry. `owner` is the route of the page writing them: a
+ * page whose successor's code is still loading, or that is fading out, no longer owns the address and writes nothing.
+ */
+export function setParams(values: Record<string, string | null>, owner: string) {
   const { route } = readAddress(), q = getParams()
+  if (route !== owner) return
   for (const [k, v] of Object.entries(values)) if (v === null) q.delete(k); else q.set(k, v)
   const want = routeHref(route || 'home', q.toString())
   const now = HASH_ROUTES ? location.hash : location.pathname + location.search

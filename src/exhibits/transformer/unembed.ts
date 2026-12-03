@@ -1,7 +1,7 @@
 import { chipW, drawChip, F, plate, rr, serifAt, spaced, subLabel, tokDisp, tokLabel, tokText, useCtx } from '../../core/draw'
 import { t as tr } from '../../core/i18n'
 import { createFrame, toggle } from '../../core/frame'
-import { getParams, setParams } from '../../core/link'
+import { getParams, readAddress, setParams } from '../../core/link'
 import { pref } from '../../core/prefs'
 import { MatrixKit, fmt, gemm, type M, type Rect } from '../../core/matrix'
 import { Player } from '../../core/player'
@@ -84,7 +84,8 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
   const q = getParams()
   if (q.has('T')) S.T = clamp(+q.get('T')! || 0.8, 0.2, 2)
   if (q.has('strategy')) { const i = (STRATS as readonly string[]).indexOf(q.get('strategy')!); if (i >= 0) S.strat = i }
-  const linkSampling = () => setParams({ T: S.T.toFixed(2), strategy: STRATS[S.strat] })
+  const here = readAddress().route
+  const linkSampling = () => setParams({ T: S.T.toFixed(2), strategy: STRATS[S.strat] }, here)
   const stratName = () => (STRATS[S.strat] === 'top-k' ? `top-k ${S.k}` : STRATS[S.strat] === 'top-p' ? `top-p ${S.pp.toFixed(2)}` : STRATS[S.strat])
   let R = load(S.preset, seq)
 
@@ -109,7 +110,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
   const mk = new MatrixKit(stage, seq, frame.setFormula)
   const nextCol = () => C.tok[seq.length % 7]
   /** A new draw is shown from the start of the Sample phase, so a changed setting never silently swaps the token. */
-  const redraw = () => { S.tally = null; linkSampling(); if (player.t > player.start('sample')) player.t = player.start('sample') + 0.001 }
+  const redraw = () => { S.tally = null; linkSampling(); if (player.t > player.start('sample')) player.seek(player.start('sample') + 0.001) }
 
   // controls: prompt, strategy, resample, temperature
   const temp = document.createElement('label')
@@ -122,7 +123,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
   tIn.addEventListener('input', () => { S.T = +tIn.value; tText(); pref.set('temperature', tIn.value); redraw() })
   const resample = document.createElement('button')
   resample.className = 'resample'; resample.textContent = tr('Resample')
-  resample.addEventListener('click', () => { S.u = Math.random(); if (player.t < player.start('sample')) player.t = player.start('sample') + 0.001; else redraw() })
+  resample.addEventListener('click', () => { S.u = Math.random(); if (player.t < player.start('sample')) player.seek(player.start('sample') + 0.001); else redraw() })
   player.meta.prepend(resample)
   // k or p for the strategies that cut the tail
   const param = document.createElement('label')
@@ -152,7 +153,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
       t[k >= 0 && k < K6 ? k : K6]++
     }
     S.tally = t
-    if (player.t < player.start('sample')) player.t = player.start('sample') + 0.001
+    if (player.t < player.start('sample')) player.seek(player.start('sample') + 0.001)
     player.setPlaying(true)
   })
   player.meta.prepend(many)

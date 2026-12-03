@@ -1,7 +1,7 @@
 import { F, fillRich, rr, serifAt } from '../../core/draw'
 import { select, type Spec } from '../../core/frame'
 import { raw, t, tf } from '../../core/i18n'
-import { getParams, setParams } from '../../core/link'
+import { getParams, readAddress, setParams } from '../../core/link'
 import { C, rgba, type RGB } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
 import { families, fmtBytes, fmtParams, fmtTokens, kindOf, kvBytes, modelById, type Model } from '../../lib/models/data'
@@ -178,7 +178,8 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
 
   /* ---------- the two dropdowns and a swap ---------- */
   const groups = families()
-  const refresh = () => { setParams({ a: c.sel.a, b: c.sel.b }); frame.setSpecs(c.specs()); c.captions() }
+  const here = readAddress().route
+  const refresh = () => { setParams({ a: c.sel.a, b: c.sel.b }, here); frame.setSpecs(c.specs()); c.captions() }
   const pickB = select(player.meta, 'B', groups, c.sel.b, (v) => { c.sel.b = v; refresh() })
   const swap = document.createElement('button')
   swap.type = 'button'; swap.className = 'cycle'; swap.textContent = '⇄'

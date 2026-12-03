@@ -1,7 +1,7 @@
 import './styles.css'
 import { registerFonts } from './core/fonts'
 import { rich } from './core/frame'
-import { harvest, lang, loadLang, onLang, setLang, t } from './core/i18n'
+import { fallBackToEnglish, harvest, lang, loadLang, onLang, setLang, t } from './core/i18n'
 import { openAtPhase } from './core/player'
 import { pref } from './core/prefs'
 import { progress } from './core/progress'
@@ -12,11 +12,16 @@ import { reducedMotion } from './core/util'
 import { SEO } from './exhibits/seo'
 import { ALIASES, CATEGORIES, DEFAULT_ROUTE, FOUNDATIONS, GLOSSARY, ROUTES, START, exhibitsOf, isHeading, type Exhibit, type Mount } from './exhibits/registry'
 
+// a Chinese reader's text arrives before anything is drawn. If it cannot be fetched (a deploy renamed its chunk, or the
+// network failed), reload once for the new names as go() does for a page's code, then carry on in English
+try { await loadLang(lang) } catch (err) {
+  if (reloadOnce()) await new Promise(() => {}) // reloading: go no further, or a page would mount and clear the reload flag
+  console.error(err)
+  fallBackToEnglish()
+}
 // the page's text in the page file is for search engines and readers with scripts off (scripts/pages.mjs); the app
 // draws the page instead (the list of pages in the rail is replaced when the rail is drawn)
 document.querySelector('.static-page')?.remove()
-// a Chinese reader's text arrives before anything is drawn
-await loadLang(lang)
 
 registerFonts()
 // light / dark: follow the system until the reader picks one
@@ -71,7 +76,11 @@ function applyStatic() {
   langBtn.setAttribute('aria-label', lang === 'en' ? '切换到中文' : 'Switch to English')
 }
 applyStatic()
-langBtn.addEventListener('click', () => setLang(lang === 'en' ? 'zh' : 'en'))
+langBtn.addEventListener('click', () => {
+  if (lang === 'zh') { setLang('en'); return }
+  // the Chinese chunk may be gone after a deploy (a later click fetches it again): reload once, into Chinese, for the new one
+  loadLang('zh').then(() => setLang('zh'), (err) => { pref.set('lang', 'zh'); if (!reloadOnce()) console.error(err) })
+})
 onLang(() => {
   // the address follows the language: /zh/… for Chinese
   const { route, qs } = readAddress()
@@ -246,7 +255,7 @@ function pipeline(route: string, head: Element) {
 
 window.addEventListener('keydown', (e) => {
   const tag = (e.target as HTMLElement).tagName
-  if (!e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || tag === 'INPUT' || tag === 'TEXTAREA' || !current) return
+  if (!e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !current) return
   const to = e.key === 'ArrowRight' ? tourStep(current.route, 1) : e.key === 'ArrowLeft' ? tourStep(current.route, -1) : null
   if (to) { e.preventDefault(); go(to) }
 })
@@ -293,12 +302,21 @@ function parse(): string {
 const depth = (r: string) => r.split('/').length
 
 let navTicket = 0
+/** The page mounted last (kept across a language switch's remount), and whether a pushed address is waiting for its page. */
+let lastRoute: string | null = null, pendingPush = false
 /** Open a route, e.g. 'anatomy/unembed' or 'anatomy/unembed?phase=sample' to start at a phase. */
 async function go(target: string, origin?: { x: number; y: number }, push = true) {
   const [route, qs] = target.split('?')
   const load = ROUTES[route]
   if (!load) return
-  if (current?.route === route) { current.root.dispatchEvent(new Event('tt-restart')); return }
+  if (current?.route === route) {
+    // a page still loading is dropped for this one. Its pushed entry goes too (Back lands here and starts it over);
+    // after a Back / Forward to it, this page takes its address back
+    ++navTicket
+    if (pendingPush) { pendingPush = false; try { history.back(); return } catch { /* fall through */ } }
+    if ((readAddress().route || 'home') !== route) try { history.replaceState(history.state, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
+    current.root.dispatchEvent(new Event('tt-restart')); return
+  }
   if (push) {
     // "← Forward pass" and the like: if that is where we came from, go back instead of stacking history
     if (!qs && history.state?.prev === route) { try { history.back(); return } catch { /* fall through */ } }
@@ -306,6 +324,7 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   }
   // each page is its own chunk: wait for its code; a newer navigation that starts meanwhile wins
   const ticket = ++navTicket
+  pendingPush = push
   let mount: Mount | null = null
   try { mount = await load() } catch (err) {
     // after a deploy the old chunk names are gone: reload once for the new ones
@@ -313,7 +332,9 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
     console.error(err)
   }
   if (ticket !== navTicket) return
-  openAtPhase(new URLSearchParams(qs ?? '').get('phase'))
+  pendingPush = false
+  // the step to open on, and the page before
+  openAtPhase(new URLSearchParams(qs ?? '').get('phase'), lastRoute)
   harvest.route = route
   const old = current
   const root = document.createElement('div')
@@ -323,6 +344,7 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   try {
     if (!mount) throw new Error(`no code for ${route}`)
     destroy = mount(root, go)
+    lastRoute = route
     try { sessionStorage.removeItem('tt-reloaded') } catch { /* storage may be blocked */ }
   } catch (err) {
     // a page that fails to start says so instead of leaving a blank screen

@@ -134,11 +134,9 @@ export class MatrixKit {
       this.pin = same ? null : at
       if (e.pointerType !== 'mouse') this.hover = null
     })
-    const onKey = (e: KeyboardEvent) => {
-      if (!cv.isConnected) { document.removeEventListener('keydown', onKey); return }
-      if (e.key === 'Escape') this.pin = null
-    }
-    document.addEventListener('keydown', onKey)
+    // removed with the stage (stage.destroy(), which every page calls on leaving), or by itself once the drawing is gone
+    const onEsc = (e: KeyboardEvent) => { if (!cv.isConnected) { document.removeEventListener('keydown', onEsc); return } if (e.key === 'Escape') this.pin = null }
+    document.addEventListener('keydown', onEsc, { signal: stage.signal })
     // keyboard inspection: focus the drawing, then arrow keys walk the result cells (the pinned cell)
     cv.tabIndex = 0
     cv.setAttribute('role', 'application')

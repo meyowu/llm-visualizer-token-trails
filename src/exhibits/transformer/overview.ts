@@ -1,7 +1,7 @@
 import { createFrame, stepper, toggle } from '../../core/frame'
 import { t as tr } from '../../core/i18n'
-import { getParams, setParams } from '../../core/link'
-import { Player } from '../../core/player'
+import { getParams, readAddress, setParams } from '../../core/link'
+import { Player, arrival } from '../../core/player'
 import { Stage, runLoop } from '../../core/stage'
 import { C, blend, mixc, pop, rgba, type RGB } from '../../core/theme'
 import { clamp, eio, eout, lerp, reducedMotion } from '../../core/util'
@@ -28,7 +28,9 @@ const EMB_SCALE = 0.25
 
 interface Tok { text: string; id: number; c: number }
 /** Where the reader left the overview, restored (paused) when they come back from a detail view. */
-let saved: { preset: number; passIdx: number; t: number; layer: number; head: number; lock: number } | null = null
+/** This page and its detail views. */
+const OWN = /^anatomy(\/|$)/
+let saved: { preset: number; passIdx: number; t: number; phase: string; layer: number; head: number; lock: number } | null = null
 interface View {
   N: number
   seq: Tok[]
@@ -52,7 +54,7 @@ function makeView(pr: Preset, k: number): View {
 
 /** The whole forward pass of GPT-2 small, from text to the next token, with the numbers of a real run. */
 export function mountOverview(root: HTMLElement, nav: Nav): () => void {
-  const reduced = reducedMotion()
+  const reduced = reducedMotion(), here = readAddress().route
   const frame = createFrame(root, {
     eyebrow: 'Inside the model',
     title: 'Forward pass',
@@ -78,15 +80,15 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
   const headStep = stepper(player.meta, 'head', 12, S.head, (h) => { S.head = h; linkHead() })
   const layerStep = stepper(player.meta, 'block', 12, S.layer, (l) => { S.layer = l; linkHead() })
   /** The address keeps the prompt, pass and head, so a copied link shows the same view. */
-  const linkHead = () => setParams({ head: `${S.layer + 1}.${S.head + 1}` })
+  const linkHead = () => setParams({ head: `${S.layer + 1}.${S.head + 1}` }, here)
   const presetToggle = toggle(player.meta, 'Prompt', PRESETS.map((p) => PROMPT_LABELS[p.key] ?? p.text), 0, (i) => { S.preset = i; startPreset() })
 
   function setPass(k: number) {
     S.passIdx = k
     V = makeView(pr(), k)
-    player.t = 0
+    player.seek(0)
     if (k === 0) S.prevYs = null
-    setParams({ prompt: pr().key, pass: String(k + 1) })
+    setParams({ prompt: pr().key, pass: String(k + 1) }, here)
   }
   function startPreset() {
     const [l, h] = START_HEAD[pr().key] ?? [0, 0]
@@ -690,12 +692,17 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
   frame.stageHost.append(links)
 
   const linked = player.t // a link like #/anatomy?phase=mlp already placed the player
-  if (saved) {
+  // only coming back from a detail view (by Back too, whose address carries the ?phase= this page left there) or after a
+  // language switch, unless a link names another step; used once
+  const asked = getParams().get('phase')
+  const back = saved && OWN.test(arrival.from ?? '') && (!asked || asked === saved.phase) ? saved : null
+  saved = null
+  if (back) {
     // coming back from a detail view: the same prompt, pass, frame and head, paused
-    S.preset = saved.preset; presetToggle.set(saved.preset)
+    S.preset = back.preset; presetToggle.set(back.preset)
     startPreset()
-    setPass(saved.passIdx); player.t = saved.t
-    S.layer = saved.layer; S.head = saved.head; S.lock = saved.lock; layerStep.set(S.layer); headStep.set(S.head); linkHead()
+    setPass(back.passIdx); player.t = back.t
+    S.layer = back.layer; S.head = back.head; S.lock = back.lock; layerStep.set(S.layer); headStep.set(S.head); linkHead()
     player.setPlaying(false)
   } else {
     // a shared link's prompt, pass and head
@@ -720,7 +727,8 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
     if (shownPass !== S.passIdx) { shownPass = S.passIdx; passStep.set(S.passIdx) }
   }, () => !player.playing)
   return () => {
-    saved = { preset: S.preset, passIdx: S.passIdx, t: player.t, layer: S.layer, head: S.head, lock: S.lock }
+    // kept only for a detail view of this page (or this page again, in the other language), which the address names by now
+    saved = OWN.test(readAddress().route) ? { preset: S.preset, passIdx: S.passIdx, t: player.t, phase: player.cur().id, layer: S.layer, head: S.head, lock: S.lock } : null
     stop(); player.destroy(); stage.destroy()
   }
 }

@@ -29,14 +29,14 @@ let ZH: Record<string, string> = {}
 let ZH_TERMS: Record<string, string[]> = {}
 let lowerZH = new Map<string, string>()
 let zhLoad: Promise<void> | null = null
-/** Fetch a language's text once (English needs none); call before rendering in it. */
+/** Fetch a language's text once (English needs none); call before rendering in it. A failed fetch is tried again next time. */
 export function loadLang(l: Lang): Promise<void> {
   if (l !== 'zh') return Promise.resolve()
   return (zhLoad ??= import('../locales/zh').then((m) => {
     ZH = m.ZH; ZH_TERMS = m.ZH_TERMS
     lowerZH = new Map(Object.entries(ZH).map(([k, v]) => [k.toLowerCase(), v]))
     cache.clear()
-  }))
+  }, (err) => { zhLoad = null; throw err }))
 }
 
 function initial(): Lang {
@@ -65,6 +65,13 @@ export async function setLang(l: Lang) {
   for (const fn of listeners) fn()
 }
 export const onLang = (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn) }
+/** The Chinese text could not be fetched: carry on in English for this visit (the reader's saved choice is kept), so the
+ *  button offers 中文 again and a click fetches it anew. */
+export function fallBackToEnglish() {
+  lang = 'en'
+  setPathLang(false)
+  document.documentElement.lang = 'en'
+}
 
 /* ---------- translating ---------- */
 const cache = new Map<string, string>()

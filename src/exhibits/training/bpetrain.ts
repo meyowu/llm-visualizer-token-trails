@@ -66,7 +66,8 @@ const show = (s: string) => s.replace(/\u0000/, ' + ')
 
 let gpt2: Gpt2Bpe | null = null
 let loading: Promise<void> | null = null
-const loadGpt2 = () => (loading ??= import('../../lib/gpt2/merges.txt?raw').then((m) => { gpt2 = new Gpt2Bpe(m.default) }))
+// a failed fetch is tried again on the next visit
+const loadGpt2 = () => (loading ??= import('../../lib/gpt2/merges.txt?raw').then((m) => { gpt2 = new Gpt2Bpe(m.default) }, (err) => { loading = null; throw err }))
 
 const COMPARE: Record<string, [string, string]> = {
   bytes: ['text to bytes, in the tokenizer', 'anatomy/tokenizer?phase=bytes'],
