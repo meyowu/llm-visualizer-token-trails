@@ -277,7 +277,7 @@ function scenes({ stage, mk, k }: Env) {
     const out: string[] = []
     raw(() => {
       let line = ''
-      for (const part of t(s).match(/[⺀-鿿　-〿＀-￯]|[^\s⺀-鿿　-〿＀-￯]+|\s+/g) ?? []) {
+      for (const part of t(s).match(/[\u2e80-\u9fff\u3000-\u303f\uff00-\uffef]|[^\s\u2e80-\u9fff\u3000-\u303f\uff00-\uffef]+|\s+/g) ?? []) {
         const next = line + part
         if (line.trim() && ctx.measureText(next.trimEnd()).width > w) { out.push(line.trimEnd()); line = part.trimStart() } else line = next
       }
