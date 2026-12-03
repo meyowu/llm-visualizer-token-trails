@@ -9,7 +9,7 @@ Animated, explorable pages that take a language model apart, token by token, wit
 
 ## What's inside
 
-**37 pages in five parts**, each a short animation you can pause, scrub and step through:
+**38 pages in five parts**, each a short animation you can pause, scrub and step through:
 
 | | |
 | --- | --- |
@@ -17,7 +17,7 @@ Animated, explorable pages that take a language model apart, token by token, wit
 | **Training** | Next-token loss, backprop, optimizers, a tokenizer trained in the page, scaling laws, SFT, RLHF & DPO, LoRA. |
 | **Architectures** | The 2017 Transformer, LLaMA, Mixtral, DeepSeek-V3, BERT, T5, ViT, CLIP, DiT and Mamba, each drawn as changes to GPT-2, and a diff of any two of 29 models. |
 | **Serving** | KV cache, FlashAttention, PagedAttention, continuous batching, speculative decoding, quantization. |
-| **Agents** | In-context learning, the ReAct loop, tool calling, RAG, multi-agent handoffs. |
+| **Agents** | In-context learning, reasoning models (thinking, budget forcing), the ReAct loop, tool calling, RAG, multi-agent handoffs. |
 
 <table>
   <tr>

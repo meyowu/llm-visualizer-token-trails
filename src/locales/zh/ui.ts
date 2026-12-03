@@ -118,6 +118,8 @@ export const ui: Record<string, string> = {
   'Quantization': '量化',
   'In-context learning': '上下文学习',
   'prompts as programs': '提示词即程序',
+  'Reasoning Models': '推理模型',
+  'think → answer': '思考 → 回答',
   'ReAct Loop': 'ReAct 循环',
   'think → act → observe': '思考 → 行动 → 观察',
   'Tool Calling': '工具调用',

@@ -47,6 +47,7 @@ export const SEO: Record<string, [title: string, description: string]> = {
   'serving/quantization': ['LLM quantization explained: int8 and int4', 'Quantizing the real GPT-2 to 8 and 4 bits: number formats, absmax rounding, one scale per tensor, channel or group, activation outliers, and what it costs the model.'],
 
   'agents/in-context': ['In-context learning explained, with GPT-2', 'How a prompt programs a model whose weights stay fixed: GPT-2 small given 0 to 3 examples, one question read as three tasks, the copying head, and Qwen3 on an instruction.'],
+  'agents/reasoning': ['Reasoning models explained: a real thinking trace', 'A real Qwen3-1.7B run with thinking off and on: a wrong instant answer, the thought token by token, budget forcing, what thinking costs, and how it is trained.'],
   'agents/react': ['The ReAct agent loop explained: a real run', 'A real Qwen3-1.7B agent run step by step: the ReAct prompt, Thought and Action, stopping at Observation to run the tool, the growing context, and the run without a stop.'],
   'agents/tool-calling': ['LLM tool calling explained: a real run', 'How a model calls tools, in Qwen3-1.7B’s own format: tools as JSON schemas in the prompt, the tool call it writes, checking and running it, the answer, and constrained decoding.'],
   'agents/rag': ['RAG explained: embed, retrieve, read', 'Retrieval-augmented generation over this site’s glossary: MiniLM embeddings, a 2D map, ranking by cosine similarity, the assembled prompt, and answers with and without retrieval.'],

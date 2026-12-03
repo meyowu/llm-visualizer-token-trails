@@ -103,6 +103,7 @@ export const CATEGORIES: Category[] = [
     title: 'Agents',
     entries: [
       { name: 'In-context learning', tag: 'prompts as programs', route: 'agents/in-context', load: () => import('./agents/incontext').then((m) => m.mountInContext) },
+      { name: 'Reasoning Models', tag: 'think → answer', route: 'agents/reasoning', load: () => import('./agents/reasoning').then((m) => m.mountReasoning) },
       { name: 'ReAct Loop', tag: 'think → act → observe', route: 'agents/react', load: () => import('./agents/react').then((m) => m.mountReact) },
       { name: 'Tool Calling', tag: 'schema → call → result', route: 'agents/tool-calling', load: () => import('./agents/toolcalling').then((m) => m.mountToolCalling) },
       { name: 'RAG Pipeline', tag: 'embed → retrieve → read', route: 'agents/rag', load: () => import('./agents/rag').then((m) => m.mountRag) },

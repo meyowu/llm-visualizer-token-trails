@@ -72,6 +72,7 @@ src/lib/quant/data.ts       types for src/data/quant.json
 src/lib/icl/data.ts         types for src/data/icl.json
 src/lib/react/data.ts       types for src/data/react.json
 src/lib/tools/data.ts       types for src/data/tools.json
+src/lib/think/data.ts       types for src/data/think.json
 src/lib/rag/data.ts         types for src/data/rag.json, plainText() for model output
 src/lib/multi/data.ts       types for src/data/multi.json
 src/lib/backprop/data.ts    types for src/data/backprop.json
@@ -118,14 +119,19 @@ scripts/quant-export.ts     GPT-2 small with its linear weights rounded to int8/
                             rerun; writes src/data/quant.json
 scripts/gpt2-model.ts       shared GPT-2-shaped forward pass (any GPT-2 width) for spec-, quant- and scaling-export
 scripts/qwen-model.ts       offline chat model for the Agents exports: Qwen3-1.7B (or Qwen2.5-Instruct) in plain TS with worker
-                            threads, byte-level BPE, the ChatML/tool-call template (thinking off), KV cache, greedy generation
-                            with stop strings and top-k; weights in ~/.cache/token-trails/qwen3
+                            threads, bf16 weights in a WebAssembly SIMD kernel (bit-identical to float32; 4 GiB cap), byte-level
+                            BPE, the ChatML/tool-call template (thinking off by default, or on), KV cache, greedy generation with
+                            stop strings and top-k, or seeded sampling (warp/sampler: temperature, top-k, top-p);
+                            weights in ~/.cache/token-trails/qwen3
 scripts/icl-export.ts       GPT-2 small given 0–4 examples of three tasks, the copying head's attention row, and GPT-2 vs
                             Qwen3-1.7B on a bare instruction; writes src/data/icl.json
 scripts/react-export.ts     a ReAct loop with Qwen3-1.7B: lookup and calculator tools, stop at "Observation", real results appended;
                             also the run left unstopped and one without the look-up rule; writes src/data/react.json
 scripts/tools-export.ts     tool calling with Qwen3-1.7B: count_letter and tokenize as JSON schemas, the call parsed, validated and
                             run, the answer; also the answer without tools and the mask at the function name; writes src/data/tools.json
+scripts/think-export.ts     a reasoning model with Qwen3-1.7B: the same question thinking off (greedy) and on (seeded sampling), every
+                            thought token's probability, budget forcing with Qwen3's stop-thinking instruction, more seeds; writes
+                            src/data/think.json (about 1.5 h at nice 19 on 2 cores)
 scripts/rag-export.ts       RAG for real: this site's glossary and legend embedded with all-MiniLM-L6-v2 (a 6-layer BERT, mean-pooled),
                             four questions ranked by cosine, Qwen3-1.7B answers with and without the top 3; writes src/data/rag.json
 scripts/multi-export.ts     a multi-agent run with Qwen3-1.7B: an orchestrator with ask_worker hands pieces to workers that start empty and
@@ -218,6 +224,9 @@ src/exhibits/agents/
                             with ligatures off (JetBrains Mono joins <| and ->)
   incontext.ts              in-context learning on GPT-2 small (scripts/icl-export.ts): 0 → 3 examples, three tasks from one
                             question, the copying (induction) head, majority and recency bias, Qwen3 on a bare instruction
+  reasoning.ts              a reasoning model, real Qwen3-1.7B runs (scripts/think-export.ts): thinking off answers at once (wrong),
+                            thinking on writes a thought then answers, the thought shaded by probability with its re-checks and forks,
+                            budget forcing (P of the answer against thought tokens kept), tokens and KV cache, seeds, Qwen3's training
   react.ts                  the ReAct loop, a real Qwen3-1.7B run (scripts/react-export.ts): the prompt's sections, Thought → Action
                             with the model's choice, stop/parse/run/append, the whole trace, context per call, the run left unstopped
   toolcalling.ts            tool calling with Qwen3-1.7B's own format (scripts/tools-export.ts): the no-tool answer (wrong), tool schemas in the

@@ -719,6 +719,33 @@ const LEARN: Record<string, Learn> = {
       'Instruction-tuned models follow a plain instruction in a chat template, so examples are needed mainly for formats.',
     ],
   },
+  reasoning: {
+    refs: [["Qwen Team 2025, Qwen3 Technical Report (thinking modes, Thinking Mode Fusion, budget control, distillation)", "https://arxiv.org/abs/2505.09388"], ["Wei et al. 2022, Chain-of-Thought Prompting Elicits Reasoning in Large Language Models", "https://arxiv.org/abs/2201.11903"], ["Wang et al. 2022, Self-Consistency Improves Chain of Thought Reasoning in Language Models", "https://arxiv.org/abs/2203.11171"], ["Muennighoff et al. 2025, s1: Simple test-time scaling (budget forcing)", "https://arxiv.org/abs/2501.19393"], ["Shao et al. 2024, DeepSeekMath (GRPO)", "https://arxiv.org/abs/2402.03300"]],
+    code: {
+      lines: [
+        "msgs = [{'role': 'user', 'content': question}]",
+        'off = tokenizer.apply_chat_template(msgs, add_generation_prompt=True, enable_thinking=False, tokenize=False)',
+        "#   ... '<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n'    the empty think block, prefilled",
+        'on = tokenizer.apply_chat_template(msgs, add_generation_prompt=True, enable_thinking=True, tokenize=False)',
+        "#   ... '<|im_start|>assistant\\n'                             the model opens <think> itself",
+        'model.generate(ids(off), do_sample=False)                                        # greedy: one answer token',
+        'model.generate(ids(on), do_sample=True, temperature=0.6, top_k=20, top_p=0.95)   # <think> … </think> answer',
+        '# budget forcing: keep the first n thought tokens, then close the thought with an instruction adapted from the Qwen3 report',
+        "stop = '\\n\\nConsidering the limited time by the user, I have to give the solution based on the thinking directly now.\\n</think>\\n\\n'   # the report writes '</think>.'",
+        'probs = model(ids(on + thought[:n] + stop)).logits[0, -1].softmax(-1)          # the first answer token',
+      ],
+      at: { direct: [0, 1, 2, 5], think: [3, 4, 6], trace: [6], budget: [7, 8, 9], cost: [6], origin: [1, 3] },
+    },
+    checks: [
+      { phase: 'think', q: 'What switches Qwen3’s thinking off?', options: ['An empty <think></think> block already written into the prompt', 'A second set of weights', 'A lower temperature', 'A shorter context window'], answer: 0, why: 'Both modes are one model. With the empty block prefilled, the next token is the answer; without it, the model writes <think> and a thought first.' },
+      { phase: 'trace', q: 'While it writes “Wait, let me count again”, what is the model doing?', options: ['Predicting one next token at a time, as always', 'Running a separate checker on its answer', 'Searching over several answers in parallel', 'Updating its weights'], answer: 0, why: 'Every token of the thought is one sample from the next-token distribution. What it wrote earlier is in the context, so later tokens can build on it.' },
+    ],
+    recap: [
+      'A reasoning model writes a thought between <think> and </think> before it answers; the thought is ordinary next-token sampling, read back as context.',
+      'Qwen3 turns thinking off with an empty think block in the prompt; cutting the thought short (budget forcing) trades accuracy for tokens.',
+      'Thinking tokens are output tokens: each costs a decode step and KV cache, and a majority vote over several samples multiplies that again.',
+    ],
+  },
   react: {
     refs: [["Yao et al. 2022, ReAct: Synergizing Reasoning and Acting in Language Models", "https://arxiv.org/abs/2210.03629"], ["Schick et al. 2023, Toolformer", "https://arxiv.org/abs/2302.04761"], ["Qwen Team 2025, Qwen3 Technical Report", "https://arxiv.org/abs/2505.09388"]],
     code: {

@@ -73,6 +73,8 @@ export const pages: Record<string, string> = {
   'LLM quantization explained: int8 and int4': 'LLM 量化详解：int8 与 int4',
   'Quantizing the real GPT-2 to {} and {} bits: number formats, absmax rounding, one scale per tensor, channel or group, activation outliers, and what it costs the model.': '把真实的 GPT-2 量化到 {0} 位和 {1} 位：数值格式、absmax 取整、按张量、按通道或按组的缩放因子、激活离群值，以及对模型的影响。',
   'In-context learning explained, with GPT-2': '上下文学习详解：以 GPT-2 为例',
+  'Reasoning models explained: a real thinking trace': '推理模型详解：一次真实的思考过程',
+  'A real Qwen3-1.7B run with thinking off and on: a wrong instant answer, the thought token by token, budget forcing, what thinking costs, and how it is trained.': '一次真实的 Qwen3-1.7B 运行，分别关闭和开启思考：直接作答时的错误答案、逐个词元的思考过程、预算强制、思考的代价，以及它是怎么训练出来的。',
   'How a prompt programs a model whose weights stay fixed: GPT-2 small given {} to {} examples, one question read as three tasks, the copying head, and Qwen3 on an instruction.': '权重不变，提示词如何给模型“编程”：给 GPT-2 small {0} 到 {1} 个示例、同一个问题读成三种任务、复制头，以及 Qwen3 如何执行一条指令。',
   'The ReAct agent loop explained: a real run': 'ReAct 智能体循环详解：一次真实运行',
   'A real Qwen3-1.7B agent run step by step: the ReAct prompt, Thought and Action, stopping at Observation to run the tool, the growing context, and the run without a stop.': '一次真实的 Qwen3-1.7B 智能体运行，一步步看：ReAct 提示词、Thought 与 Action、在 Observation 处停下来运行工具、不断增长的上下文，以及不停下时会怎样。',
