@@ -357,15 +357,15 @@ export class Player {
       // while open, the list follows the current step
       if (this.steps.open || this.shown < 0) this.renderSteps()
       this.shown = ci
-      this.linkPhase(this.phases[ci].id)
+      this.linkPhase(ci, this.phases[ci].id)
       this.markCode()
     }
   }
 
-  /** Keep the address pointing at the current step, so a copied link opens here. */
-  private linkPhase(id: string) {
+  /** Keep the address pointing at the current step (omit ?phase= on the opening step so the canonical URL stays clean). */
+  private linkPhase(ci: number, id: string) {
     if (!this.btn.isConnected || this.btn.closest('.leaving') || readAddress().route !== this.route) return
-    setParams({ phase: id }, this.route)
+    setParams({ phase: ci === 0 ? null : id }, this.route)
     markSeen(this.route, id, this.phases.map((p) => p.id))
   }
 
@@ -405,7 +405,7 @@ export class Player {
     this.card.innerHTML = `<p class="coach-k">${tr('Recap')}</p><ul>${this.recap.map((r) => `<li>${withTerms(rich(tr(r)))}</li>`).join('')}</ul><div class="coach-go"><button type="button" class="chap replay">${tr('↺ Replay')}</button></div>`
     const go = this.card.querySelector('.coach-go')!
     this.card.querySelector('.replay')!.addEventListener('click', () => { this.card.hidden = true; this.seek(0); this.setPlaying(true) })
-    const next = this.btn.closest('.view')?.querySelector('.chapnav .chap.next') as HTMLButtonElement | null
+    const next = this.btn.closest('.view')?.querySelector('.chapnav .chap.next') as HTMLElement | null
     if (next) {
       const b = document.createElement('button')
       b.type = 'button'; b.className = 'chap primary'; b.textContent = next.textContent ?? 'Next ›'

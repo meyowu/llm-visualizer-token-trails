@@ -1,6 +1,6 @@
 import { rich, toggle } from '../core/frame'
 import { t } from '../core/i18n'
-import { routeHref } from '../core/link'
+import { plainClick, routeHref } from '../core/link'
 import { legendList } from '../core/legend'
 import { lastPlace } from '../core/progress'
 import { PROMPT_LABELS, nextDist, presets } from '../lib/gpt2/data'
@@ -55,7 +55,7 @@ export function mountStart(root: HTMLElement, nav: Nav): () => void {
       <section class="st-path" aria-labelledby="st-path-h">
         <h2 id="st-path-h">${t(`The path`)}</h2>
         <ol></ol>
-        <button type="button" class="st-go">${t(`Start the tour →`)}</button>
+        <a class="st-go" href="${routeHref('anatomy')}">${t(`Start the tour →`)}</a>
       </section>
       <section class="st-read">
         <h2>${t(`How to read the pictures`)}</h2>
@@ -91,7 +91,7 @@ export function mountStart(root: HTMLElement, nav: Nav): () => void {
     const n = route === 'foundations' ? 'prep' : route === 'anatomy' ? 'map' : route.startsWith('training') ? 'then' : route.startsWith('lineage') || route.startsWith('serving') || route.startsWith('agents') ? 'more' : String(i - 1).padStart(2, '0')
     li.innerHTML = `<a href="${routeHref(route)}"><span class="n">${/\d/.test(n) ? n : t(n)}</span><b></b></a>`
     li.querySelector('b')!.textContent = t(name)
-    li.querySelector('a')!.addEventListener('click', (e) => { e.preventDefault(); nav(route) })
+    li.querySelector('a')!.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav(route) } })
     ol.appendChild(li)
   })
   // GPT-2 small's parameters by part (exact counts, biases included)
@@ -102,16 +102,17 @@ export function mountStart(root: HTMLElement, nav: Nav): () => void {
   const total = PARTS.reduce((a, [, n]) => a + n, 0)
   q('.st-bar').innerHTML = PARTS.map(([, n, col]) => `<i style="flex:${n} 0 1px;background:${col}"></i>`).join('')
   q('.st-bar-key').innerHTML = PARTS.map(([name, n, col]) => `<li><i style="background:${col}"></i>${rich(t(name))} <b>${n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : (n / 1e3).toFixed(0) + 'K'}</b> <small>${((n / total) * 100).toFixed(n / total < 0.01 ? 2 : 0)}%</small></li>`).join('')
-  q('.st-go').addEventListener('click', () => nav('anatomy'))
+  q('.st-go').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav('anatomy') } })
   // pick up where this browser left off
   const last = lastPlace()
   if (last && pageName(last.route) && last.route !== 'start') {
-    const b = document.createElement('button')
-    b.type = 'button'; b.className = 'st-go st-resume'
+    const a = document.createElement('a')
+    a.className = 'st-go st-resume'
+    a.href = routeHref(last.route, `phase=${last.phase}`)
     const page = pageName(last.route) ?? last.route.split('/').pop()
-    b.textContent = `${t('Resume')}: ${t(page ?? '')} ›`
-    b.addEventListener('click', () => nav(`${last.route}?phase=${last.phase}`))
-    q('.st-go').after(b)
+    a.textContent = `${t('Resume')}: ${t(page ?? '')} ›`
+    a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav(`${last.route}?phase=${last.phase}`) } })
+    q('.st-go').after(a)
   }
   return () => {}
 }

@@ -1,5 +1,6 @@
 import { F, chipW, drawChip, plate, rr, serifAt, spaced, tokText, useCtx, upper } from '../core/draw'
 import { lang, raw, setLang, t } from '../core/i18n'
+import { otherLangHref, plainClick, routeHref } from '../core/link'
 import { lastPlace } from '../core/progress'
 import { Stage, runLoop } from '../core/stage'
 import { C, blend, mixc, rgba, type RGB } from '../core/theme'
@@ -32,7 +33,7 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
   const resume = last && pageName(last.route) && last.route !== 'start' ? last : null
   root.innerHTML = `
     <div class="home-stage"></div>
-    <button class="home-lang" type="button">${lang === 'zh' ? 'English' : '中文'}</button>
+    <a class="home-lang" href="${otherLangHref('home')}" hreflang="${lang === 'en' ? 'zh-Hans' : 'en'}" lang="${lang === 'en' ? 'zh-CN' : 'en'}">${lang === 'zh' ? 'English' : '中文'}</a>
     <button class="home-skip" type="button">${t('Skip ›')}</button>
     <section class="home-cta" aria-live="polite">
       <div class="home-mark" aria-hidden="true"></div>
@@ -40,8 +41,8 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
       <p class="home-tag">${t('Follow the tokens through AI systems')}</p>
       <p class="home-line">${t('That is all a language model does: split the text into tokens, mix them through its layers, pick the next one, and go again. This site follows those tokens, with the numbers of real models.')}</p>
       <div class="home-go">
-        <button class="st-go home-start" type="button">${t('Start the tour →')}</button>
-        ${resume ? `<button class="st-go st-resume home-resume" type="button">${t('Resume')}: ${t(pageName(resume.route) ?? resume.route.split('/').pop() ?? '')} ›</button>` : ''}
+        <a class="st-go home-start" href="${routeHref('start')}">${t('Start the tour →')}</a>
+        ${resume ? `<a class="st-go st-resume home-resume" href="${routeHref(resume.route, `phase=${resume.phase}`)}">${t('Resume')}: ${t(pageName(resume.route) ?? resume.route.split('/').pop() ?? '')} ›</a>` : ''}
         <button class="home-replay" type="button">${t('↺ Replay')}</button>
       </div>
       <p class="home-credit">${t('Made by')}</p>
@@ -225,10 +226,10 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
   skip.addEventListener('click', toEnd)
   const onKey = (e: KeyboardEvent) => { if (T < END && e.key !== 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) { keyed = true; toEnd() } }
   window.addEventListener('keydown', onKey)
-  q('.home-start').addEventListener('click', () => nav('start'))
-  if (resume) q('.home-resume').addEventListener('click', () => nav(`${resume.route}?phase=${resume.phase}`))
+  q('.home-start').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav('start') } })
+  if (resume) q('.home-resume').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav(`${resume.route}?phase=${resume.phase}`) } })
   q('.home-replay').addEventListener('click', replay)
-  q('.home-lang').addEventListener('click', () => { played = true; setLang(lang === 'zh' ? 'en' : 'zh') })
+  q('.home-lang').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); played = true; setLang(lang === 'zh' ? 'en' : 'zh') } })
 
   const stop = runLoop((dt) => {
     if (T < END) { T = Math.min(END, T + dt); if (T >= END) played = true }

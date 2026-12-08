@@ -5,7 +5,7 @@ import { fallBackToEnglish, harvest, lang, loadLang, onLang, setLang, t } from '
 import { openAtPhase } from './core/player'
 import { pref } from './core/prefs'
 import { progress } from './core/progress'
-import { getParams, pathIsZh, readAddress, routeHref, HASH_ROUTES } from './core/link'
+import { getParams, otherLangHref, pathIsZh, plainClick, readAddress, routeHref, routeHrefIn, HASH_ROUTES } from './core/link'
 import { poke } from './core/stage'
 import { watchTheme } from './core/theme'
 import { reducedMotion } from './core/util'
@@ -60,7 +60,11 @@ window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.q
   if (h1) { h1.tabIndex = -1; h1.focus() }
 })
 /* ---------- language: the fixed text of the page, and the switch ---------- */
-const langBtn = document.querySelector('.lang-btn') as HTMLButtonElement
+const langBtn = document.querySelector('.lang-btn') as HTMLAnchorElement
+function syncLangLink(route: string) {
+  langBtn.href = otherLangHref(route || 'home')
+  langBtn.hreflang = lang === 'en' ? 'zh-Hans' : 'en'
+}
 /** Elements marked data-t (text), data-t-html (markup), data-t-title and data-t-aria keep their English in data-en*. */
 function applyStatic() {
   document.querySelectorAll<HTMLElement>('[data-t], [data-t-html]').forEach((el) => {
@@ -74,9 +78,12 @@ function applyStatic() {
   langBtn.textContent = lang === 'en' ? '中文' : 'English'
   langBtn.lang = lang === 'en' ? 'zh-CN' : 'en'
   langBtn.setAttribute('aria-label', lang === 'en' ? '切换到中文' : 'Switch to English')
+  syncLangLink(current?.route ?? readAddress().route)
 }
 applyStatic()
-langBtn.addEventListener('click', () => {
+langBtn.addEventListener('click', (e) => {
+  if (!plainClick(e)) return
+  e.preventDefault()
   if (lang === 'zh') { setLang('en'); return }
   // the Chinese chunk may be gone after a deploy (a later click fetches it again): reload once, into Chinese, for the new one
   loadLang('zh').then(() => setLang('zh'), (err) => { pref.set('lang', 'zh'); if (!reloadOnce()) console.error(err) })
@@ -104,7 +111,7 @@ const app = document.querySelector('.app') as HTMLElement
 // the logo opens the opening animation again
 const brand = document.querySelector('.brand') as HTMLAnchorElement
 brand.href = routeHref('home')
-brand.addEventListener('click', (e) => { e.preventDefault(); go('home') })
+brand.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); go('home') } })
 
 /* ---------- rail: collapsible on wide screens, a drawer on phones ---------- */
 const railBtn = document.querySelector('.rail-btn') as HTMLButtonElement
@@ -151,7 +158,7 @@ function exhibitLink(ex: Exhibit, active: string): HTMLElement {
     // fetch the page's code as soon as the pointer is on its way
     a.addEventListener('pointerenter', () => { ROUTES[ex.route!]?.().catch(() => {}) }, { once: true })
     if (ex.route === active) a.setAttribute('aria-current', 'page')
-    a.addEventListener('click', (e) => { e.preventDefault(); go(ex.route!) })
+    a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); go(ex.route!) } })
   }
   li.appendChild(el)
   if (ex.children?.length) {
@@ -223,13 +230,13 @@ function chapterNav(route: string, root: HTMLElement) {
   for (const [dir, label] of [[-1, (t: string) => `‹ ${t}`], [1, (t: string) => `${t} ›`]] as const) {
     const to = tourStep(route, dir)
     if (!to) continue
-    const b = document.createElement('button')
-    b.type = 'button'
-    b.className = dir < 0 ? 'chap prev' : 'chap next'
-    b.textContent = label(t(nameOf(to)))
-    b.title = t(dir < 0 ? 'Previous page (Shift + ←)' : 'Next page (Shift + →)')
-    b.addEventListener('click', () => go(to))
-    row.appendChild(b)
+    const a = document.createElement('a')
+    a.href = routeHref(to)
+    a.className = dir < 0 ? 'chap prev' : 'chap next'
+    a.textContent = label(t(nameOf(to)))
+    a.title = t(dir < 0 ? 'Previous page (Shift + ←)' : 'Next page (Shift + →)')
+    a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); go(to) } })
+    row.appendChild(a)
   }
   head.prepend(row)
   if (route.startsWith('anatomy')) pipeline(route, head)
@@ -243,12 +250,12 @@ function pipeline(route: string, head: Element) {
   strip.setAttribute('aria-label', t('Where this step sits in the forward pass'))
   PIPE.forEach(([label, to], i) => {
     if (i) strip.insertAdjacentHTML('beforeend', '<span class="sep" aria-hidden="true">→</span>')
-    const b = document.createElement('button')
-    b.type = 'button'
-    b.innerHTML = rich(t(label))
-    if (to === route && !(label === 'ln' && i === 4)) b.setAttribute('aria-current', 'step')
-    b.addEventListener('click', () => go(to))
-    strip.appendChild(b)
+    const a = document.createElement('a')
+    a.href = routeHref(to)
+    a.innerHTML = rich(t(label))
+    if (to === route && !(label === 'ln' && i === 4)) a.setAttribute('aria-current', 'step')
+    a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); go(to) } })
+    strip.appendChild(a)
   })
   head.appendChild(strip)
 }
@@ -358,8 +365,30 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   current = { route, root, destroy }
   // the title and description search results show (exhibits/seo.ts), in the reader's language
   const seo = SEO[route], cat = CATEGORIES.find((c) => exhibitsOf(c).some((e) => e.route === route))?.title
-  document.title = seo ? (route === 'home' ? t(seo[0]) : `${t(seo[0])} · Token Trails`) : [t(nameOf(route)), cat && t(cat), 'Token Trails'].filter(Boolean).join(' · ')
-  if (seo) document.querySelector('meta[name="description"]')?.setAttribute('content', t(seo[1]))
+  const title = seo ? (route === 'home' ? t(seo[0]) : `${t(seo[0])} · Token Trails`) : [t(nameOf(route)), cat && t(cat), 'Token Trails'].filter(Boolean).join(' · ')
+  const desc = seo ? t(seo[1]) : null
+  document.title = title
+  if (desc) document.querySelector('meta[name="description"]')?.setAttribute('content', desc)
+  syncLangLink(route)
+  if (!HASH_ROUTES) {
+    const origin = 'https://tokentrails.org'
+    const enUrl = origin + routeHrefIn(route, false), zhUrl = origin + routeHrefIn(route, true)
+    const curUrl = lang === 'zh' ? zhUrl : enUrl
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', curUrl)
+    document.querySelector('link[rel="alternate"][hreflang="en"]')?.setAttribute('href', enUrl)
+    document.querySelector('link[rel="alternate"][hreflang="zh-Hans"]')?.setAttribute('href', zhUrl)
+    document.querySelector('link[rel="alternate"][hreflang="x-default"]')?.setAttribute('href', enUrl)
+    document.querySelector('meta[property="og:type"]')?.setAttribute('content', route === 'home' ? 'website' : 'article')
+    document.querySelector('meta[property="og:locale"]')?.setAttribute('content', lang === 'zh' ? 'zh_CN' : 'en_US')
+    document.querySelector('meta[property="og:locale:alternate"]')?.setAttribute('content', lang === 'zh' ? 'en_US' : 'zh_CN')
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', title)
+    document.querySelector('meta[property="og:url"]')?.setAttribute('content', curUrl)
+    document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', title)
+    if (desc) {
+      document.querySelector('meta[property="og:description"]')?.setAttribute('content', desc)
+      document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', desc)
+    }
+  }
   // the opening animation has the whole window: no rail
   app.classList.toggle('home', route === 'home')
   app.classList.remove('menu-open'); syncRailBtn()

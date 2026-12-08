@@ -16,12 +16,21 @@ let zhPath = false
 /** Whether routeHref() writes Chinese addresses; core/i18n.ts keeps it in step with the language. */
 export const setPathLang = (zh: boolean) => { zhPath = zh }
 
-/** The address of a route: /anatomy/unembed/ (the home page is /; /zh/… in Chinese), or #/anatomy/unembed in the preview. */
-export function routeHref(route: string, qs = ''): string {
+/** The address of a route in a specific language: /anatomy/unembed/ or /zh/anatomy/unembed/ (#/… in the preview). */
+export function routeHrefIn(route: string, zh: boolean, qs = ''): string {
   const q = qs ? '?' + qs : ''
   if (HASH_ROUTES) return `#/${route}${q}`
-  return (zhPath ? '/zh' : '') + (route === 'home' ? '/' : `/${route}/`) + q
+  return (zh ? '/zh' : '') + (route === 'home' ? '/' : `/${route}/`) + q
 }
+
+/** The address of a route in the current language. */
+export const routeHref = (route: string, qs = ''): string => routeHrefIn(route, zhPath, qs)
+
+/** The address of a route in the other language (for language-switch links). */
+export const otherLangHref = (route: string, qs = ''): string => routeHrefIn(route, !zhPath, qs)
+
+/** True for an unmodified primary click (lets Cmd/Ctrl/middle-click open an <a> in a new tab natively). */
+export const plainClick = (e: MouseEvent): boolean => !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0
 
 /** The route and query in the address, from its path or an old #/ link ('' when the address names no route). */
 export function readAddress(): { route: string; qs: string } {

@@ -10,6 +10,7 @@
  * it: a page that throws or logs an error, or has no Chinese title or description, fails the build. Also a 404.html
  * that boots the app (unknown paths go home), sitemap.xml and robots.txt. Run by `npm run build`.
  */
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
@@ -21,6 +22,7 @@ import { launch } from './chrome.mjs'
 const SITE = 'https://tokentrails.org'
 const LANGS = ['en', 'zh']
 const dist = new URL('../dist/', import.meta.url)
+const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const shell = fs.readFileSync(new URL('index.html', dist), 'utf8')
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
@@ -30,6 +32,23 @@ if (unnamed.length) throw new Error(`no title and description in src/exhibits/se
 /** A page's path in a language: /anatomy/ or /zh/anatomy/ (the home page is / or /zh/). */
 const pathOf = (route, lang) => (lang === 'zh' ? '/zh' : '') + (route === 'home' ? '/' : `/${route}/`)
 const urlOf = (route, lang) => SITE + pathOf(route, lang)
+const today = new Date().toISOString().slice(0, 10)
+/** Real last-modified date of a route's exhibit file from git history (falls back to today when git history is absent). */
+const lastmodCache = new Map()
+function lastmodOf(e) {
+  if (lastmodCache.has(e.route)) return lastmodCache.get(e.route)
+  const m = String(e.load).match(/import\(['"](\.[^'"]+)['"]\)/)
+  let date = today
+  if (m) {
+    const file = path.join('src/exhibits', m[1].replace(/^\.\//, '') + '.ts')
+    try {
+      const out = execFileSync('git', ['log', '-1', '--format=%cs', '--', file], { cwd: repoRoot, encoding: 'utf8' }).trim()
+      if (/^\d{4}-\d{2}-\d{2}$/.test(out)) date = out
+    } catch { /* fallback to today */ }
+  }
+  lastmodCache.set(e.route, date)
+  return date
+}
 
 /* ---------- each page's text, read from the built site ---------- */
 
@@ -81,6 +100,7 @@ async function readView() {
     body: all('.start-body > :not(.st-demo)').map((el) => html(el).trim()),
     code: view.querySelector('.code-d code')?.textContent ?? '',
     refs: all('.refs-d a').map((a) => [a.textContent, a.getAttribute('href')]),
+    terms: all('.glossary dl > div').map((d) => [d.id, text(d.querySelector('dt')), text(d.querySelector('dd'))]),
   }
 }
 
@@ -157,21 +177,50 @@ function article(route, lang, v) {
   return `<article class="static-page">${head}<div class="start-body">${parts.join('')}</div></article>`
 }
 
-/** Structured data: the site's name on the home page, the path to the page (home › exhibit › step) elsewhere. */
-function jsonLd(route, lang, v) {
-  const data = route === 'home'
-    ? { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Token Trails', url: urlOf('home', lang), inLanguage: v.lang, description: v.description }
-    : {
-      '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+const AUTHOR = { '@type': 'Person', name: 'Zhehao Wu', url: 'https://github.com/meyowu' }
+const SITE_REF = { '@type': 'WebSite', '@id': `${SITE}/#website`, name: 'Token Trails', url: `${SITE}/` }
+const LICENSE = 'https://creativecommons.org/licenses/by-nc/4.0/'
+const OG_ALT = {
+  en: 'Token Trails: five tokens run through GPT-2\'s twelve blocks and become the next-token probabilities.',
+  zh: 'Token Trails：五个词元穿过 GPT-2 的十二个块，变成下一个词元的概率分布。',
+}
+
+/** Structured data: WebSite on home; BreadcrumbList plus DefinedTermSet (glossary) or LearningResource elsewhere. */
+function jsonLd(e, lang, v) {
+  const url = urlOf(e.route, lang), modified = lastmodOf(e)
+  let data
+  if (e.route === 'home') {
+    data = {
+      '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${SITE}/#website`,
+      name: 'Token Trails', url, inLanguage: v.lang, description: v.description,
+      image: `${SITE}/og.png`, author: AUTHOR, license: LICENSE,
+    }
+  } else {
+    const breadcrumb = {
+      '@type': 'BreadcrumbList',
       itemListElement: [{ name: 'Token Trails', href: pathOf('home', lang) }, ...v.crumbs].map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: SITE + c.href })),
     }
+    const entity = e.route === 'glossary'
+      ? {
+        '@type': 'DefinedTermSet', '@id': `${url}#glossary`, name: v.title, description: v.description,
+        url, inLanguage: v.lang, author: AUTHOR, isPartOf: SITE_REF, dateModified: modified, license: LICENSE,
+        hasDefinedTerm: v.terms.map(([id, name, description]) => ({ '@type': 'DefinedTerm', name, description, url: `${url}#${id}` })),
+      }
+      : {
+        '@type': 'LearningResource', '@id': `${url}#resource`, name: v.title, headline: v.title,
+        description: v.description, url, inLanguage: v.lang, image: `${SITE}/og.png`,
+        learningResourceType: 'Interactive visualization', educationalUse: 'Self-study',
+        isAccessibleForFree: true, author: AUTHOR, isPartOf: SITE_REF, dateModified: modified, license: LICENSE,
+      }
+    data = { '@context': 'https://schema.org', '@graph': [breadcrumb, entity] }
+  }
   // < never ends the script early
   return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`
 }
 
 /** The shell with one page's title, description, address, language and text. */
-function page(route, lang, v) {
-  const url = urlOf(route, lang)
+function page(e, lang, v) {
+  const route = e.route, url = urlOf(route, lang), other = lang === 'zh' ? 'en' : 'zh'
   // puts value between the pattern's two groups
   const set = (html, re, value) => { if (!re.test(html)) throw new Error(`index.html has no ${re}`); return html.replace(re, (_, a, b) => a + value + b) }
   // the same page in each language, and English for everyone else
@@ -182,10 +231,18 @@ function page(route, lang, v) {
   html = set(html, /(<meta name="description" content=")[^"]*(")/, esc(v.description))
   html = set(html, /(<link rel="canonical" href=")[^"]*(")/, url)
   html = set(html, /(<link rel="canonical" href="[^"]*" \/>)()/, alternates)
+  html = set(html, /(<meta property="og:type" content=")[^"]*(")/, route === 'home' ? 'website' : 'article')
+  html = set(html, /(<meta property="og:locale" content=")[^"]*(")/, lang === 'zh' ? 'zh_CN' : 'en_US')
+  html = set(html, /(<meta property="og:locale:alternate" content=")[^"]*(")/, lang === 'zh' ? 'en_US' : 'zh_CN')
   html = set(html, /(<meta property="og:title" content=")[^"]*(")/, esc(v.title))
   html = set(html, /(<meta property="og:description" content=")[^"]*(")/, esc(v.description))
   html = set(html, /(<meta property="og:url" content=")[^"]*(")/, url)
-  html = set(html, /()(\s*<\/head>)/, '\n    ' + jsonLd(route, lang, v))
+  html = set(html, /(<meta property="og:image:alt" content=")[^"]*(")/, esc(OG_ALT[lang]))
+  html = set(html, /(<meta name="twitter:title" content=")[^"]*(")/, esc(v.title))
+  html = set(html, /(<meta name="twitter:description" content=")[^"]*(")/, esc(v.description))
+  html = set(html, /()(\s*<\/head>)/, '\n    ' + jsonLd(e, lang, v))
+  html = set(html, /(<a class="brand" href=")[^"]*(")/, pathOf('home', lang))
+  html = set(html, /(<a class="lang-btn")[^>]*>[^<]*(<\/a>)/, ` href="${pathOf(route, other)}" hreflang="${other === 'zh' ? 'zh-Hans' : 'en'}" lang="${other === 'zh' ? 'zh-CN' : 'en'}">${other === 'zh' ? '中文' : 'English'}`)
   html = set(html, /(<nav class="nav"[^>]*>)(<\/nav>)/, `<div class="static-nav">${v.rail}</div>`)
   return set(html, /(<main class="main">)(<\/main>)/, article(route, lang, v))
 }
@@ -195,19 +252,27 @@ const views = await readPages()
 let bytes = 0
 for (const lang of LANGS) for (const e of pages) {
   const dir = new URL('.' + pathOf(e.route, lang), dist)
-  const html = page(e.route, lang, views.get(`${lang}:${e.route}`))
+  const html = page(e, lang, views.get(`${lang}:${e.route}`))
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(new URL('index.html', dir), html)
   bytes += html.length - shell.length
 }
-// unknown paths: GitHub Pages serves this with a 404 status; the app starts and goes home
-fs.writeFileSync(new URL('404.html', dist), shell.replace('<head>', '<head>\n    <meta name="robots" content="noindex" />'))
-const today = new Date().toISOString().slice(0, 10)
+// unknown paths: GitHub Pages serves this with a 404 status; strip canonical so noindex does not contradict it
+const notFound = shell
+  .replace('<head>', '<head>\n    <meta name="robots" content="noindex" />')
+  .replace(/<title>[^<]*<\/title>/, '<title>Page not found · Token Trails</title>')
+  .replace(/\s*<link rel="canonical"[^>]*\/>/, '')
+fs.writeFileSync(new URL('404.html', dist), notFound)
+const sitemapEntries = LANGS.flatMap((lang) => pages.map((e) => {
+  const links = [['en', 'en'], ['zh-Hans', 'zh'], ['x-default', 'en']]
+    .map(([hl, l]) => `\n    <xhtml:link rel="alternate" hreflang="${hl}" href="${urlOf(e.route, l)}" />`).join('')
+  return `  <url>\n    <loc>${urlOf(e.route, lang)}</loc>\n    <lastmod>${lastmodOf(e)}</lastmod>${links}\n  </url>`
+}))
 fs.writeFileSync(new URL('sitemap.xml', dist), `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${LANGS.flatMap((lang) => pages.map((e) => `  <url><loc>${urlOf(e.route, lang)}</loc><lastmod>${today}</lastmod></url>`)).join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${sitemapEntries.join('\n')}
 </urlset>
 `)
-fs.writeFileSync(new URL('robots.txt', dist), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`)
+fs.writeFileSync(new URL('robots.txt', dist), `User-agent: *\nAllow: /\nDisallow: /cdn-cgi/\nSitemap: ${SITE}/sitemap.xml\n`)
 const n = pages.length * LANGS.length
 console.log(`pages: ${pages.length} pages × ${LANGS.length} languages with their text (${(bytes / 1024).toFixed(0)} KB in all, read in ${((Date.now() - t0) / 1000).toFixed(1)} s), 404.html, sitemap.xml (${n} URLs), robots.txt`)

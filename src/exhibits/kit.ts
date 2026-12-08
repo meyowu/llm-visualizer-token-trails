@@ -3,6 +3,7 @@ import { createFrame, type Frame, type FrameOptions } from '../core/frame'
 import { MatrixKit } from '../core/matrix'
 import { Player, type Phase } from '../core/player'
 import { t as tr } from '../core/i18n'
+import { plainClick, routeHref } from '../core/link'
 import { Stage, runLoop } from '../core/stage'
 import { C, rgba, type RGB } from '../core/theme'
 import { reducedMotion } from '../core/util'
@@ -86,9 +87,9 @@ export function mountExhibit(root: HTMLElement, nav: Nav, o: ExhibitOptions): ()
   teach(player, o.learn)
   const mk = new MatrixKit(stage, o.tokens, frame.setFormula)
 
-  const compare = document.createElement('button')
-  compare.type = 'button'; compare.className = 'compare'
-  compare.addEventListener('click', () => nav(o.compare[player.cur().id][1]))
+  const compare = document.createElement('a')
+  compare.className = 'compare'
+  compare.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav(o.compare[player.cur().id][1]) } })
   player.meta.prepend(compare)
 
   let pills: { x: number; y: number; w: number; h: number; phase: string }[] = []
@@ -176,10 +177,12 @@ export function mountExhibit(root: HTMLElement, nav: Nav, o: ExhibitOptions): ()
     draw()
     player.updateUI()
     for (const fn of hooks) fn()
-    // the button names the page it opens; what to look for there is its tooltip
-    const cur = player.cur(), [what, route] = o.compare[cur.id], name = pageName(route.split('?')[0])
+    // the link names the page it opens; what to look for there is its tooltip
+    const cur = player.cur(), [what, route] = o.compare[cur.id], [base, qs] = route.split('?'), name = pageName(base)
     const cmp = `${tr(o.compareLabel ?? 'Compare')}: ${tr(name ?? what)} ↗`
-    if (compare.textContent !== cmp) { compare.textContent = cmp; compare.title = tr(what) }
+    if (compare.textContent !== cmp || compare.dataset.to !== route) {
+      compare.textContent = cmp; compare.title = tr(what); compare.href = routeHref(base, qs); compare.dataset.to = route
+    }
     const [t, s] = o.caps[cur.id]
     frame.setCaption(cur.name, cur.short ?? cur.name, t, s)
     if (o.hints) frame.setHint(o.hints[cur.id] ?? '')
