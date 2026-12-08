@@ -373,17 +373,27 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--mute
 .app.home .rail { visibility: hidden; }
 .view.home { position: fixed; inset: 0; z-index: 30; display: block; height: auto; overflow: hidden; background: var(--bg); }
 .home-stage { position: absolute; inset: 0; }
-.home-lang, .home-skip { position: absolute; z-index: 2; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); color: var(--ink2); padding: 5px 12px; font: 500 12px var(--sans); cursor: pointer; text-decoration: none; }
+.home-head { position: absolute; top: 16px; left: 16px; z-index: 2; max-width: calc(100% - 104px); pointer-events: none; transition: opacity .6s ease; }
+.home-head.off { opacity: 0; }
+.home-head-row { display: flex; align-items: center; gap: 8px; }
+.home-head-mark svg { display: block; width: 22px; height: 22px; }
+.home-head h1 { margin: 0; font: italic 400 22px/1 var(--serif); letter-spacing: -.01em; color: var(--ink); }
+.home-head-tag { margin: 5px 0 0; font-size: 12px; color: var(--mute); }
+.home-lang, .home-skip { border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); color: var(--ink2); padding: 5px 12px; font: 500 12px var(--sans); cursor: pointer; text-decoration: none; }
 .home-lang:hover, .home-skip:hover { color: var(--ink); border-color: var(--mute); }
-.home-lang { top: 16px; right: 16px; }
-.home-skip { bottom: 16px; right: 16px; }
-.home-cta { position: absolute; inset: 0; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; text-align: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .9s ease, visibility 0s .9s; }
+.home-lang { position: absolute; top: 16px; right: 16px; z-index: 2; }
+.home-foot { position: absolute; left: 16px; right: 16px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 2; display: flex; align-items: flex-end; gap: 8px 14px; }
+.home-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; flex: 1; min-width: 0; }
+.home-nav a { color: var(--mute); text-decoration: none; font: 500 11.5px/1.6 var(--mono); letter-spacing: .04em; padding: 2px 0; transition: color .15s; white-space: nowrap; }
+.home-nav a:hover { color: var(--ink); }
+.home-skip { flex: none; }
+.home-cta { position: absolute; inset: 0; z-index: 1; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 56px 16px 64px; text-align: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .9s ease, visibility 0s .9s; }
 .home-cta.on { opacity: 1; visibility: visible; transition: opacity .9s ease; }
 .home-cta.on > * { pointer-events: auto; }
 /* keeps the words legible over the dimmed drawing */
 .home-cta::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 72% 46% at 50% 50%, color-mix(in srgb, var(--bg) 92%, transparent), transparent); }
 .home-mark svg { display: block; width: 52px; height: 52px; margin: 0 auto 14px; }
-.home-cta h1 { margin: 0; font: italic 400 clamp(46px, 8vw, 84px)/1 var(--serif); letter-spacing: -.015em; }
+.home-title { margin: 0; font: italic 400 clamp(46px, 8vw, 84px)/1 var(--serif); letter-spacing: -.015em; }
 .home-tag { margin: 14px 0 0; font: 500 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
 .home-line { margin: 18px 0 0; max-width: 54ch; font-size: 15px; color: var(--ink2); }
 .home-go { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 26px; }
@@ -392,7 +402,7 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--mute
 .home-replay:hover { color: var(--ink); }
 .home-credit { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 30px 0 0; font-size: 12.5px; color: var(--mute); }
 .home-credit .byline { margin-left: 0; font-size: 12.5px; }
-@media (prefers-reduced-motion: reduce) { .home-cta, .home-cta.on { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .home-cta, .home-cta.on, .home-head { transition: none; } }
 
 .refs-d { order: 7; }
 .refs-d ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }

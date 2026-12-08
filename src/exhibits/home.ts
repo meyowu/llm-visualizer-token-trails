@@ -23,6 +23,17 @@ const NEXT: [number, number] = [6.2, 8.0], APPEND: [number, number] = [8.0, 9.4]
 const BLOCKS = 12
 const span = (T: number, [a, b]: [number, number]) => clamp((T - a) / (b - a))
 
+/** Top-level entry links always visible at the bottom of the home screen, for direct navigation and search crawlers. */
+const HOME_LINKS: [string, string][] = [
+  ['start', 'Start here'],
+  ['anatomy', 'Inside the model'],
+  ['lineage/compare', 'Architectures'],
+  ['training/loss', 'Training'],
+  ['serving/kv-cache', 'Serving'],
+  ['agents/in-context', 'Agents'],
+  ['glossary', 'Glossary'],
+]
+
 /** Played once per visit: coming back (the logo, a language switch) opens at the end, with Replay. */
 let played = false
 
@@ -33,11 +44,14 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
   const resume = last && pageName(last.route) && last.route !== 'start' ? last : null
   root.innerHTML = `
     <div class="home-stage"></div>
+    <header class="home-head">
+      <div class="home-head-row"><span class="home-head-mark" aria-hidden="true"></span><h1>Token Trails</h1></div>
+      <p class="home-head-tag">${t('Follow the tokens through AI systems')}</p>
+    </header>
     <a class="home-lang" href="${otherLangHref('home')}" hreflang="${lang === 'en' ? 'zh-Hans' : 'en'}" lang="${lang === 'en' ? 'zh-CN' : 'en'}">${lang === 'zh' ? 'English' : '中文'}</a>
-    <button class="home-skip" type="button">${t('Skip ›')}</button>
     <section class="home-cta" aria-live="polite">
       <div class="home-mark" aria-hidden="true"></div>
-      <h1>Token Trails</h1>
+      <div class="home-title" aria-hidden="true">Token Trails</div>
       <p class="home-tag">${t('Follow the tokens through AI systems')}</p>
       <p class="home-line">${t('That is all a language model does: split the text into tokens, mix them through its layers, pick the next one, and go again. This site follows those tokens, with the numbers of real models.')}</p>
       <div class="home-go">
@@ -46,11 +60,20 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
         <button class="home-replay" type="button">${t('↺ Replay')}</button>
       </div>
       <p class="home-credit">${t('Made by')}</p>
-    </section>`
+    </section>
+    <div class="home-foot">
+      <nav class="home-nav" aria-label="${t('Exhibits')}">
+        ${HOME_LINKS.map(([route, name]) => `<a href="${routeHref(route)}" data-route="${route}">${t(name)}</a>`).join('')}
+      </nav>
+      <button class="home-skip" type="button">${t('Skip ›')}</button>
+    </div>`
   const q = <E extends HTMLElement>(s: string) => root.querySelector(s) as E
-  // the rail's logo, reused
+  // the rail's logo, reused in both the masthead and the closing CTA
   const mark = document.querySelector('.brand svg')
-  if (mark) q('.home-mark').appendChild(mark.cloneNode(true))
+  if (mark) {
+    q('.home-head-mark').appendChild(mark.cloneNode(true))
+    q('.home-mark').appendChild(mark.cloneNode(true))
+  }
   // and its credit: the name, GitHub and email
   const by = document.querySelector('.byline')
   if (by) q('.home-credit').appendChild(by.cloneNode(true))
@@ -70,10 +93,10 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
   const laneCol = (i: number, l: number): RGB => (l < 0 ? hue(i) : blend(texts.map((_, k) => hue(k)), mix[l][i]))
 
   let T = played || reducedMotion() ? END : 0
-  const cta = q('.home-cta'), skip = q<HTMLButtonElement>('.home-skip')
+  const head = q('.home-head'), cta = q('.home-cta'), skip = q<HTMLButtonElement>('.home-skip')
   let keyed = false
   const toEnd = () => { if (T < END) T = END; played = true }
-  const replay = () => { T = 0; keyed = false; cta.classList.remove('on'); skip.hidden = false }
+  const replay = () => { T = 0; keyed = false; cta.classList.remove('on'); head.classList.remove('off'); skip.hidden = false }
 
   function draw() {
     useCtx(ctx)
@@ -198,6 +221,7 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
     const shown = T >= TITLE + 0.3
     if (cta.classList.contains('on') !== shown) {
       cta.classList.toggle('on', shown)
+      head.classList.toggle('off', shown)
       // a keyboard reader lands on the way in (Enter starts the tour)
       const f = document.activeElement
       if (shown && (keyed || f === skip)) q('.home-start').focus({ preventScroll: true })
@@ -224,12 +248,20 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
   // skipping: a click on the drawing, any key but Tab, or the Skip button
   stage.canvas.addEventListener('click', toEnd)
   skip.addEventListener('click', toEnd)
-  const onKey = (e: KeyboardEvent) => { if (T < END && e.key !== 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) { keyed = true; toEnd() } }
+  const onKey = (e: KeyboardEvent) => {
+    if (T < END && e.key !== 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.key === 'Enter' && (e.target as HTMLElement)?.closest('a, button'))) {
+      keyed = true; toEnd()
+    }
+  }
   window.addEventListener('keydown', onKey)
   q('.home-start').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav('start') } })
   if (resume) q('.home-resume').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav(`${resume.route}?phase=${resume.phase}`) } })
   q('.home-replay').addEventListener('click', replay)
   q('.home-lang').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); played = true; setLang(lang === 'zh' ? 'en' : 'zh') } })
+  q('.home-nav').addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest('a[data-route]') as HTMLAnchorElement | null
+    if (a && plainClick(e)) { e.preventDefault(); nav(a.dataset.route!) }
+  })
 
   const stop = runLoop((dt) => {
     if (T < END) { T = Math.min(END, T + dt); if (T >= END) played = true }
