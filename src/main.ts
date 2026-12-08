@@ -54,6 +54,8 @@ const setPresent = (on: boolean) => {
 presentBtn.addEventListener('click', () => setPresent(true))
 exitBtn.addEventListener('click', () => setPresent(false))
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.app.present')) setPresent(false) })
+/** The page on screen (set by the router below; read earlier by the skip link and the language switch). */
+let current: { route: string; root: HTMLElement; destroy: () => void } | null = null
 // the skip link lands on the current page's title
 ;(document.querySelector('.skip') as HTMLButtonElement).addEventListener('click', () => {
   const h1 = current?.root.querySelector('h1') as HTMLElement | null
@@ -284,7 +286,6 @@ function saveButton(route: string, root: HTMLElement) {
 }
 
 /* ---------- router ---------- */
-let current: { route: string; root: HTMLElement; destroy: () => void } | null = null
 
 /** The route (and ?query) in the address; old #/ links, old prefixes and unknown routes are rewritten in place. */
 function parse(): string {

@@ -19,6 +19,8 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 860 } })
 await page.addInitScript(() => { localStorage.setItem('tt-i18n-harvest', '1'); localStorage.setItem('tt-pace', 'auto') })
 await page.goto(BASE + '#/start')
 await page.waitForFunction(() => window.__tt)
+// the rail is drawn once the first page has loaded
+await page.waitForSelector('.nav a[href]', { state: 'attached' })
 // the rail's pages, and the opening animation (not in the rail), which is watched to its end
 const routes = ['home', ...await page.evaluate(() => [...document.querySelectorAll('.nav a[href]')].map((a) => a.getAttribute('href').replace(/^[#/]+|\/$/g, '')))]
 for (const route of routes.filter((r) => r.startsWith(prefix))) {
