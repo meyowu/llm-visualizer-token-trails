@@ -7,10 +7,12 @@
  * Records every call's context length. The browser never runs a model.
  *
  *   node scripts/harness-export.ts            (Node 23+, which runs TypeScript directly; about an hour on 4 cores)
+ *   node scripts/harness-export.ts --retry    (keeps the run in harness.json and continues from its progress file with a
+ *                                             checker whose failure note says which input was off; about 15 minutes)
  *
  * Needs ~/.cache/token-trails/qwen3/ (see scripts/qwen-model.ts). Writes src/data/harness.json.
  */
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import type { Message } from './qwen-model.ts'
 import { Session, tool, type ToolCall } from './qwen-agent.ts'
 
@@ -44,9 +46,15 @@ const progress = () => [
 const INITIAL = progress()
 const SYSTEM = 'You are one session of a long-running agent. Your memory between sessions is the progress file. Do exactly one unchecked item: look up the model, calculate with the formula, then call record_result. Do not do other items.'
 
+const OUT = new URL('../src/data/harness.json', import.meta.url)
+/** A checker whose note says what was off: the formula's inputs are known to it, so it can name the wrong one without giving the number. */
+const HINT = 'the check failed: the formula takes the key-value heads, not the query heads, and nothing else from the sheet; redo it'
+
 const s = await Session.load()
 const sessions: any[] = []
-for (let n = 1; n <= 7 && state.some((x) => !x.done); n++) {
+async function runSessions(limit: number, hint: boolean) {
+  const out: any[] = []
+for (let n = 1; n <= limit && state.some((x) => !x.done); n++) {
   const file = progress()
   const messages: Message[] = [{ role: 'system', content: SYSTEM }, { role: 'user', content: `PROGRESS.md:\n${file}\n\nDo the next unchecked item.` }]
   const calls: number[] = []
@@ -61,14 +69,36 @@ for (let n = 1; n <= 7 && state.some((x) => !x.done); n++) {
       if (!it) return `No item named "${c.arguments.item}".`
       const m = MODELS.find((x) => x.name === it.name)!, ok = bytes === truth(m)
       recorded = { item: it.name, bytes, ok, expected: truth(m) }
-      if (ok) { it.done = true; it.value = bytes; it.note = '' } else it.note = `last session recorded ${bytes.toLocaleString('en-US')}; the check failed, so redo it`
+      if (ok) { it.done = true; it.value = bytes; it.note = '' } else it.note = `last session recorded ${bytes.toLocaleString('en-US')}; ${hint ? HINT : 'the check failed, so redo it'}`
       return ok ? 'Recorded and checked. Session over.' : 'Recorded, but the check failed. Session over.'
     }
     return `Unknown tool: ${c.name}`
   }
   const r = s.loop(messages, TOOLS, run, { turns: 6, max: 160, requireFirst: true, onCall: (res) => calls.push(res.context), endsAfter: (c) => c.name === 'record_result' })
-  sessions.push({ file, steps: r.steps.map((st) => ({ name: st.call.name, arg: Object.values(st.call.arguments).join(', '), result: st.result })), answer: r.answer, recorded, calls })
+  out.push({ file, steps: r.steps.map((st) => ({ name: st.call.name, arg: Object.values(st.call.arguments).join(', '), result: st.result })), answer: r.answer, recorded, calls })
 }
+  return out
+}
+
+if (process.argv.includes('--retry')) {
+  // continue from the first run's progress file, with failure notes that say which input was off
+  const prev = JSON.parse(readFileSync(OUT, 'utf8'))
+  for (const st of state) {
+    const line = String(prev.final).split('\n').find((l: string) => l.includes(`] ${st.name}`)) ?? ''
+    const m = line.match(/^- \[x\] .*?: ([\d,]+) bytes/)
+    if (m) { st.done = true; st.value = Number(m[1].replace(/,/g, '')) } else {
+      const r = line.match(/recorded ([\d,]+)/)
+      st.note = r ? `last session recorded ${r[1]}; ${HINT}` : ''
+    }
+  }
+  prev.models = MODELS.map((m) => ({ name: m.name, sheet: m.sheet, bytes: truth(m), factors: [2, m.layers, m.kv, m.dh, 2] }))
+  prev.retry = { note: HINT, sessions: await runSessions(4, true), final: progress() }
+  s.close()
+  writeFileSync(OUT, JSON.stringify(prev))
+  console.log('wrote src/data/harness.json (retry)\n' + prev.retry.final)
+  process.exit(0)
+}
+sessions.push(...(await runSessions(7, false)))
 
 // one session that does everything in one context
 const ALL_SYS = 'You are an agent. Do every item of the task: for each model, look up the model, calculate with the formula, then call record_result.'
@@ -86,9 +116,9 @@ const one = s.loop([{ role: 'system', content: ALL_SYS }, { role: 'user', conten
 }, { turns: 16, max: 160, requireFirst: true, onCall: (res) => single.push(res.context), endsAfter: () => singleState.every((x) => x.value > 0) })
 s.close()
 
-writeFileSync(new URL('../src/data/harness.json', import.meta.url), JSON.stringify({
+writeFileSync(OUT, JSON.stringify({
   model: 'Qwen3-1.7B', system: SYSTEM, formula: FORMULA,
-  models: MODELS.map((m) => ({ name: m.name, sheet: m.sheet, bytes: truth(m) })),
+  models: MODELS.map((m) => ({ name: m.name, sheet: m.sheet, bytes: truth(m), factors: [2, m.layers, m.kv, m.dh, 2] })),
   tools: TOOLS.map((t) => ({ name: t.function.name, description: t.function.description })),
   sessions, final: progress(),
   single: { system: ALL_SYS, calls: single, steps: one.steps.map((st) => ({ name: st.call.name, arg: Object.values(st.call.arguments).join(', '), result: st.result })), results: singleState, answer: one.answer },

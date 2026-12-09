@@ -84,6 +84,8 @@ export const pages: Record<string, string> = {
   'Retrieval-augmented generation over this site’s glossary: MiniLM embeddings, cosine ranking, the assembled prompt, and answers with and without retrieval.': '在本站术语表上做检索增强生成：MiniLM 嵌入、按余弦相似度排序、拼好的提示词，以及有无检索时的回答对比。',
   'MCP and agent Skills explained: a real run': 'MCP 与智能体 Skills 详解：一次真实运行',
   'How agents get tools from MCP servers and load Skills on demand: tools/list into the prompt, the tokens it costs, and a real Qwen3-1.7B run.': '智能体如何从 MCP 服务器获得工具、按需加载 Skills：tools/list 进入提示词、它占用的词元，以及一次真实的 Qwen3-1.7B 运行。',
+  'Long-running agent harness explained: a real run': '长任务智能体的 harness 详解：一次真实运行',
+  'How long-running agents work across sessions: a progress file, a fresh context each session, a checker that refuses wrong results. A real Qwen3-1.7B run.': '长任务智能体如何跨会话工作：进度文件、每个会话从空上下文开始、检查器拒收错误结果。一次真实的 Qwen3-1.7B 运行。',
   'Multi-agent handoffs explained: a real run': '多智能体交接详解：一次真实运行',
   'A real Qwen3-1.7B multi-agent run: one agent alone, an orchestrator handing work to workers with empty contexts, a parallel timeline and the token cost.': '一次真实的 Qwen3-1.7B 多智能体运行：单个智能体独自完成、编排者把工作交给从空白上下文开始的工作者、并行时间线，以及 token 开销。',
   'Diffusion language models (MDLM) explained': '扩散语言模型（MDLM）图解',

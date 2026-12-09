@@ -918,6 +918,29 @@ const LEARN: Record<string, Learn> = {
       'The split costs more tokens overall but keeps contexts small and lets independent work run in parallel.',
     ],
   },
+  harness: {
+    refs: [["Anthropic 2025, Effective harnesses for long-running agents", "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents"], ["Anthropic 2025, Effective context engineering for AI agents", "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"], ["Yao et al. 2022, ReAct: Synergizing Reasoning and Acting in Language Models", "https://arxiv.org/abs/2210.03629"]],
+    code: {
+      lines: [
+        'while not all_checked(read("PROGRESS.md")):',
+        "    messages = [system(ONE_ITEM), user(read('PROGRESS.md'))]    # every session starts empty",
+        '    call = agent_loop(messages, tools, until="record_result")',
+        '    ok = checker(call.item, call.bytes)                       # ordinary code, not the model',
+        '    if ok: tick(call.item)',
+        "    else: note(call.item, 'the check failed: ' + what_was_off)  # the next session's only clue",
+      ],
+      at: { file: [0, 1, 2, 3], first: [2], check: [3, 5], stuck: [1, 5], retry: [5], cost: [1] },
+    },
+    checks: [
+      { phase: 'file', q: 'What does a new session know about the work done before it?', options: ['Only what the progress file says', 'Everything earlier sessions read', 'The last session’s context', 'Nothing at all'], answer: 0, why: 'Each session starts from an empty context with the system prompt and the file; anything not written into the file is gone.' },
+      { phase: 'stuck', q: 'Why did four sessions in a row record the same wrong value?', options: ['They read the same file and decoding was greedy, so the same input gave the same output', 'The checker was broken', 'The model remembered its earlier answer', 'The tools returned different sheets'], answer: 0, why: 'Nothing in the context changed between them: the note only said the check failed, and greedy decoding turns the same tokens into the same reply.' },
+    ],
+    recap: [
+      'A harness splits a long task into sessions that each start from an empty context and share a progress file.',
+      'A checker program, not the model, decides whether an item is done, and writes failures back into the file.',
+      'A session only knows what the file says, so a useful failure note says what to do differently.',
+    ],
+  },
   backprop: {
     refs: [["Rumelhart, Hinton & Williams 1986, Learning representations by back-propagating errors", "https://www.nature.com/articles/323533a0"], ["Karpathy, micrograd (backprop in 100 lines)", "https://github.com/karpathy/micrograd"], ["PyTorch, A Gentle Introduction to torch.autograd", "https://pytorch.org/tutorials/beginner/blitz/autograd_tutorial.html"]],
     code: {
