@@ -448,10 +448,11 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   const ticket = ++navTicket
   pendingPush = push
   let mount: Mount | null = null
+  let loadErr: unknown = null
   try { mount = await load() } catch (err) {
     // after a deploy the old chunk names are gone: reload once for the new ones
     if (reloadOnce()) return
-    console.error(err)
+    loadErr = err
   }
   if (ticket !== navTicket) return
   pendingPush = false
@@ -465,7 +466,7 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   let destroy: () => void
   metaWriter(null); takeMeta()
   try {
-    if (!mount) throw new Error(`no code for ${route}`)
+    if (!mount) throw loadErr ?? new Error(`no code for ${route}`)
     destroy = mount(root, go)
     lastRoute = route
     try { sessionStorage.removeItem('tt-reloaded') } catch { /* storage may be blocked */ }
