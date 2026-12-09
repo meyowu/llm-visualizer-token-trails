@@ -19,7 +19,7 @@ export const SEO: Record<string, [title: string, description: string]> = {
   'anatomy/unembed': ['Logits, temperature and sampling, explained', 'How a language model picks the next token, on a real GPT-2 run: final LayerNorm, logits, temperature, softmax, greedy, top-k and top-p sampling.'],
 
   'lineage/compare': ['LLM architectures compared: 38 open models', 'The architectures of 38 open LLMs from GPT-2 to 2026, read from their checkpoints: layers, attention kinds, heads, experts, parameters and KV cache.'],
-  'lineage/transformer-2017': ['Attention Is All You Need, visualized', 'The original encoder–decoder Transformer next to GPT-2: why attention replaced RNNs, a toy translation, cross-attention, post-LN and sinusoidal positions.'],
+  'lineage/transformer-2017': ['Attention Is All You Need: the 2017 Transformer', 'The original encoder–decoder Transformer next to GPT-2: why attention replaced RNNs, a toy translation, cross-attention, post-LN and sinusoidal positions.'],
   'lineage/llama': ['LLaMA vs GPT-2: RoPE, RMSNorm, SwiGLU and GQA', 'What LLaMA 3 changed in GPT-2’s block, with LLaMA 3 8B’s real sizes: rotary position embeddings (RoPE), RMSNorm, the SwiGLU MLP and grouped-query attention.'],
   'lineage/mixtral': ['Mixture of experts explained, with Mixtral', 'Mixtral 8x7B’s mixture of experts in place of the MLP: the router, two experts per token, dispatch and combine, active parameters and load balancing.'],
   'lineage/deepseek': ['DeepSeek-V3 explained: MLA and DeepSeekMoE', 'DeepSeek-V3 against GPT-2: multi-head latent attention (MLA) and its KV cache next to MHA, GQA and MQA, shared and routed experts, bias balancing.'],

@@ -11,7 +11,7 @@ import { poke } from './core/stage'
 import { watchTheme } from './core/theme'
 import { reducedMotion } from './core/util'
 import { SEO } from './exhibits/seo'
-import { ALIASES, CATEGORIES, DEFAULT_ROUTE, FOUNDATIONS, GLOSSARY, ROUTES, START, exhibitsOf, isGroup, isHeading, type Exhibit, type Group, type Mount, type View } from './exhibits/registry'
+import { ALIASES, CATEGORIES, DEFAULT_MODEL, DEFAULT_ROUTE, FOUNDATIONS, GLOSSARY, ROUTES, START, exhibitsOf, isGroup, isHeading, type Exhibit, type Group, type Mount, type View } from './exhibits/registry'
 
 // a Chinese reader's text arrives before anything is drawn. If it cannot be fetched (a deploy renamed its chunk, or the
 // network failed), reload once for the new names as go() does for a page's code, then carry on in English
@@ -206,10 +206,8 @@ function chevron(el: HTMLElement, name: string, isOpen: boolean, active: string)
 /** Lists the reader opened or folded, by name. Until then a list is open on its own page and while it holds the view on screen. */
 const fam = new Map<string, boolean>()
 /** The view of `route` on screen, by its query's a (none on the library's own page, which shows DEFAULT_MODEL unnamed). */
-const viewOnScreen = (route: string, active: string) => {
-  const a = active === route ? new URLSearchParams(readAddress().qs).get('a') : null
-  return a ? `a=${a}` : null
-}
+const viewOnScreen = (route: string, active: string) =>
+  active === route ? `a=${new URLSearchParams(readAddress().qs).get('a') ?? DEFAULT_MODEL}` : null
 const viewsOpen = (name: string, route: string, views: View[], active: string, own?: string) =>
   fam.get(name) ?? (active === own || views.some((v) => v.query === viewOnScreen(route, active)))
 function viewList(route: string, views: View[], active: string): HTMLElement {
@@ -430,7 +428,10 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
     // after a Back / Forward to it, this page takes its address back
     ++navTicket
     if (pendingPush) { pendingPush = false; try { history.back(); return } catch { /* fall through */ } }
-    if ((readAddress().route || 'home') !== route) try { history.replaceState(history.state, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
+    const at = readAddress()
+    if ((at.route || 'home') !== route) try { history.replaceState(history.state, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
+    // another model from the rail is a page of its own (/models/<id>/): its own history entry, so Back returns to the last
+    else if (push && qs && new URLSearchParams(qs).get('a') !== new URLSearchParams(at.qs).get('a')) try { history.pushState({ prev: route }, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
     // the page starts over; a query is the state to start in (a rail link to one of the page's views)
     current.root.dispatchEvent(new CustomEvent('tt-restart', { detail: qs ?? '' }))
     // the rail marks the view now on screen

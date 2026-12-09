@@ -15,7 +15,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CATEGORIES, FOUNDATIONS, GLOSSARY, HOME, START, exhibitsOf } from '../src/exhibits/registry.ts'
+import { CATEGORIES, FOUNDATIONS, DEFAULT_MODEL, GLOSSARY, HOME, START, exhibitsOf } from '../src/exhibits/registry.ts'
 import { SEO } from '../src/exhibits/seo.ts'
 import { launch } from './chrome.mjs'
 
@@ -39,6 +39,9 @@ if (unnamed.length) throw new Error(`no title and description in src/exhibits/se
   // and every model has a page of its own, /models/<id>/: the model page with that model, titled after it by the page
   const lineage = pages.find((e) => e.route === 'lineage/compare')
   pages.push(...[...lib.keys()].map((id) => ({ route: `models/${id}`, load: lineage.load })))
+  // /lineage/compare/ shows the default model, so it is not a page of its own (a copy of that model's, whose address
+  // it takes once the app runs; left out of the sitemap so search engines see one page, not two)
+  pages.splice(pages.indexOf(lineage), 1)
 }
 /** A page's path in a language: /anatomy/ or /zh/anatomy/ (the home page is / or /zh/). */
 const pathOf = (route, lang) => (lang === 'zh' ? '/zh' : '') + (route === 'home' ? '/' : `/${route}/`)
@@ -272,6 +275,11 @@ for (const lang of LANGS) for (const e of pages) {
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(new URL('index.html', dir), html)
   bytes += html.length - shell.length
+}
+for (const lang of LANGS) {
+  const dir = new URL('.' + pathOf('lineage/compare', lang), dist)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.copyFileSync(new URL('.' + pathOf(`models/${DEFAULT_MODEL}`, lang) + 'index.html', dist), new URL('index.html', dir))
 }
 // unknown paths: GitHub Pages serves this with a 404 status; strip canonical so noindex does not contradict it
 const notFound = shell

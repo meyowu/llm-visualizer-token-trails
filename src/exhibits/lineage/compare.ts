@@ -1,6 +1,6 @@
 import { F, fillRich, rr, serifAt } from '../../core/draw'
 import { select, type Spec } from '../../core/frame'
-import { raw, t, tf } from '../../core/i18n'
+import { lang, raw, t, tf } from '../../core/i18n'
 import { getParams, readAddress, setParams } from '../../core/link'
 import { setMeta } from '../../core/meta'
 import { poke } from '../../core/stage'
@@ -192,11 +192,17 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   function meta(a: Model, b: Model | null) {
     const qs = `a=${a.id}`
     if (b) return { qs, title: `${tf('{} vs {}: architecture compared', a.name, b.name)} · Token Trails`, desc: tf('{} and {} side by side, each read from its own checkpoint: layers, attention kinds, heads, experts, parameters and KV cache.', a.name, b.name) }
-    const mlp = a.moe ? tf('{} experts', a.moe.experts) : t('dense MLP')
+    // the layers by kind, without the ratio patternText adds; one kind alone is just its word
+    const kinds = patternText(a).filter((s) => !/^\d+( : \d+)+$/.test(s))
+    // without a kind's details in brackets (a window's width), which the page itself shows
+    const kindsText = kinds.map((s) => t(s).replace(/\s?[(（][^)）]*[)）]/g, '')).join(lang === 'zh' ? '、' : ', ')
+    const layers = kinds.length > 1 ? tf('{} layers ({})', a.layers, kindsText) : tf('{} layers', a.layers)
+    const kv = fmtBytes(kvBytes(a, a.context)), ctxLen = fmtTokens(a.context)
     return {
       qs, title: `${tf('{} architecture explained', a.name)} · Token Trails`,
-      desc: tf('{} ({}, {}) from its own checkpoint: {} parameters, {} per token; {} layers ({}); {}; a {} KV cache at {} tokens.',
-        a.name, a.org, a.released, fmtParams(a.params.total), fmtParams(a.params.active), a.layers, join(patternText(a)), mlp, fmtBytes(kvBytes(a, a.context)), fmtTokens(a.context)),
+      desc: a.moe
+        ? tf('{} ({}): {} parameters, {} active, {} experts, KV cache {} at {} tokens, {}.', a.name, a.released, fmtParams(a.params.total), fmtParams(a.params.active), a.moe.experts, kv, ctxLen, layers)
+        : tf('{} ({}): {} parameters, KV cache {} at {} tokens, {}.', a.name, a.released, fmtParams(a.params.total), kv, ctxLen, layers),
     }
   }
 
@@ -205,12 +211,11 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   const NONE = ''
   const options = (): [string, [string, string][]][] => [['', [[NONE, t('none')]]], ...families().map(([g, ms]) => [g, ms.filter(([id]) => id !== c.sel.a)] as [string, [string, string][]])]
   let pick: HTMLElement | null = null
-  let named = getParams().has('a')
   function refresh() {
-    // /lineage/compare/ is the library's own page (its default model, under exhibits/seo.ts's title); a model named in
-    // the address is that model's page, /models/<id>/, titled after it
-    setParams({ a: named ? c.sel.a : null, b: c.sel.b || null }, here)
-    if (named) setMeta(meta(c.A(), c.B()))
+    // the page is always its model's own, /models/<id>/, titled after it: /lineage/compare/ (the library's address, a copy
+    // of the default model's page) and an id the library does not have land on the default model's address
+    setParams({ a: c.sel.a, b: c.sel.b || null }, here)
+    setMeta(meta(c.A(), c.B()))
     frame.setTitle(c.A().name); frame.setSpecs(c.specs()); c.captions()
     // the list leaves out the model on the page, so it is rebuilt when that changes
     pick?.remove()
@@ -222,10 +227,9 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   refresh()
   // a rail link to another model while this page is open: the router restarts the page with that query
   stage.canvas.closest('.view')?.addEventListener('tt-restart', (e) => {
-    const q = new URLSearchParams((e as CustomEvent<string>).detail ?? ''), a = q.get('a'), b = q.get('b')
-    if (!a || modelById(a).id !== a) return
+    const q = new URLSearchParams((e as CustomEvent<string>).detail ?? ''), b = q.get('b')
+    const a = q.get('a') && modelById(q.get('a')!).id === q.get('a') ? q.get('a')! : DEFAULT_MODEL
     c.sel.a = a; c.sel.b = b && b !== a && modelById(b).id === b ? b : ''
-    named = true
     refresh(); poke()
   })
 

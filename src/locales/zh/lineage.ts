@@ -1157,6 +1157,7 @@ export const lineage: Record<string, string> = {
   '{} architecture explained': '{0} 架构详解',
   '{} vs {}: architecture compared': '{0} 与 {1}：架构对比',
   '{} and {} side by side, each read from its own checkpoint: layers, attention kinds, heads, experts, parameters and KV cache.': '{0} 与 {1} 并排对比，各自从自己的检查点读出：层、注意力类型、头、专家、参数量和 KV 缓存。',
-  '{} ({}, {}) from its own checkpoint: {} parameters, {} per token; {} layers ({}); {}; a {} KV cache at {} tokens.': '{0}（{1}，{2}），从自己的检查点读出：{3} 参数，每个词元经过 {4}；{5} 层（{6}）；{7}；{9} 词元时 KV 缓存 {8}。',
-  '{} experts': '{0} 个专家',
+  '{} ({}): {} parameters, {} active, {} experts, KV cache {} at {} tokens, {}.': '{0}（{1}）：{2} 参数，激活 {3}，{4} 个专家，{6} 词元时 KV 缓存 {5}，{7}。',
+  '{} ({}): {} parameters, KV cache {} at {} tokens, {}.': '{0}（{1}）：{2} 参数，{4} 词元时 KV 缓存 {3}，{5}。',
+  '{} layers ({})': '{0} 层（{1}）',
 }
