@@ -8,7 +8,7 @@
 export const ENUM = ['MHA', 'GQA', 'MQA', 'MLA']
 export const SCHEMA = {
   type: 'object',
-  properties: { name: { type: 'string', maxLength: 40 }, layers: { type: 'integer' }, attention: { enum: ENUM } },
+  properties: { name: { type: 'string', minLength: 1, maxLength: 40 }, layers: { type: 'integer', minimum: 0, maximum: 999999 }, attention: { enum: ENUM } },
   required: ['name', 'layers', 'attention'],
   additionalProperties: false,
 }
@@ -47,5 +47,5 @@ export function step(st: St, c: string): St | null {
   }
 }
 export const feed = (st: St | null, s: string): St | null => { for (const c of s) { if (!st) return null; st = step(st, c) } return st }
-/** Complete: every piece consumed (an integer still being read counts, and trailing whitespace may follow). */
+/** Complete: every piece consumed (an integer still being read counts). Nothing may follow the closing brace. */
 export const done = (st: St | null) => !!st && SEGS.slice(st.i).every((g, j) => g.k === 'ws' || (j === 0 && g.k === 'int' && st.buf !== ''))

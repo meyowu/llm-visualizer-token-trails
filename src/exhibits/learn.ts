@@ -647,11 +647,12 @@ const LEARN: Record<string, Learn> = {
         '    logp = model(prompt + text)                  # one forward pass, as always',
         '    for tok in vocabulary:                        # the mask: which tokens keep the text valid',
         '        if not state.accepts(tok.text): logp[tok] = -inf',
+        '    if not state.done: logp[END] = -inf          # stop only when the document is complete',
         '    tok = argmax(logp)                            # or sample from the renormalized rest',
         '    if tok == END: break',
         '    text += tok.text; state = state.feed(tok.text)',
       ],
-      at: { ask: [2], grammar: [0, 7], mask: [3, 4, 5], steps: [1, 2, 3, 4, 5, 6, 7], truth: [5] },
+      at: { ask: [2], grammar: [0, 8], mask: [3, 4, 5, 6], steps: [1, 2, 3, 4, 5, 6, 7, 8], truth: [6] },
     },
     checks: [
       { phase: 'mask', q: 'What does the mask do to a token the schema does not allow at this step?', options: ['Sets its probability to 0 before the pick', 'Lowers its probability a little', 'Asks the model again', 'Lets it through and fixes the text afterwards'], answer: 0, why: 'Its logit becomes −∞, so after the softmax it has probability 0 and the rest are renormalized.' },

@@ -36,7 +36,9 @@ function decode(m: Model, prompt: string, constrained: boolean, max: number) {
     const lp = m.next()
     const p = (i: number) => Math.exp(lp[i])
     const order = [...lp.keys()].sort((a, b) => lp[b] - lp[a])
-    const top = order.slice(0, 6).map((i) => ({ text: i === m.eos ? '<end>' : m.vocab[i], p: r4(p(i)) }))
+    /** A token's text for the data: specials and tokens that end inside a UTF-8 character get a label (no U+FFFD in the page). */
+    const label = (i: number) => (i === m.eos ? '<end>' : !m.vocab[i] ? '<special>' : m.vocab[i].includes(BAD) ? '<partial byte>' : m.vocab[i])
+    const top = order.slice(0, 6).map((i) => ({ text: label(i), p: r4(p(i)) }))
     let pick = order[0], allowed = m.vocab.length, mass = 1, ctop: Tok[] | undefined
     if (constrained) {
       allowed = 0; mass = 0
@@ -48,7 +50,7 @@ function decode(m: Model, prompt: string, constrained: boolean, max: number) {
       }
       ok.sort((a, b) => lp[b] - lp[a])
       pick = ok[0]
-      ctop = ok.slice(0, 6).map((i) => ({ text: i === m.eos ? '<end>' : m.vocab[i], p: r4(p(i) / mass) }))
+      ctop = ok.slice(0, 6).map((i) => ({ text: label(i), p: r4(p(i) / mass) }))
     }
     if (pick === m.eos) { steps.push({ text: '<end>', p: r4(p(pick)), top, allowed, mass: r4(mass), ctop }); break }
     const t = m.vocab[pick]
@@ -98,12 +100,11 @@ const runs = {
   gpt2: { prompt: G2_PROMPT, free: decode(G2, G2_PROMPT, false, 40), masked: decode(G2, G2_PROMPT, true, 60) },
   qwen: { prompt: ASK, free: decode(QW, Q_PROMPT, false, 80), masked: decode(QW, Q_PROMPT, true, 80) },
 }
-const strip = (r: ReturnType<typeof decode>) => ({ ...r, steps: r.steps })
 writeFileSync(new URL('../src/data/json.json', import.meta.url), JSON.stringify({
   schema: SCHEMA, truth,
   vocab: { gpt2: GV.length, qwen: QV.filter(Boolean).length + 1 },
-  gpt2: { prompt: runs.gpt2.prompt, free: strip(runs.gpt2.free), masked: strip(runs.gpt2.masked) },
-  qwen: { model: 'Qwen3-1.7B', prompt: runs.qwen.prompt, free: strip(runs.qwen.free), masked: strip(runs.qwen.masked) },
+  gpt2: { prompt: runs.gpt2.prompt, free: runs.gpt2.free, masked: runs.gpt2.masked },
+  qwen: { model: 'Qwen3-1.7B', prompt: runs.qwen.prompt, free: runs.qwen.free, masked: runs.qwen.masked },
 }))
 console.log('wrote src/data/json.json')
 q.close()
