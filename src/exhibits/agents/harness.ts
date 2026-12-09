@@ -29,7 +29,7 @@ const modelOf = (name: string) => H.models.find((m) => m.name === name)!
 const calcs = (s: Session) => s.steps.filter((st) => st.name === 'calculate')
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0)
 /** Factors of a calculate expression, in the order written. */
-const factors = (expr: string) => expr.split('*').map((f) => Number(f.trim()))
+const factors = (expr: string) => expr.split(/[*×]/).map((f) => Number(f.trim()))
 /** Written factors that the formula's factors do not account for, and formula factors left unused (multisets). */
 function diff(written: number[], expected: number[]) {
   const left = [...expected], extra = written.map(() => false)
@@ -45,6 +45,7 @@ const repeats = SES.filter((s, i) => i > 0 && s.file === SES[i - 1].file)
 const stuckItem = repeats[0]?.recorded?.item ?? ''
 const stuckFrom = SES.findIndex((s) => s.recorded?.item === stuckItem && !s.recorded.ok)
 const checked = (file: string) => file.split('\n').filter((l) => l.startsWith('- [x]')).length
+const stillWrong = H.models.map((m) => m.name).filter((n) => RE.some((s) => s.recorded?.item === n && !s.recorded.ok) && !RE.some((s) => s.recorded?.item === n && s.recorded.ok))
 const fixedOnRetry = RE.filter((s) => s.recorded?.ok).map((s) => s.recorded!.item)
 const oneRight = ONE.results.filter((r) => r.ok).length
 const tokSessions = sum([...SES, ...RE].flatMap((s) => s.calls)), tokOne = sum(ONE.calls)
@@ -66,8 +67,8 @@ const CAPS: Record<string, [string, string]> = {
   first: [`Told to do one item, session 1 looked up all ${H.models.length} models and calculated all ${H.models.length} in one reply, then recorded the first. The harness ended the session there, so only that value was checked; ${S1wrong} of its other calculations were wrong and never reached the file.`, `${S1.steps.length} tool calls · 1 recorded`],
   check: [`The model recorded ${firstFail.length === 2 ? `${firstFail[0]} and ${firstFail[1]}` : firstFail.join(', ')} wrong: it used the query heads and, for LLaMA, d_model too, where the formula wants the key-value heads. The checker knows the formula, recomputes the value from the sheet, refuses it and writes the failure into the file.`, `${failed.length} failed checks`],
   stuck: [`Sessions ${stuckFrom + 2}–${SES.length} read the same file and wrote the same tokens: with greedy decoding the same input gives the same output. The note said only that the check failed, so nothing in the context changed.`, `${repeats.length + 1} identical sessions`],
-  retry: [`A second run continued from the same file, with a checker whose note says which input was off: the key-value heads, not the query heads. ${fixedOnRetry.length ? `This time ${fixedOnRetry.join(' and ')} ${fixedOnRetry.length > 1 ? 'were' : 'was'} fixed` : 'The model still repeated the mistake'} in ${RE.length} session${RE.length > 1 ? 's' : ''}. What carries over is only what the file says.`, `${checked(H.retry.final)} / ${H.models.length} checked`],
-  cost: [`Each session re-reads the system prompt and the file, so the sessions read ${nf(tokSessions)} tokens in all against ${nf(tokOne)} for the whole task in one context, which ended with ${oneRight} of ${H.models.length} right. A task this small fits in one context; the harness pays off when it does not, since no session's context grows past ${nf(maxSession)}.`, `${nf(tokSessions)} vs ${nf(tokOne)} tokens read`],
+  retry: [`A second run continued from the same file, with a checker whose note says which input was off: the key-value heads, not the query heads. ${fixedOnRetry.length ? `${fixedOnRetry.join(' and ')} came out right at once` : 'Nothing came out right'}${stillWrong.length ? `; ${stillWrong.join(' and ')} kept both its head counts ${RE.length - fixedOnRetry.length} times over` : ''}. A better note helps only as far as the model can act on it.`, `${checked(H.retry.final)} / ${H.models.length} checked`],
+  cost: [`Each session re-reads the system prompt and the file, so both runs' sessions read ${nf(tokSessions)} tokens in all against ${nf(tokOne)} for the whole task in one context, which ended with ${oneRight} of ${H.models.length} right. A task this small fits in one context; sessions pay off when a task outgrows the window, and the checker is what kept the wrong values out of the file.`, `${nf(tokSessions)} vs ${nf(tokOne)} tokens read`],
 }
 
 export function mountHarness(root: HTMLElement, nav: Nav): () => void {
@@ -114,16 +115,14 @@ function scenes({ stage, mk, k }: Env) {
     return y
   }
   function stepLine(st: Step, x: number, y: number, w: number, a: number, mark?: boolean) {
-    const res = st.name === 'lookup' ? t('fact sheet') : st.result.length > 30 ? st.result.slice(0, 28) + '…' : st.result
+    const res = st.name === 'lookup' ? t('fact sheet') : st.result
     runs([[st.name, C.ink], [`(${st.arg})`, C.ink2]], x + 12, y + rowH / 2, a, f105)
-    ctx.font = f105; ctx.textAlign = 'right'
-    runs([[`→ ${res}`, mark === false ? C.neg : st.name === 'lookup' ? C.mute : C.ink2], ...(mark === undefined ? [] : [[mark ? '  ✓' : '  ×', mark ? C.ink : C.neg] as [string, RGB]])], x + w - 150, y + rowH / 2, a, f105)
-    void w
+    runs([[`→ ${res}`, mark === false ? C.neg : st.name === 'lookup' ? C.mute : C.ink2], ...(mark === undefined ? [] : [[mark ? '  ✓' : '  ×', mark ? C.ink : C.neg] as [string, RGB]])], x + w * 0.5, y + rowH / 2, a, f105)
   }
   function steps(list: Step[], who: Who, x: number, y: number, w: number, a: (i: number) => number, mark: (st: Step, i: number) => boolean | undefined = () => undefined) {
     const y0 = y
-    list.forEach((st, i) => { const ai = a(i); if (ai > 0) stepLine(st, x, y, w, ai, mark(st, i)); y += rowH + 4 })
-    whoBar(who, x, y0 + 3, y - 5, a(0))
+    list.forEach((st, i) => { const ai = a(i); if (ai > 0) stepLine(st, x, y, w, ai, mark(st, i)); y += rowH + 12 })
+    whoBar(who, x, y0 + 3, y - 13, a(0))
     return y
   }
   /** Factors as chips; marked ones outlined in the negative colour. */
@@ -143,10 +142,10 @@ function scenes({ stage, mk, k }: Env) {
   /* ---------- 1: the loop around the file ---------- */
   function sceneFile(p: number) {
     const fx = pad, fy = top + 30, fw = 360
-    box(fx - 8, fy - 26, fw + 16, 150, 'PROGRESS.md', 'on disk', 1, true)
+    box(fx - 8, fy - 26, fw + 16, 196, 'PROGRESS.md', 'on disk', 1, true)
     fileBlock(S1.file, fx, fy, fw, 1)
     const sx = 470, sw = 250, a1 = eout(clamp((p - 0.12) / 0.12))
-    box(sx, fy - 26, sw, 150, 'session', 'empty context', a1)
+    box(sx, fy - 26, sw, 196, 'session', 'empty context', a1)
     ;([['system prompt', 'one item only'], ['PROGRESS.md', 'read in full'], ['lookup · calculate', 'its own calls'], ['record_result', 'ends the session']] as const).forEach(([a, b], i) => {
       runs([[a, i === 3 ? C.ink : C.ink2]], sx + 12, fy + 6 + i * 24, a1, F.mono(10.5, i === 3 ? 600 : 400))
       runs([[t(b), C.mute]], sx + 142, fy + 6 + i * 24, a1, F.small)
@@ -154,16 +153,16 @@ function scenes({ stage, mk, k }: Env) {
     arrow([[fx + fw + 14, fy + 30], [sx - 6, fy + 30]], a1)
     caption('read', (fx + fw + sx) / 2, fy + 18, a1, C.mute, 'center')
     const cx = 780, cw = stage.W - pad - cx, a2 = eout(clamp((p - 0.3) / 0.12))
-    box(cx, fy - 26, cw, 150, 'checker', 'a program', a2)
+    box(cx, fy - 26, cw, 196, 'checker', 'a program', a2)
     runs([[t('recomputes the value'), C.ink2]], cx + 12, fy + 6, a2, F.small)
     runs([['✓ ', C.ink], [t('tick the item'), C.ink2]], cx + 12, fy + 36, a2, f105)
     runs([['× ', C.neg], [t('write a note'), C.ink2]], cx + 12, fy + 60, a2, f105)
     arrow([[sx + sw + 6, fy + 78], [cx - 6, fy + 78]], a2)
-    const a3 = eout(clamp((p - 0.45) / 0.12)), yb = fy + 150
-    arrow([[cx + cw / 2, fy + 124], [cx + cw / 2, yb], [fx + fw / 2, yb], [fx + fw / 2, fy + 128]], a3, true)
+    const a3 = eout(clamp((p - 0.45) / 0.12)), yb = fy + 196
+    arrow([[cx + cw / 2, fy + 170], [cx + cw / 2, yb], [fx + fw / 2, yb], [fx + fw / 2, fy + 174]], a3, true)
     caption('write', (cx + fx + fw) / 2, yb - 10, a3, C.mute, 'center')
     // the run, session by session
-    const ys = yb + 46, a4 = eout(clamp((p - 0.6) / 0.12)), n = SES.length, gw = (stage.W - 2 * pad) / n
+    const ys = yb + 52, a4 = eout(clamp((p - 0.6) / 0.12)), n = SES.length, gw = (stage.W - 2 * pad) / n
     title('this run', pad, ys - 14, a4)
     SES.forEach((s, i) => {
       const a = a4 * eout(clamp((p - 0.6 - i * 0.03) / 0.1)), x = pad + i * gw, r = s.recorded
@@ -177,14 +176,14 @@ function scenes({ stage, mk, k }: Env) {
 
   /* ---------- 2: session 1 ---------- */
   function sceneFirst(p: number) {
-    const x0 = pad, w0 = 640, y0 = top + 30
+    const x0 = pad, w0 = 600, y0 = top + 36
     title(tf('session 1 · {} calls in one reply', S1.steps.length - 1), x0, y0 - 14, 1)
     const looked = S1.steps.filter((st) => st.name === 'lookup').map((st) => st.arg)
     let ci = 0
     const marks = S1.steps.map((st) => (st.name === 'calculate' ? Number(st.result) === modelOf(looked[ci++])?.bytes : undefined))
     const yEnd = steps(S1.steps, 'model', x0, y0, w0, (i) => eout(clamp((p - i * 0.045) / 0.08)), (_, i) => marks[i])
     const a1 = eout(clamp((p - 0.5) / 0.1))
-    caption('the harness ends the session here', x0 + 12, yEnd + 10, a1, C.ink, 'left')
+    caption('the harness ends the session here', x0 + 12, yEnd + 4, a1, C.ink, 'left')
     const x1 = x0 + w0 + 30, w1 = stage.W - pad - x1, a2 = eout(clamp((p - 0.62) / 0.12))
     title('PROGRESS.md after', x1, y0 - 14, a2)
     fileBlock(SES[1].file, x1, y0, w1, a2, S1.recorded?.item)
@@ -260,7 +259,7 @@ function scenes({ stage, mk, k }: Env) {
 
   /* ---------- 6: tokens ---------- */
   function sceneCost(p: number) {
-    const x0 = pad + 120, y0 = top + 40, w = stage.W - pad - x0 - 150, h = 120, all = [...SES, ...RE]
+    const x0 = pad + 120, y0 = top + 40, w = stage.W - pad - x0 - 220, h = 120, all = [...SES, ...RE]
     const n = all.reduce((q, s) => q + s.calls.length, 0) + all.length - 1, bw = w / n, max = Math.max(maxSession, maxOne)
     const row = (y: number, list: number[][], name: string, sub: string, a: number) => {
       if (a <= 0) return
@@ -285,7 +284,7 @@ function scenes({ stage, mk, k }: Env) {
     caption(tf('{} in all · at most {}', nf(tokOne), nf(maxOne)), x0 + ONE.calls.length * bw + 12, y1 + h - 20, a2, C.ink, 'left')
     caption(tf('{} of {} right', oneRight, H.models.length), x0 + ONE.calls.length * bw + 12, y1 + h - 2, a2, C.mute, 'left')
     caption(tf('{} of {} checked', checked(H.retry.final), H.models.length), x0 + w + 12, y0 + h - 2, 1, C.mute, 'left')
-    mk.formula = { segs: [['per session', C.ink], ['  ≈  ', C.mute], ['system prompt + file + its calls', C.ink2], ['   ·   lighter bars: the retry run', C.mute]], note: 'The single context did all four lookups and calculations in parallel calls, so it stayed short too; a task that outgrows the window is where sessions are needed.' }
+    mk.formula = { segs: [['per session', C.ink], ['  ≈  ', C.mute], ['system prompt + file + its calls', C.ink2], ['   ·   lighter bars: the retry run', C.mute]], note: 'The single context did all four lookups and calculations in parallel calls, so it stayed short; it was stopped once all four were recorded, two of them refused by the same checker.' }
   }
 
   return { file: sceneFile, first: sceneFirst, check: sceneCheck, stuck: sceneStuck, retry: sceneRetry, cost: sceneCost }

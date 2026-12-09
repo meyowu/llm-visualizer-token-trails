@@ -82,6 +82,7 @@ src/lib/think/data.ts       types for src/data/think.json
 src/lib/rag/data.ts         types for src/data/rag.json, plainText() for model output
 src/lib/multi/data.ts       types for src/data/multi.json
 src/lib/mcp/data.ts         types for src/data/mcp.json
+src/lib/harness/data.ts     types for src/data/harness.json
 src/lib/backprop/data.ts    types for src/data/backprop.json
 src/lib/scaling/data.ts     types for src/data/scaling.json
 src/lib/finetune/data.ts    types for src/data/finetune.json and src/data/lora.json
@@ -152,6 +153,9 @@ scripts/qwen-agent.ts       agent plumbing over qwen-model.ts: calls that keep t
 scripts/mcp-export.ts       MCP and Skills with Qwen3-1.7B: four MCP servers' tools as schemas (tokens as the prompt writes them), the tool
                             called for six requests with one, two and four servers, a skill listed by one line and loaded (unforced, then
                             required), the answer with and without it; --skills-only reruns that part; writes src/data/mcp.json
+scripts/harness-export.ts   a long-running harness with Qwen3-1.7B: a progress file, sessions from an empty context that end at record_result,
+                            a checker that ticks an item or writes a note, one context doing it all; --retry continues from the file with
+                            notes that name the wrong input; writes src/data/harness.json
 scripts/backprop-export.ts  GPT-2 small's forward and backward pass in float64 on the Training sentence: every weight's gradient, a dW
                             slice, per-position reach, finite-difference checks; writes src/data/backprop.json
 scripts/scaling-export.ts   GPT-2 small, medium and large (sizes via gpt2-model.ts's dims) scoring this site's glossary, which none of them
@@ -265,6 +269,9 @@ src/exhibits/agents/
                             one, two and four servers, skills listed by a line and loaded with a tool call, the answer with and without
   multiagent.ts             orchestrator and workers, a real Qwen3-1.7B run (scripts/multi-export.ts): one agent alone, the handoffs (ask_worker),
                             a worker's fresh context, the reports and the answer, a parallel timeline, tokens and contexts against one agent
+  harness.ts                a long-running harness, a real Qwen3-1.7B run (scripts/harness-export.ts): the progress file and the checker, session 1
+                            doing every item at once, wrong values refused (factors as chips), identical sessions stuck on one mistake, a retry
+                            with a note that names the wrong input, tokens per call against one context
 ```
 
 ## Adding an exhibit or detail view
