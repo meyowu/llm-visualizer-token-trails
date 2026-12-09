@@ -27,7 +27,7 @@ const span = (T: number, [a, b]: [number, number]) => clamp((T - a) / (b - a))
 const HOME_LINKS: [string, string][] = [
   ['start', 'Start here'],
   ['anatomy', 'Inside the model'],
-  ['lineage/compare', 'Architectures'],
+  ['models', 'Architectures'],
   ['training/loss', 'Training'],
   ['serving/kv-cache', 'Serving'],
   ['agents/in-context', 'Agents'],

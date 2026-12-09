@@ -297,7 +297,7 @@ function renderRail(active: string) {
 
 /* ---------- the tour: previous / next ---------- */
 /** Reading order across pages; the steps inside the model are numbered. */
-const TOUR = ['start', 'foundations', 'anatomy', 'anatomy/tokenizer', 'anatomy/embedding', 'anatomy/layernorm', 'anatomy/attention', 'anatomy/mlp', 'anatomy/unembed', 'training/loss', 'training/backprop', 'training/optimizer', 'training/tokenizer', 'training/scaling', 'training/sft', 'training/dpo', 'training/lora', 'lineage/transformer-2017', 'lineage/llama', 'lineage/mixtral', 'lineage/deepseek', 'lineage/bert', 'lineage/t5', 'lineage/vit', 'lineage/clip', 'lineage/dit', 'lineage/text-diffusion', 'lineage/mamba', 'lineage/hybrid', 'lineage/compare', 'serving/kv-cache', 'serving/flashattention', 'serving/pagedattention', 'serving/continuous-batching', 'serving/speculative-decoding', 'serving/quantization', 'agents/in-context', 'agents/reasoning', 'agents/react', 'agents/tool-calling', 'agents/mcp', 'agents/rag', 'agents/multi-agent', 'agents/context', 'agents/harness']
+const TOUR = ['start', 'foundations', 'anatomy', 'anatomy/tokenizer', 'anatomy/embedding', 'anatomy/layernorm', 'anatomy/attention', 'anatomy/mlp', 'anatomy/unembed', 'training/loss', 'training/backprop', 'training/optimizer', 'training/tokenizer', 'training/scaling', 'training/sft', 'training/dpo', 'training/lora', 'lineage/transformer-2017', 'lineage/llama', 'lineage/mixtral', 'lineage/deepseek', 'lineage/bert', 'lineage/t5', 'lineage/vit', 'lineage/clip', 'lineage/dit', 'lineage/text-diffusion', 'lineage/mamba', 'lineage/hybrid', 'models', 'serving/kv-cache', 'serving/flashattention', 'serving/pagedattention', 'serving/continuous-batching', 'serving/speculative-decoding', 'serving/quantization', 'agents/in-context', 'agents/reasoning', 'agents/react', 'agents/tool-calling', 'agents/mcp', 'agents/rag', 'agents/multi-agent', 'agents/context', 'agents/harness']
 const STEPS = TOUR.filter((r) => r.startsWith('anatomy/'))
 const nameOf = (route: string) => [START, FOUNDATIONS, GLOSSARY, ...CATEGORIES.flatMap(exhibitsOf)].find((e) => e.route === route)?.name ?? route
 const tourStep = (route: string, dir: number) => { const i = TOUR.indexOf(route); return i < 0 ? null : TOUR[i + dir] ?? null }
@@ -381,6 +381,8 @@ function parse(): string {
     if (q.has('_r')) { q.delete('_r'); qs = q.toString(); fix = true }
     if (pathIsZh() !== (lang === 'zh')) fix = true
   }
+  // the library's old address without a model is the library itself
+  if (h === 'lineage/compare' && !new URLSearchParams(qs).get('a')) { h = 'models'; fix = true }
   for (const [from, to] of ALIASES) {
     if (h !== from && !h.startsWith(from + '/')) continue
     h = to + h.slice(from.length); fix = true

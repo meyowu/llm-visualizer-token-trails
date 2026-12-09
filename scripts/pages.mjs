@@ -15,7 +15,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CATEGORIES, FOUNDATIONS, DEFAULT_MODEL, GLOSSARY, HOME, START, exhibitsOf } from '../src/exhibits/registry.ts'
+import { CATEGORIES, FOUNDATIONS, GLOSSARY, HOME, START, exhibitsOf } from '../src/exhibits/registry.ts'
 import { SEO } from '../src/exhibits/seo.ts'
 import { launch } from './chrome.mjs'
 
@@ -27,11 +27,15 @@ const shell = fs.readFileSync(new URL('index.html', dist), 'utf8')
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
 const pages = [HOME, START, FOUNDATIONS, GLOSSARY, ...CATEGORIES.flatMap(exhibitsOf)].filter((e) => e.route && e.load)
+/** Each model of src/data/models.json by id: a model page's structured data names the model it is about. */
+const MODEL_FACTS = new Map()
 const unnamed = pages.filter((e) => !SEO[e.route]).map((e) => e.route)
 if (unnamed.length) throw new Error(`no title and description in src/exhibits/seo.ts for ${unnamed.join(', ')}`)
 // the rail lists the model library by hand (the registry imports nothing): every model once, by its id and name
 {
-  const lib = new Map(JSON.parse(fs.readFileSync(new URL('../src/data/models.json', import.meta.url), 'utf8')).models.map((m) => [m.id, m.name]))
+  const all = JSON.parse(fs.readFileSync(new URL('../src/data/models.json', import.meta.url), 'utf8')).models
+  for (const m of all) MODEL_FACTS.set(m.id, m)
+  const lib = new Map(all.map((m) => [m.id, m.name]))
   const listed = CATEGORIES.flatMap((c) => c.entries).filter((e) => e.viewRoute === 'lineage/compare').flatMap((e) => e.views)
   const ids = listed.map((v) => new URLSearchParams(v.query).get('a'))
   const wrong = [...listed.filter((v, i) => lib.get(ids[i]) !== v.name).map((v) => `${v.name} (${v.query})`), ...[...lib.keys()].filter((id) => ids.filter((x) => x === id).length !== 1)]
@@ -39,8 +43,8 @@ if (unnamed.length) throw new Error(`no title and description in src/exhibits/se
   // and every model has a page of its own, /models/<id>/: the model page with that model, titled after it by the page
   const lineage = pages.find((e) => e.route === 'lineage/compare')
   pages.push(...[...lib.keys()].map((id) => ({ route: `models/${id}`, load: lineage.load })))
-  // /lineage/compare/ shows the default model, so it is not a page of its own (a copy of that model's, whose address
-  // it takes once the app runs; left out of the sitemap so search engines see one page, not two)
+  // /lineage/compare/ without a model is the library's old address: a copy of /models/, whose address it takes once
+  // the app runs (left out of the sitemap so search engines see one page, not two)
   pages.splice(pages.indexOf(lineage), 1)
 }
 /** A page's path in a language: /anatomy/ or /zh/anatomy/ (the home page is / or /zh/). */
@@ -60,6 +64,13 @@ function lastmodOf(e) {
       if (/^\d{4}-\d{2}-\d{2}$/.test(out)) date = out
     } catch { /* fallback to today */ }
   }
+  // a model's page, and the library, change with the data as much as with the page's code
+  if (e.route === 'models' || e.route.startsWith('models/')) {
+    try {
+      const out = execFileSync('git', ['log', '-1', '--format=%cs', '--', 'src/data/models.json'], { cwd: repoRoot, encoding: 'utf8' }).trim()
+      if (/^\d{4}-\d{2}-\d{2}$/.test(out) && out > date) date = out
+    } catch { /* keep the page's date */ }
+  }
   lastmodCache.set(e.route, date)
   return date
 }
@@ -69,10 +80,10 @@ function lastmodOf(e) {
 /** Runs in the page once it is drawn: its text as small, safe HTML (links, emphasis, subscripts and lists only). */
 async function readView() {
   const view = document.querySelector('.main > .view')
-  const steps = view.querySelector('details.steps:not(.code-d):not(.refs-d)')
+  const steps = view.querySelector('details.steps:not(.code-d):not(.refs-d):not(.rows-d)')
   // opening All steps writes the list again from the page as it is now (a caption may count what a lazy load brought)
   if (steps && !steps.open) await new Promise((resolve) => { steps.addEventListener('toggle', resolve, { once: true }); steps.open = true })
-  const KEEP = new Set(['A', 'B', 'CODE', 'DD', 'DL', 'DT', 'EM', 'H2', 'H3', 'I', 'KBD', 'LI', 'OL', 'P', 'SMALL', 'STRONG', 'SUB', 'SUP', 'UL'])
+  const KEEP = new Set(['A', 'B', 'BR', 'CODE', 'DD', 'DL', 'DT', 'EM', 'H2', 'H3', 'I', 'KBD', 'LI', 'OL', 'P', 'SMALL', 'STRONG', 'SUB', 'SUP', 'TABLE', 'TBODY', 'TD', 'TH', 'THEAD', 'TR', 'UL'])
   const SKIP = 'button, canvas, input, select, svg, [aria-hidden="true"], [role="img"], .st-path .n'
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const html = (...nodes) => nodes.map((n) => {
@@ -82,6 +93,7 @@ async function readView() {
     // an identifier with a subscript keeps its class, which keeps it out of uppercase labels
     if (n.matches('span.m')) return `<span class="m">${inner}</span>`
     if (!KEEP.has(n.tagName)) return inner
+    if (tag === 'br') return '<br>'
     if (!inner.trim()) return ''
     return tag === 'a' ? `<a href="${esc(n.getAttribute('href') ?? '')}">${inner}</a>` : `<${tag}>${inner}</${tag}>`
   }).join('')
@@ -116,6 +128,8 @@ async function readView() {
     lead: all('.home-cta > p:not(.home-credit)').map(inside),
     steps: steps ? [...steps.querySelectorAll('ol > li')].map((li) => ({ name: inside(li.querySelector('button b')), text: inside(li.querySelector(':scope > p')), shape: inside(li.querySelector(':scope > code')) })) : [],
     body: all('.start-body > :not(.st-demo)').map((el) => html(el).trim()),
+    // the model page's numbers (details.rows-d): each row's label and value, links included
+    rows: { label: text(view.querySelector('.rows-d summary')), items: all('.rows-d dl > div').map((d) => [inside(d.querySelector('dt')), inside(d.querySelector('dd'))]) },
     code: view.querySelector('.code-d code')?.textContent ?? '',
     refs: all('.refs-d a').map((a) => [a.textContent, a.getAttribute('href')]),
     terms: all('.glossary dl > div').map((d) => [d.id, text(d.querySelector('dt')), text(d.querySelector('dd'))]),
@@ -190,6 +204,7 @@ function article(route, lang, v) {
   const parts = []
   if (route === 'home') parts.push(`<section>${v.lead.map((p) => `<p>${p}</p>`).join('')}<p><a href="${pathOf('start', lang)}">${esc(v.labels.start)}</a></p></section>`)
   if (v.steps.length) parts.push(`<section><h2>${esc(v.labels.steps)}</h2><ol>${v.steps.map((s) => `<li><h3>${s.name}</h3>${s.text ? `<p>${s.text}</p>` : ''}${s.shape ? `<p><code>${s.shape}</code></p>` : ''}</li>`).join('')}</ol></section>`)
+  if (v.rows.items.length) parts.push(`<section><h2>${esc(v.rows.label)}</h2><dl>${v.rows.items.map(([dt, dd]) => `<div><dt>${dt}</dt><dd>${dd}</dd></div>`).join('')}</dl></section>`)
   parts.push(...v.body.map((b) => `<section>${b}</section>`))
   if (v.code) parts.push(`<section><h2>${esc(v.labels.code)}</h2><pre><code>${esc(v.code)}</code></pre></section>`)
   if (v.refs.length) parts.push(`<section><h2>${esc(v.labels.refs)}</h2><ul>${v.refs.map(([t, u]) => `<li><a href="${esc(u)}">${esc(t)}</a></li>`).join('')}</ul></section>`)
@@ -205,6 +220,13 @@ const OG_ALT = {
 }
 
 /** Structured data: WebSite on home; BreadcrumbList plus DefinedTermSet (glossary) or LearningResource elsewhere. */
+/** A model's page is about that model: its name, its maker and its checkpoint. */
+function aboutModel(route) {
+  const m = route.startsWith('models/') && MODEL_FACTS.get(route.slice('models/'.length))
+  if (!m) return {}
+  return { about: { '@type': 'CreativeWork', name: m.name, creator: { '@type': 'Organization', name: m.org }, dateCreated: m.released, url: `https://huggingface.co/${m.repo}` } }
+}
+
 function jsonLd(e, lang, v) {
   const url = urlOf(e.route, lang), modified = lastmodOf(e)
   let data
@@ -230,6 +252,7 @@ function jsonLd(e, lang, v) {
         description: v.description, url, inLanguage: v.lang, image: `${SITE}/og.png`,
         learningResourceType: 'Interactive visualization', educationalUse: 'Self-study',
         isAccessibleForFree: true, author: AUTHOR, isPartOf: SITE_REF, dateModified: modified, license: LICENSE,
+        ...aboutModel(e.route),
       }
     data = { '@context': 'https://schema.org', '@graph': [breadcrumb, entity] }
   }
@@ -279,7 +302,7 @@ for (const lang of LANGS) for (const e of pages) {
 for (const lang of LANGS) {
   const dir = new URL('.' + pathOf('lineage/compare', lang), dist)
   fs.mkdirSync(dir, { recursive: true })
-  fs.copyFileSync(new URL('.' + pathOf(`models/${DEFAULT_MODEL}`, lang) + 'index.html', dist), new URL('index.html', dir))
+  fs.copyFileSync(new URL('.' + pathOf('models', lang) + 'index.html', dist), new URL('index.html', dir))
 }
 // unknown paths: GitHub Pages serves this with a 404 status; strip canonical so noindex does not contradict it
 const notFound = shell

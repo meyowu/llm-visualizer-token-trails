@@ -438,3 +438,33 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--mute
 .static-page a { color: var(--ink2); }
 .static-nav { gap: 14px; }
 .static-nav .cat { cursor: default; }
+/* the model page's numbers as text */
+.rows-d { order: 5; }
+.rows-d dl { margin: 10px 0 0; display: grid; gap: 2px; max-width: 900px; font-size: 13px; }
+.rows-d dl > div { display: grid; grid-template-columns: 130px 1fr; column-gap: 20px; padding: 5px 10px; }
+.rows-d dt { font: 500 11px/1.9 var(--mono); color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+.rows-d dd { margin: 0; color: var(--ink2); overflow-wrap: anywhere; }
+.rows-d a { color: var(--ink2); }
+.rows-d a:hover { color: var(--ink); }
+@media (max-width: 520px) { .rows-d dl > div { grid-template-columns: 1fr; } }
+/* the model library */
+.library > * { grid-column: 1 / -1; max-width: 900px; }
+.lib-lead { margin: 0; color: var(--ink2); font-size: 14px; }
+.lib-scroll { overflow-x: auto; }
+.library table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.library th, .library td { text-align: left; vertical-align: top; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); color: var(--ink2); font-weight: 400; }
+.library thead th { font: 500 10.5px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.library tbody th { min-width: 150px; }
+.library tbody th a { color: var(--ink); font-weight: 500; }
+.library tbody th small { display: block; color: var(--mute); font-size: 11.5px; }
+.library td small { color: var(--mute); white-space: nowrap; }
+.library td:nth-child(4), .library td:nth-child(5) { white-space: nowrap; }
+@media (max-width: 520px) { .library tbody th { min-width: 110px; } .library th, .library td { padding-right: 8px; } }
+.library table { table-layout: fixed; min-width: 600px; }
+.library thead th:nth-child(1) { width: 24%; } .library thead th:nth-child(2) { width: 17%; } .library thead th:nth-child(3) { width: 31%; }
+.library thead th:nth-child(4) { width: 11%; } .library thead th:nth-child(5) { width: 17%; }
+@media (max-width: 520px) {
+  .library table { table-layout: auto; min-width: 0; }
+  .library thead th { width: auto !important; }
+  .library th:nth-child(4), .library td:nth-child(4) { display: none; }
+}

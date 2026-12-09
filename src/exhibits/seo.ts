@@ -18,6 +18,7 @@ export const SEO: Record<string, [title: string, description: string]> = {
   'anatomy/mlp': ['Transformer MLP explained: up, GELU, down', 'GPT-2’s feed-forward layer as matrix products: the up-projection from 768 to 3,072, the GELU, the down-projection back and the residual add.'],
   'anatomy/unembed': ['Logits, temperature and sampling, explained', 'How a language model picks the next token, on a real GPT-2 run: final LayerNorm, logits, temperature, softmax, greedy, top-k and top-p sampling.'],
 
+  'models': ['LLM architectures compared: 38 open models', 'The architectures of 38 open LLMs from GPT-2 to 2026, read from their checkpoints: layers, attention kinds, heads, experts, parameters and KV cache.'],
   'lineage/compare': ['LLM architectures compared: 38 open models', 'The architectures of 38 open LLMs from GPT-2 to 2026, read from their checkpoints: layers, attention kinds, heads, experts, parameters and KV cache.'],
   'lineage/transformer-2017': ['Attention Is All You Need: the 2017 Transformer', 'The original encoder–decoder Transformer next to GPT-2: why attention replaced RNNs, a toy translation, cross-attention, post-LN and sinusoidal positions.'],
   'lineage/llama': ['LLaMA vs GPT-2: RoPE, RMSNorm, SwiGLU and GQA', 'What LLaMA 3 changed in GPT-2’s block, with LLaMA 3 8B’s real sizes: rotary position embeddings (RoPE), RMSNorm, the SwiGLU MLP and grouped-query attention.'],

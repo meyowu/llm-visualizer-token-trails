@@ -1,7 +1,7 @@
 import { F, fillRich, rr, serifAt } from '../../core/draw'
 import { select, type Spec } from '../../core/frame'
 import { lang, raw, t, tf } from '../../core/i18n'
-import { getParams, readAddress, setParams } from '../../core/link'
+import { getParams, plainClick, readAddress, routeHref, setParams } from '../../core/link'
 import { setMeta } from '../../core/meta'
 import { poke } from '../../core/stage'
 import { C, rgba, type RGB } from '../../core/theme'
@@ -166,7 +166,7 @@ export function mountCompare(root: HTMLElement, nav: Nav): () => void {
       params: 'Hover a part of a bar to read it.',
       kv: 'Hover the chart to read the cache at that length.',
     },
-    scenes: (env) => scenes(env, { A, B, sel, specs, captions, diffRows }),
+    scenes: (env) => scenes(env, { A, B, sel, specs, captions, diffRows, nav }),
   })
 }
 
@@ -174,6 +174,7 @@ interface Ctl {
   A: () => Model; B: () => Model | null; sel: { a: string; b: string }
   specs: () => Spec[]; captions: () => void
   diffRows: () => [string, string, string, string[], string[]][]
+  nav: Nav
 }
 
 function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
@@ -188,6 +189,8 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   const each = (ms: Model[], f: (m: Model) => string, col: RGB = C.ink2): [string, RGB][] => ms.flatMap((m, r) => [...(r ? [['     ', C.mute] as [string, RGB]] : []), [m.name, HUE[r]] as [string, RGB], [`  ${f(m)}`, col] as [string, RGB]])
 
   /* ---------- the page's title and description, after its model ---------- */
+  const attnWord = (m: Model) => (m.mla ? 'MLA' : m.kEqV || m.kvHeads === 1 ? 'MQA' : m.kvHeads === m.heads ? 'MHA' : 'GQA')
+  const POS_WORD: Record<Model['pos']['kind'], string> = { rope: 'RoPE', learned: 'learned positions', none: 'no position encoding' }
   /** What search results show for a model's page: its name, and what its checkpoint says, in a sentence. */
   function meta(a: Model, b: Model | null) {
     const qs = `a=${a.id}`
@@ -198,12 +201,14 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     const kindsText = kinds.map((s) => t(s).replace(/\s?[(（][^)）]*[)）]/g, '')).join(lang === 'zh' ? '、' : ', ')
     const layers = kinds.length > 1 ? tf('{} layers ({})', a.layers, kindsText) : tf('{} layers', a.layers)
     const kv = fmtBytes(kvBytes(a, a.context)), ctxLen = fmtTokens(a.context)
-    return {
-      qs, title: `${tf('{} architecture explained', a.name)} · Token Trails`,
-      desc: a.moe
-        ? tf('{} ({}): {} parameters, {} active, {} experts, KV cache {} at {} tokens, {}.', a.name, a.released, fmtParams(a.params.total), fmtParams(a.params.active), a.moe.experts, kv, ctxLen, layers)
-        : tf('{} ({}): {} parameters, KV cache {} at {} tokens, {}.', a.name, a.released, fmtParams(a.params.total), kv, ctxLen, layers),
-    }
+    const say = (layers: string) => a.moe
+      ? tf('{} ({}): {} parameters, {} active, {} experts; {}; KV cache {} at {} tokens.', a.name, a.released, fmtParams(a.params.total), fmtParams(a.params.active), a.moe.experts, layers, kv, ctxLen)
+      // a dense model's sentence is short: it also names the attention, positions and MLP people search for
+      : tf('{} ({}): {} parameters, {}; {}, {}, {}; KV cache {} at {} tokens.', a.name, a.released, fmtParams(a.params.total), layers, attnWord(a), t(POS_WORD[a.pos.kind]), a.act, kv, ctxLen)
+    // past what search results show (about 160 characters, 90 in Chinese), the layers lose their kinds
+    let desc = say(layers)
+    if (desc.length > (lang === 'zh' ? 90 : 160)) desc = say(tf('{} layers', a.layers))
+    return { qs, title: `${tf('{} architecture explained', a.name)} · Token Trails`, desc }
   }
 
   /* ---------- Diff with: any other model, or none ---------- */
@@ -223,6 +228,38 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     pick = player.meta.querySelector<HTMLElement>('.pick')
     const lab = pick?.querySelector<HTMLElement>('span')
     if (lab) lab.style.color = c.sel.b ? `rgb(${HUE[1].join(',')})` : ''
+    numbers()
+  }
+
+  /* ---------- the model's rows as text: for readers who skip the canvas, screen readers and search engines ---------- */
+  let rowsEl: HTMLDetailsElement | null = null
+  function numbers() {
+    const a = c.A(), b = c.B()
+    const esc = (x: string) => x.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!)
+    const said = (pieces: string[]) => esc(pieces.filter(Boolean).map((x) => t(x)).join(' · '))
+    const head = (m: Model, r: number) => `<span style="color: rgb(${HUE[r].join(',')})">${esc(m.name)}</span>`
+    // a row neither model has (no extras) is left out
+    const rows = c.diffRows().filter(([, x, y]) => (x && x !== '—') || (y && y !== '—')).map(([l, , , x, y]) => `<div><dt>${esc(t(l))}</dt><dd>${b ? `${head(a, 0)} ${said(x)}<br>${head(b, 1)} ${said(y)}` : said(x)}</dd></div>`)
+    const ms = b ? [a, b] : [a]
+    rows.unshift(`<div><dt>${esc(t('parameters'))}</dt><dd>${ms.map((m, r) => `${b ? head(m, r) + ' ' : ''}${esc(m.moe ? tf('{} in all, {} per token', fmtParams(m.params.total), fmtParams(m.params.active)) : tf('{} in all', fmtParams(m.params.total)))}`).join('<br>')}</dd></div>`)
+    rows.push(`<div><dt>${esc(t('checkpoint'))}</dt><dd>${ms.map((m) => `<a href="https://huggingface.co/${esc(m.repo)}" target="_blank" rel="noopener">${esc(m.repo)}</a>`).join('<br>')}</dd></div>`)
+    // the other models of its family, as links: each model's page is reached from its siblings
+    const fam = families().find(([g]) => g === a.family)?.[1].filter(([id]) => id !== a.id) ?? []
+    if (fam.length) rows.push(`<div><dt>${esc(tf('more {}', a.family))}</dt><dd>${fam.map(([id, name]) => `<a href="${routeHref('lineage/compare', `a=${id}`)}" data-go="lineage/compare?a=${esc(id)}">${esc(name)}</a>`).join(' · ')}</dd></div>`)
+    rows.push(`<div><dt>${esc(t('all models'))}</dt><dd><a href="${routeHref('models')}" data-go="models">${esc(t('The model library'))}</a></dd></div>`)
+    if (!rowsEl) {
+      rowsEl = document.createElement('details')
+      rowsEl.className = 'steps rows-d'
+      frame.controls.appendChild(rowsEl)
+    }
+    const open = rowsEl.open
+    rowsEl.innerHTML = `<summary>${esc(t('The numbers'))}</summary><dl>${rows.join('')}</dl>`
+    rowsEl.open = open
+    // a sibling's link, or the library's, goes through the router as a rail link does (a sibling restarts this page)
+    rowsEl.querySelectorAll<HTMLAnchorElement>('a[data-go]').forEach((el) => el.addEventListener('click', (e) => {
+      if (!plainClick(e)) return
+      e.preventDefault(); c.nav(el.dataset.go!)
+    }))
   }
   refresh()
   // a rail link to another model while this page is open: the router restarts the page with that query
