@@ -2,7 +2,7 @@
  * A long-running agent harness for real, offline, with Qwen3-1.7B (thinking off). The task, four KV-cache sizes
  * to work out from fact sheets, is kept in a progress file on disk. The harness runs sessions: each starts from an
  * empty context with the progress file, does the next unchecked item with lookup and calculate tools, and ends by
- * calling record_result; a checker program then recomputes the value, ticks the item or writes the failure into the
+ * calling record_result, where the harness ends the session; a checker program then recomputes the value, ticks the item or writes the failure into the
  * file, and the next session starts. For comparison, one session is asked to do all four in a single context.
  * Records every call's context length. The browser never runs a model.
  *
@@ -66,7 +66,7 @@ for (let n = 1; n <= 7 && state.some((x) => !x.done); n++) {
     }
     return `Unknown tool: ${c.name}`
   }
-  const r = s.loop(messages, TOOLS, run, { turns: 6, max: 160, requireFirst: true, onCall: (res) => calls.push(res.context) })
+  const r = s.loop(messages, TOOLS, run, { turns: 6, max: 160, requireFirst: true, onCall: (res) => calls.push(res.context), endsAfter: (c) => c.name === 'record_result' })
   sessions.push({ file, steps: r.steps.map((st) => ({ name: st.call.name, arg: Object.values(st.call.arguments).join(', '), result: st.result })), answer: r.answer, recorded, calls })
 }
 
@@ -83,7 +83,7 @@ const one = s.loop([{ role: 'system', content: ALL_SYS }, { role: 'user', conten
     return it.ok ? 'Recorded and checked.' : 'Recorded, but the check failed.'
   }
   return c.name === 'lookup' ? lookup(c.arguments.name) : c.name === 'calculate' ? calculate(c.arguments.expression) : `Unknown tool: ${c.name}`
-}, { turns: 16, max: 160, requireFirst: true, onCall: (res) => single.push(res.context) })
+}, { turns: 16, max: 160, requireFirst: true, onCall: (res) => single.push(res.context), endsAfter: () => singleState.every((x) => x.value > 0) })
 s.close()
 
 writeFileSync(new URL('../src/data/harness.json', import.meta.url), JSON.stringify({

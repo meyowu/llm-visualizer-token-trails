@@ -52,17 +52,21 @@ export class Session {
    * An agent loop: call, run the tool calls, append the results, until a reply has no tool call (or `turns` run out).
    * `onCall` sees every call with the messages it was given.
    */
-  loop(messages: Message[], tools: ToolSpec[], run: (c: ToolCall) => string, o: { turns?: number; requireFirst?: boolean; max?: number; onCall?: (r: CallResult, m: Message[]) => void } = {}) {
+  loop(messages: Message[], tools: ToolSpec[], run: (c: ToolCall) => string, o: { turns?: number; requireFirst?: boolean; max?: number; onCall?: (r: CallResult, m: Message[]) => void; endsAfter?: (c: ToolCall) => boolean } = {}) {
     const steps: { call: ToolCall; result: string }[] = []
     for (let i = 0; i < (o.turns ?? 8); i++) {
       const r = this.call(messages, tools, { force: o.requireFirst && i === 0 ? '<tool_call>\n' : '', max: o.max })
       o.onCall?.(r, messages.slice())
       console.log(`--- call ${i + 1}: ${r.context} in (${r.fed} fed), ${r.output} out\n${r.text}`)
-      if (!r.toolCalls.length) return { messages, steps, answer: r.content }
+      if (!r.toolCalls.length) return { messages, steps, answer: r.content, ended: false }
       messages.push({ role: 'assistant', content: r.content, tool_calls: r.toolCalls })
-      for (const c of r.toolCalls) { const result = run(c); steps.push({ call: c, result }); messages.push({ role: 'tool', content: result }) }
+      for (const c of r.toolCalls) {
+        const result = run(c); steps.push({ call: c, result }); messages.push({ role: 'tool', content: result })
+        // a call the harness ends the session on: the rest of the reply is not run
+        if (o.endsAfter?.(c)) return { messages, steps, answer: '', ended: true }
+      }
     }
-    return { messages, steps, answer: '' }
+    return { messages, steps, answer: '', ended: false }
   }
   /**
    * A context's tokens by part: the system prompt, the tool schemas, then every message (a tool result's tokens
