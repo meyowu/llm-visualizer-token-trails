@@ -53,7 +53,7 @@ export function mountTextDiffusion(root: HTMLElement, nav: Nav): () => void {
     train: [tf('Training hides a random share of a text’s tokens and asks for all of them at once, from both sides. Here the trained model guesses a real sentence: with {} hidden it gets {} of {} right, with {} hidden {} of {}.', pct(c25.rate), right(c25), c25.out.length, pct(c85.rate), right(c85), c85.out.length), 'loss: −log p of each hidden token, weighted by 1 / t'],
     step: [tf('Every pass gives a distribution at every masked position. Going from t = {} to {}, each masked token is unmasked with probability {}: it is sampled from its distribution and never changed again. Step {} of {} of the run is shown.', MID.t.toFixed(2), MID.s.toFixed(2), pct((MID.t - MID.s) / MID.t), D.attn.frame + 1, T), 'P(unmask) = (t − s) / t'],
     attn: [tf('GPT-2 masks attention so a token sees only what is to its left. This model has no such mask: every position reads both sides, masked or not. Real attention of layer {} of {}, averaged over its {} heads, on the input of that step.', D.attn.layer + 1, D.model.layers, D.model.heads), tf('{} × {} weights, every row sums to 1', L, L)],
-    steps: [tf('Fewer steps mean more tokens per pass, each chosen without seeing the others chosen with it. With {} steps the samples score a median perplexity of {} under {}; with {} steps, {}. An autoregressive model needs {} passes for {} tokens, but each reuses a KV cache; a diffusion pass recomputes every position.', lo.steps, Math.round(median(lo.ppl)).toLocaleString('en-US'), SCORER, hi.steps, Math.round(median(hi.ppl)).toLocaleString('en-US'), L, L), 'tokens per pass ≈ length / steps'],
+    steps: [tf('Fewer steps mean more tokens per pass, each chosen without seeing the others chosen with it. With {} steps the samples score a median perplexity of {} under {}; with {} steps, {}, though at this length some low scores are just repeated words. An autoregressive model needs {} passes for {} tokens, but each reuses a KV cache; a diffusion pass recomputes every position.', lo.steps, Math.round(median(lo.ppl)).toLocaleString('en-US'), SCORER, hi.steps, Math.round(median(hi.ppl)).toLocaleString('en-US'), L, L), 'tokens per pass ≈ length / steps'],
   }
 
   return mountExhibit(root, nav, {
@@ -318,7 +318,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     ctx.strokeStyle = rgba(C.ink, 0.5 * a0); ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(X(si), y0); ctx.lineTo(X(si), y1); ctx.stroke(); ctx.setLineDash([])
     title(tf('{} steps', s.steps), xs, y0, as)
     label(tf('{} tokens per pass', (L / s.steps).toFixed(L / s.steps < 10 ? 1 : 0)), xs + 90, y0, as)
-    const lines = wrap(s.sample.trim(), W - pad - xs, F.mono(11.5))
+    const lines = wrap(s.sample.trim().replace(/\n+/g, ' ↵ '), W - pad - xs, F.mono(11.5))
     ctx.font = F.mono(11.5); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.ink, as)
     raw(() => lines.slice(0, 9).forEach((l, i) => ctx.fillText(l, xs, y0 + 28 + i * 18)))
     const yl = y0 + 28 + Math.min(9, lines.length) * 18 + 12

@@ -1077,8 +1077,8 @@ export const lineage: Record<string, string> = {
   'GPT-2 masks attention so a token sees only what is to its left. This model has no such mask: every position reads both sides, masked or not. Real attention of layer {} of {}, averaged over its {} heads, on the input of that step.':
     'GPT-2 给注意力加了掩码，一个词元只能看到左边。这个模型没有这种掩码：每个位置两边都读，不管对方是否还是掩码。图中是 {1} 层里第 {0} 层的真实注意力，对 {2} 个头取平均，输入就是前一页展示的那一步。',
   '{} × {} weights, every row sums to {}': '{0} × {1} 个权重，每行之和为 {2}',
-  'Fewer steps mean more tokens per pass, each chosen without seeing the others chosen with it. With {} steps the samples score a median perplexity of {} under {}; with {} steps, {}. An autoregressive model needs {} passes for {} tokens, but each reuses a KV cache; a diffusion pass recomputes every position.':
-    '步数越少，每次计算要写的词元越多，而同一次里选出的词元彼此看不见。{0} 步时，样本在 {2} 下的困惑度中位数是 {1}；{3} 步时是 {4}。自回归模型写 {6} 个词元要算 {5} 次，但每次都复用 KV 缓存；扩散模型每次计算都要把所有位置重算一遍。',
+  'Fewer steps mean more tokens per pass, each chosen without seeing the others chosen with it. With {} steps the samples score a median perplexity of {} under {}; with {} steps, {}, though at this length some low scores are just repeated words. An autoregressive model needs {} passes for {} tokens, but each reuses a KV cache; a diffusion pass recomputes every position.':
+    '步数越少，每次计算要写的词元越多，而同一次里选出的词元彼此看不见。{0} 步时，样本在 {2} 下的困惑度中位数是 {1}；{3} 步时是 {4}，不过在这么短的长度上，有些低分只是因为词在重复。自回归模型写 {6} 个词元要算 {5} 次，但每次都复用 KV 缓存；扩散模型每次计算都要把所有位置重算一遍。',
   'tokens per pass ≈ length / steps': '每次计算的词元数 ≈ 长度 / 步数',
   'left to right': '从左到右',
   'masked diffusion': '掩码扩散',
