@@ -32,8 +32,8 @@ const truth = X.steps.filter((s) => s.result.includes('Qwen3-1.7B')).map((s) => 
 const named = X.files.map((f) => base(f.path)).filter((f) => X.answer.includes(f))
 const wrongNamed = named.filter((f) => !truth.includes(f))
 const missed = truth.filter((f) => !named.includes(f))
-/** The follow-up's answer is right when it names the RAG script and its embedding model. */
-const right = (f: Follow) => /rag-export/.test(f.answer) && /MiniLM/i.test(f.answer)
+/** The follow-up's answer is right when it gives the embedding model's 6 layers and its name (the RAG header: a 6-layer BERT, all-MiniLM-L6-v2). */
+const right = (f: Follow) => /\b6\b|\bsix\b/i.test(f.answer) && /MiniLM/i.test(f.answer)
 const FOL: [string, string, Follow][] = [['full', 'everything kept', X.full], ['cleared', 'old tool results cleared', X.cleared], ['compacted', 'a summary only', X.compact]]
 const total = (f: Follow) => sum(f.parts)
 
