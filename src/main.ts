@@ -134,8 +134,10 @@ phone.addEventListener('change', syncRailBtn)
 syncRailBtn()
 
 /* ---------- rail ---------- */
-/** Categories the reader has opened; the one holding the current route is always open. */
+/** Categories that are open: those the reader opened, and the one holding a page when the reader arrives on it (it folds like the rest). */
 const open = new Set<string>(['anatomy'])
+/** The page whose category was last opened for it, so that a redraw on the same page does not reopen a folded category. */
+let openedFor = ''
 
 function exhibitLink(ex: Exhibit, active: string): HTMLElement {
   const li = document.createElement('li')
@@ -257,7 +259,7 @@ function renderRail(active: string) {
   railNav.appendChild(start)
   for (const cat of CATEGORIES) {
     const every = exhibitsOf(cat), all = every.filter((e) => !e.hidden), live = all.filter((e) => e.route).length
-    if (every.some((e) => e.route === active)) open.add(cat.id)
+    if (active !== openedFor && every.some((e) => e.route === active)) open.add(cat.id)
     const isOpen = open.has(cat.id)
     const sec = document.createElement('section')
     sec.className = 'group'
@@ -285,6 +287,7 @@ function renderRail(active: string) {
     sec.append(h, ul)
     railNav.appendChild(sec)
   }
+  openedFor = active
   if (key) (railNav.querySelector(key.startsWith('cat:') ? `[data-cat="${key.slice(4)}"]` : key.startsWith('fam:') ? `[data-fam="${key.slice(4)}"]` : `[href="${key}"]`) as HTMLElement | null)?.focus()
 }
 
