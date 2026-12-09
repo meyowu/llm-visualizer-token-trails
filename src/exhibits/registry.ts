@@ -104,6 +104,7 @@ export const CATEGORIES: Category[] = [
       { name: 'Vision Transformer', tag: 'tokens → 16×16 patches', route: 'lineage/vit', load: () => import('./lineage/vit').then((m) => m.mountVit) },
       { name: 'CLIP', tag: 'image ↔ text embeddings', route: 'lineage/clip', load: () => import('./lineage/clip').then((m) => m.mountClip) },
       { name: 'Diffusion Transformer', tag: 'denoising · DiT', route: 'lineage/dit', load: () => import('./lineage/dit').then((m) => m.mountDit) },
+      { name: 'Diffusion language model', tag: 'text from masks, in any order', route: 'lineage/text-diffusion', load: () => import('./lineage/textdiffusion').then((m) => m.mountTextDiffusion) },
       { heading: 'Beyond attention' },
       { name: 'Mamba', tag: 'attention → selective SSM', route: 'lineage/mamba', load: () => import('./lineage/mamba').then((m) => m.mountMamba) },
       { name: 'Hybrid attention', tag: 'windows · compression · linear layers', route: 'lineage/hybrid', load: () => import('./lineage/hybrid').then((m) => m.mountHybrid) },

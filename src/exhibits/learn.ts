@@ -481,6 +481,32 @@ const LEARN: Record<string, Learn> = {
       'Its work grows linearly with the length of the text and its memory stays constant.',
     ],
   },
+  textdiffusion: {
+    refs: [["Sahoo et al. 2024, Simple and Effective Masked Diffusion Language Models (MDLM)", "https://arxiv.org/abs/2406.07524"], ["Austin et al. 2021, Structured Denoising Diffusion Models in Discrete State-Spaces (D3PM)", "https://arxiv.org/abs/2107.03006"], ["Lou et al. 2023, Discrete Diffusion Modeling by Estimating the Ratios of the Data Distribution (SEDD)", "https://arxiv.org/abs/2310.16834"], ["Nie et al. 2025, Large Language Diffusion Models (LLaDA)", "https://arxiv.org/abs/2502.09992"]],
+    code: {
+      lines: [
+        '# training: hide a random share t of the tokens, ask for all of them',
+        't = uniform(0, 1); z = where(rand(L) < t, MASK, x)',
+        'loss = (cross_entropy(model(z), x) * (z == MASK)).sum() / t',
+        '# sampling: from all masks, unmask a share per step',
+        'z = full(L, MASK)',
+        'for t, s in zip(times[:-1], times[1:]):        # 1 → 0',
+        '    probs = softmax(model(z))                  # every position at once, no causal mask',
+        '    unmask = (z == MASK) & (rand(L) < (t - s) / t)',
+        '    z = where(unmask, sample(probs), z)        # a token, once unmasked, is kept',
+      ],
+      at: { order: [4, 5, 8], train: [1, 2], step: [6, 7, 8], attn: [6], steps: [5, 7] },
+    },
+    checks: [
+      { phase: 'step', q: 'In a step of this sampler, which masked tokens get unmasked?', options: ['A random share of them: each with probability (t − s) / t', 'The ones the model is most confident about', 'Always the leftmost ones', 'All of them, every step'], answer: 0, why: 'This sampler flips a coin for each masked position; confidence decides what the token becomes, not when. Other samplers do unmask the most confident first.' },
+      { phase: 'steps', q: 'Why do samples get worse when 32 tokens are written in 2 steps instead of 32?', options: ['Tokens unmasked in the same step are sampled without seeing each other', 'The model has fewer parameters at 2 steps', 'The tokenizer changes', 'The mask token runs out'], answer: 0, why: 'Each position is sampled from its own distribution given the input of that pass; two tokens chosen together can each be likely alone and wrong together.' },
+    ],
+    recap: [
+      'A masked diffusion model is trained like BERT at every masking rate, and generates by starting from all masks.',
+      'It has no causal mask: every position reads both sides, so there is no KV cache to reuse and each pass recomputes the whole sequence.',
+      'The number of steps trades passes for quality: tokens unmasked together cannot agree with each other.',
+    ],
+  },
   hybrid: {
     refs: [["DeepSeek-AI 2026, DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence", "https://arxiv.org/abs/2606.19348"], ["Google 2026, Gemma 4 model card", "https://ai.google.dev/gemma/docs/core/model_card_4"], ["Moonshot AI 2026, Kimi K3", "https://github.com/MoonshotAI/Kimi-K3"], ["Jiang et al. 2023, Mistral 7B (sliding-window attention)", "https://arxiv.org/abs/2310.06825"]],
     code: {
