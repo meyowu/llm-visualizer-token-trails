@@ -6,9 +6,15 @@ import raw from '../../data/models.json'
  * key/value (or latent, or state) size.
  */
 
-/** A layer kind's letter: F full attention, S sliding window, C chunked, M latent (MLA), L linear; lower case: no RoPE. */
-export type LayerCode = 'F' | 'S' | 'C' | 'M' | 'L' | 'f' | 's' | 'c' | 'm' | 'l'
-export interface LayerKind { perToken: number; window?: number; state?: number }
+/** What a layer's attention is: F full, S sliding window, C chunked, M latent (MLA), L linear, K compressed. */
+export type Kind = 'F' | 'S' | 'C' | 'M' | 'L' | 'K'
+/**
+ * One kind of layer in a model (a letter of `attn.codes`): what it keeps per token (elements), for how many tokens
+ * (`window`), or as a fixed `state`. A compressed layer keeps the last `window` tokens as they are and, for older
+ * ones, one entry of `perBlock` elements for every `every` tokens. `index`: how many of those elements are index keys
+ * of the layer's own sparse-attention indexer.
+ */
+export interface LayerKind { kind: Kind; rope: boolean; perToken: number; window?: number; state?: number; every?: number; perBlock?: number; index?: number }
 
 export interface Model {
   id: string; name: string; family: string; org: string; released: string; repo: string
@@ -20,14 +26,19 @@ export interface Model {
   softcap: { attn: number | null; final: number | null } | null
   mla: { latent: number; rope: number; qLatent: number | null; vHeadDim: number } | null
   mtpLayers: number
+  /** One cached vector per token is both key and value (DeepSeek-V4). */
+  kEqV: boolean
+  /** Residual streams kept side by side (hyper-connections), or null. */
+  streams: number | null
   indexer: { heads: number; dim: number; topk: number } | null
   attn: { codes: string; kinds: Record<string, LayerKind> }
   /** One letter per layer: D a dense MLP, E experts. */
   mlp: string
-  moe: { experts: number; topK: number; shared: number; width: number; layers: number; dense: number } | null
+  /** `beside`: a dense MLP runs next to the experts in the same layer; `inner`: the narrower space the routed experts work in. */
+  moe: { experts: number; topK: number; shared: number; width: number; layers: number; dense: number; beside: boolean; inner: number | null } | null
   denseWidth?: number
   params: { embed: number; pos: number; head: number; attn: number; indexer: number; mlp: number; routed: number; shared: number; router: number; norm: number; total: number; active: number; mtp: number; vision: number }
-  published: { total: number; active: number | null; source: string; leaves: 'all' | 'no-embed' | 'no-embed-head' | null }
+  published: { total: number | null; active: number | null; source: string; leaves: 'all' | 'no-embed' | 'no-embed-head' | null }
   hub: number | null
 }
 
@@ -44,15 +55,15 @@ export function families(): [string, [string, string][]][] {
   return [...out]
 }
 
-/** A layer's code upper-cased (its kind, whatever its positions). */
-export const kindOf = (c: string) => c.toUpperCase() as 'F' | 'S' | 'C' | 'M' | 'L'
+/** The kind of one of a model's layer codes. */
+export const kindOf = (m: Model, c: string): Kind => m.attn.kinds[c].kind
 
 /** Elements of KV cache (or state) the model holds for one sequence of n tokens, over all layers. */
 export function kvElements(m: Model, n: number): number {
   let s = 0
   for (const c of m.attn.codes) {
     const k = m.attn.kinds[c]
-    s += k.state ?? Math.min(n, k.window ?? Infinity) * k.perToken
+    s += k.state ?? Math.min(n, k.window ?? Infinity) * k.perToken + (k.every ? Math.floor(n / k.every) * (k.perBlock ?? 0) : 0)
   }
   return s
 }

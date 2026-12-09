@@ -151,9 +151,11 @@ scripts/sft-export.ts       Qwen3-1.7B-Base and Qwen3-1.7B, each in a child proc
                             each scored on both; writes src/data/sft.json
 scripts/models-lib.ts       Hub access for the model library: config.json, the shard index and each shard's safetensors header by HTTP
                             range (no weights), cached in ~/.cache/token-trails/models
-scripts/models-export.ts    the model library: 29 decoder LMs (GPT-2 to 2025, grouped by family); parameters per component counted from
-                            the checkpoints' tensor shapes, active parameters, every layer's attention kind and KV size, checked against
-                            the Hub's count and the published totals (per author's convention); writes src/data/models.json
+scripts/models-export.ts    the model library: 38 decoder LMs (GPT-2 to 2026, grouped by family); parameters per component counted from
+                            the checkpoints' tensor shapes, active parameters, every layer's attention kind (a letter of attn.codes, described in
+                            attn.kinds) and what it caches, checked against
+                            the Hub's count and the published totals (per author's convention); writes src/data/models.json; needs
+                            huggingface.co and us.aws.cdn.hf.co (NODE_USE_ENV_PROXY=1 behind a proxy)
 src/exhibits/transformer/
   model.ts                  toy model: prompt ids, toy attention + MLP blocks, LayerNorm params, laneMix()
   overview.ts               forward pass with real GPT-2 numbers, tokenizer → greedy pick; plates open the detail views

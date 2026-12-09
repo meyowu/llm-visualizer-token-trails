@@ -15,7 +15,7 @@ Animated, explorable pages that take a language model apart, token by token, wit
 | --- | --- |
 | **Inside the model** | GPT-2 small taken apart: tokenizer, embedding, LayerNorm, attention, MLP, sampling. |
 | **Training** | Next-token loss, backprop, optimizers, a tokenizer trained in the page, scaling laws, SFT, RLHF & DPO, LoRA. |
-| **Architectures** | The 2017 Transformer, LLaMA, Mixtral, DeepSeek-V3, BERT, T5, ViT, CLIP, DiT and Mamba, each drawn as changes to GPT-2, and a diff of any two of 29 models. |
+| **Architectures** | The 2017 Transformer, LLaMA, Mixtral, DeepSeek-V3, BERT, T5, ViT, CLIP, DiT and Mamba, each drawn as changes to GPT-2, and a diff of any two of 38 models. |
 | **Serving** | KV cache, FlashAttention, PagedAttention, continuous batching, speculative decoding, quantization. |
 | **Agents** | In-context learning, reasoning models (thinking, budget forcing), the ReAct loop, tool calling, RAG, multi-agent handoffs. |
 
@@ -36,7 +36,7 @@ Animated, explorable pages that take a language model apart, token by token, wit
 
 ## Real numbers, not made-up ones
 
-The numbers come from real models run offline: GPT-2 (small to large), BERT, T5, ViT, CLIP, DiT, Mamba, distilgpt2, MiniLM and Qwen3-1.7B, plus the configs and checkpoint headers of 29 models from GPT-2 to 2025. The browser never runs a model; the scripts in [`scripts/`](scripts) export what each page draws. Where a picture needs arithmetic small enough to follow cell by cell, it uses a toy model and says so.
+The numbers come from real models run offline: GPT-2 (small to large), BERT, T5, ViT, CLIP, DiT, Mamba, distilgpt2, MiniLM and Qwen3-1.7B, plus the configs and checkpoint headers of 38 models from GPT-2 to 2026. The browser never runs a model; the scripts in [`scripts/`](scripts) export what each page draws. Where a picture needs arithmetic small enough to follow cell by cell, it uses a toy model and says so.
 
 ## Run it locally
 

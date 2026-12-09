@@ -482,7 +482,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   compare: {
-    refs: [["Ainslie et al. 2023, GQA: Training Generalized Multi-Query Transformer Models", "https://arxiv.org/abs/2305.13245"], ["DeepSeek-AI 2024, DeepSeek-V2 (multi-head latent attention)", "https://arxiv.org/abs/2405.04434"], ["Jiang et al. 2023, Mistral 7B (sliding-window attention)", "https://arxiv.org/abs/2310.06825"], ["OpenAI 2025, gpt-oss-120b & gpt-oss-20b model card", "https://arxiv.org/abs/2508.10925"], ["Hugging Face, reading a safetensors header (how these checkpoints were read)", "https://huggingface.co/docs/safetensors/metadata_parsing"]],
+    refs: [["Ainslie et al. 2023, GQA: Training Generalized Multi-Query Transformer Models", "https://arxiv.org/abs/2305.13245"], ["DeepSeek-AI 2024, DeepSeek-V2 (multi-head latent attention)", "https://arxiv.org/abs/2405.04434"], ["Jiang et al. 2023, Mistral 7B (sliding-window attention)", "https://arxiv.org/abs/2310.06825"], ["DeepSeek-AI 2026, DeepSeek-V4 (compressed attention)", "https://arxiv.org/abs/2606.19348"], ["OpenAI 2025, gpt-oss-120b & gpt-oss-20b model card", "https://arxiv.org/abs/2508.10925"], ["Hugging Face, reading a safetensors header (how these checkpoints were read)", "https://huggingface.co/docs/safetensors/metadata_parsing"]],
     code: {
       lines: [
         '# every number on this page, from the model’s own files on the Hub',
@@ -493,7 +493,7 @@ const LEARN: Record<string, Learn> = {
         'idle = routed_experts * (1 - top_k / n_experts)           # stored, not used by this token',
         'active = params - idle',
         'per_token = 2 * kv_heads * head_dim                        # a full layer; MLA: latent + rope key',
-        'kv(n) = sum(min(n, window) * per_token or state for layer in layers)',
+        'kv(n) = sum(min(n, window) * per_token + n // ratio * entry or state for layer in layers)',
       ],
       at: { diff: [0, 1], layers: [1], heads: [7], mlp: [5], params: [2, 3, 4, 5, 6], kv: [7, 8] },
     },

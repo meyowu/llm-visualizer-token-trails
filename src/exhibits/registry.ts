@@ -52,7 +52,7 @@ export const CATEGORIES: Category[] = [
     title: 'Architectures',
     entries: [
       { heading: 'Compare' },
-      { name: 'Architecture diff', tag: 'any two of 29 models, 2019–2025', route: 'lineage/compare', load: () => import('./lineage/compare').then((m) => m.mountCompare) },
+      { name: 'Architecture diff', tag: 'any two of 38 models, 2019–2026', route: 'lineage/compare', load: () => import('./lineage/compare').then((m) => m.mountCompare) },
       { heading: 'Origin' },
       { name: 'Transformer (2017)', tag: 'encoder–decoder · post-LN · sinusoids', route: 'lineage/transformer-2017', load: () => import('./lineage/transformer2017').then((m) => m.mountTransformer2017) },
       { heading: 'Decoder-only' },

@@ -39,7 +39,7 @@ No model weights are included. Each model is under its own license:
 | `react.json`, `tools.json`, `multi.json`, `think.json` | Qwen3-1.7B | Apache-2.0 |
 | `sft.json`, `lora.json` | Qwen3-1.7B and [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base) | Apache-2.0 |
 | `rag.json` | [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) and Qwen3-1.7B | Apache-2.0 |
-| `models.json` | the configurations and tensor shapes of 29 public checkpoints (no weights), listed in `scripts/models-export.ts` | each model's own license |
+| `models.json` | the configurations and tensor shapes of 38 public checkpoints (no weights), listed in `scripts/models-export.ts` | each model's own license |
 
 Model names and the published figures quoted on the pages (parameter counts, context lengths and other facts from
 papers and model cards) belong to their authors; the papers are linked from each page's references.

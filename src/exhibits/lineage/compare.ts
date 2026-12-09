@@ -4,7 +4,7 @@ import { raw, t, tf } from '../../core/i18n'
 import { getParams, readAddress, setParams } from '../../core/link'
 import { C, rgba, type RGB } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
-import { families, fmtBytes, fmtParams, fmtTokens, kindOf, kvBytes, modelById, type Model } from '../../lib/models/data'
+import { families, fmtBytes, fmtParams, fmtTokens, kindOf, kvBytes, modelById, type Kind, type Model } from '../../lib/models/data'
 import type { Nav } from '../registry'
 import { mountExhibit, words, type Env } from '../kit'
 
@@ -37,7 +37,7 @@ const nf = (n: number) => n.toLocaleString('en-US')
 const join = (pieces: (string | false | null | undefined)[]) => pieces.filter(Boolean).map((s) => t(s as string)).join(' · ')
 
 /* ---------- describing a model in words ---------- */
-const WORD: Record<string, string> = { F: 'full', S: 'sliding', C: 'chunked', M: 'latent', L: 'linear' }
+const WORD: Record<Kind, string> = { F: 'full', S: 'sliding', C: 'chunked', M: 'latent', K: 'compressed', L: 'linear' }
 /** The shortest repeating unit of the layer codes (a partial last repeat allowed). */
 function period(codes: string): number {
   for (let p = 1; p <= codes.length; p++) {
@@ -47,16 +47,18 @@ function period(codes: string): number {
   return codes.length
 }
 function layerWord(m: Model, code: string): string {
-  const k = m.attn.kinds[code], kind = WORD[kindOf(code)]
-  const w = k.window ? `${kind} (${nf(k.window)})` : kind
+  const k = m.attn.kinds[code], kind = WORD[k.kind]
+  // a compressed layer is named by its ratio; a latent layer by its indexer when the model's other latent layers have none
+  const w = k.every ? `${kind} ${k.every}:1` : k.window ? `${kind} (${nf(k.window)})`
+    : k.index && Object.values(m.attn.kinds).some((o) => o.kind === 'M' && !o.index) ? `${kind} + index` : kind
   return noRope(m, code) ? `${w}, no RoPE` : w
 }
 /** An attention layer without RoPE in a model that has it elsewhere (a linear layer never has positions to rotate). */
-const noRope = (m: Model, code: string) => code === code.toLowerCase() && m.pos.kind === 'rope' && kindOf(code) !== 'L'
+const noRope = (m: Model, code: string) => !m.attn.kinds[code].rope && m.pos.kind === 'rope' && kindOf(m, code) !== 'L'
 function patternText(m: Model): string[] {
   const codes = m.attn.codes, order = [...new Set(codes)]
   const out = order.map((c) => `${[...codes].filter((x) => x === c).length} ${layerWord(m, c)}`)
-  if (order.length > 1) {
+  if (order.length > 1 && period(codes) < codes.length) {
     const unit = codes.slice(0, period(codes))
     out.push(order.map((c) => [...unit].filter((x) => x === c).length).join(' : '))
   }
@@ -65,6 +67,7 @@ function patternText(m: Model): string[] {
 function attnText(m: Model): string[] {
   // Kimi Linear's MLA layers use no RoPE: the small extra key part is shared by the heads but not rotated
   if (m.mla) return [`MLA · ${m.heads} heads`, m.pos.kind === 'rope' ? `latent ${m.mla.latent} + RoPE key ${m.mla.rope}` : `latent ${m.mla.latent} + shared key ${m.mla.rope}`, m.indexer ? `DSA indexer, top ${nf(m.indexer.topk)}` : '']
+  if (m.kEqV) return [`MQA · ${m.heads} heads, key = value of ${m.headDim}`, m.indexer ? `indexer, top ${nf(m.indexer.topk)}` : '']
   if (m.kvHeads === m.heads) return [`MHA · ${m.heads} heads × ${m.headDim}`]
   if (m.kvHeads === 1) return [`MQA · ${m.heads} heads × ${m.headDim}`]
   return [`GQA · ${m.heads} query, ${m.kvHeads} key/value heads`, `head size ${m.headDim}`]
@@ -78,25 +81,34 @@ function posText(m: Model): string[] {
     p.layers < attnLayers(m) ? `${attnLayers(m) - p.layers} attention layers without` : '', p.scaling ? scaling[p.scaling] ?? '' : '']
 }
 /** Layers that attend (all but the linear ones). */
-const attnLayers = (m: Model) => [...m.attn.codes].filter((c) => kindOf(c) !== 'L').length
+const attnLayers = (m: Model) => [...m.attn.codes].filter((c) => kindOf(m, c) !== 'L').length
 const normText = (m: Model) => [m.norm, m.sandwich ? 'before and after each sub-layer' : 'before each sub-layer', m.qkNorm ? 'QK-Norm' : '']
 function mlpText(m: Model): string[] {
   const act = m.act
   if (!m.moe) return [`${act} · ${nf(m.denseWidth ?? 0)} wide`, `${((m.denseWidth ?? 0) / m.hidden).toFixed(1)}× d_model`]
-  const e = m.moe, dense = e.dense ? (m.mlp.startsWith('D'.repeat(e.dense)) ? `first ${e.dense} layers dense` : 'every other layer dense') : ''
-  return [`${act} · ${e.experts} experts × ${nf(e.width)}`, `top ${e.topK}${e.shared ? ` + ${e.shared} shared` : ''}`, dense]
+  const e = m.moe, dense = e.dense ? (m.mlp.startsWith('D'.repeat(e.dense)) ? (e.dense === 1 ? 'first layer dense' : `first ${e.dense} layers dense`) : 'every other layer dense') : ''
+  return [`${act} · ${e.experts} experts × ${nf(e.width)}`, `top ${e.topK}${e.shared ? ` + ${e.shared} shared` : ''}`, dense,
+    e.beside ? `beside a dense MLP of ${nf(m.denseWidth ?? 0)}` : '', e.inner ? `experts work ${nf(e.inner)} wide` : '']
 }
 function extrasText(m: Model): string[] {
-  const x = [m.sinks && 'attention sinks', m.gatedAttn && 'gated attention', m.softcap && `logit soft-cap ${m.softcap.attn ?? '–'} / ${m.softcap.final ?? '–'}`,
+  const x = [m.streams && `${m.streams} residual streams`, m.sinks && 'attention sinks', m.gatedAttn && 'gated attention', m.softcap && `logit soft-cap ${m.softcap.attn ?? '–'} / ${m.softcap.final ?? '–'}`,
     m.mtpLayers > 0 && 'multi-token prediction', m.qkvBias && 'QKV bias'].filter(Boolean) as string[]
   return x.length ? x : ['—']
 }
-/** Numbers per token the layers that keep every token store, over all of them. */
-const growing = (m: Model) => [...m.attn.codes].reduce((s, c) => s + (/[FM]/i.test(c) ? m.attn.kinds[c].perToken : 0), 0)
+/** Numbers per token the cache grows by, over all layers: full and latent layers keep every token, compressed ones an entry per block. */
+function growing(m: Model): number {
+  let s = 0
+  for (const c of m.attn.codes) {
+    const k = m.attn.kinds[c]
+    if (k.kind === 'F' || k.kind === 'M') s += k.perToken
+    else if (k.kind === 'K') s += (k.perBlock ?? 0) / (k.every ?? 1)
+  }
+  return s
+}
 /** How wide a token's MLP is: the dense width, or the experts it is sent to plus the shared ones. */
 function tokenWidth(m: Model): number {
   if (!m.moe) return m.denseWidth ?? 0
-  return (m.moe.topK + m.moe.shared) * m.moe.width
+  return (m.moe.topK + m.moe.shared) * m.moe.width + (m.moe.beside ? m.denseWidth ?? 0 : 0)
 }
 
 export function mountCompare(root: HTMLElement, nav: Nav): () => void {
@@ -120,10 +132,10 @@ export function mountCompare(root: HTMLElement, nav: Nav): () => void {
     const a = A(), b = B(), n = Math.min(32768, a.context, b.context)
     CAPS.diff = [tf('{} and {}, row by row; the rows that differ are bright. Pick any two models above. Every number comes from the model’s own config and checkpoint on Hugging Face.', a.name, b.name), tf('{} of {} rows differ', diffRows().filter((r) => r[1] !== r[2]).length, diffRows().length)]
     CAPS.layers = [tf('One column per layer: its attention above, its MLP below. {}: {}. {}: {}.', a.name, join(patternText(a)), b.name, join(patternText(b))), tf('{} layers · {} layers', a.layers, b.layers)]
-    CAPS.heads = ['Query heads above, the key and value heads they read below. Grouped-query attention shares one key/value head among several query heads; latent attention caches one small vector per token instead; a linear layer keeps a fixed state.', tf('per token: {} · {}', fmtBytes(2 * growing(a)), fmtBytes(2 * growing(b)))]
+    CAPS.heads = ['Query heads above, the key and value heads they read below. Grouped-query attention shares one key/value head among several query heads; latent attention caches one small vector per token instead; compressed attention keeps one entry for a block of tokens; a linear layer keeps a fixed state.', tf('per token: {} · {}', fmtBytes(2 * growing(a)), fmtBytes(2 * growing(b)))]
     CAPS.mlp = ['A dense MLP sends every token through one wide network. A mixture of experts stores many smaller ones and sends each token to a few, plus any shared expert every token uses. Lit cells are one token’s experts.', tf('width per token: {} · {}', nf(tokenWidth(a)), nf(tokenWidth(b)))]
     CAPS.params = [tf('{} stores {} parameters and a token runs through {}; {} stores {} and runs {}. Routed experts a token is not sent to (hatched) sit in memory unused.', a.name, fmtParams(a.params.total), fmtParams(a.params.active), b.name, fmtParams(b.params.total), fmtParams(b.params.active)), tf('{} · {} per token', fmtParams(a.params.active), fmtParams(b.params.active))]
-    CAPS.kv = [tf('The cache for one sequence, in 16-bit, up to each model’s context length. At {} tokens {} holds {} and {} holds {}. Sliding-window and linear layers stop growing; full and latent layers grow with every token.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n)), b.name, fmtBytes(kvBytes(b, n))), 'Σ layers min(n, window) × per token, or a state']
+    CAPS.kv = [tf('The cache for one sequence, in 16-bit, up to each model’s context length. At {} tokens {} holds {} and {} holds {}. Sliding-window and linear layers stop growing; full and latent layers grow with every token, compressed layers with every block.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n)), b.name, fmtBytes(kvBytes(b, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
   }
   /** The comparison table: label, and each model's value as English pieces. */
   function diffRows(): [string, string, string, string[], string[]][] {
@@ -240,36 +252,44 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
       fit(join(pa), xa, y, colW, 12, d ? C.ink : C.mute, al, d ? 500 : 400)
       fit(join(pb), xb, y, colW, 12, d ? C.ink : C.mute, al, d ? 500 : 400)
     })
+    const published = (m: Model) => (m.published.total ? `${nf(m.published.total)}B` : t('no figure'))
     const pub = (m: Model) => `${fmtParams(m.params.total)}${m.moe ? ` · ${fmtParams(m.params.active)} ${t('per token')}` : ''}`
     mk.formula = {
       segs: [[tf('{} of {} rows differ', differ, rows.length), C.ink], ['     ', C.mute], [a.name, HUE[0]], [`  ${pub(a)}`, C.ink2], ['   ·   ', C.mute], [b.name, HUE[1]], [`  ${pub(b)}`, C.ink2]],
-      note: tf('Parameters counted from every tensor in the checkpoint (published: {} and {}). Active counts include the embeddings; authors differ on that.', `${a.published.total}B`, `${b.published.total}B`),
+      note: tf('Parameters counted from every tensor in the checkpoint (published: {} and {}). Active counts include the embeddings; authors differ on that.', published(a), published(b)),
     }
   }
 
   /* ---------- 2: layer by layer ---------- */
-  function attnCell(code: string, m: Model, x: number, y: number, w: number, h: number, col: RGB, a: number) {
-    const kind = kindOf(code)
+  /** One layer's attention as a cell: how much of it is filled is what the layer keeps. `fine`: a compressed layer with a small ratio. */
+  function attnCell(kind: Kind, x: number, y: number, w: number, h: number, col: RGB, a: number, bare = false, fine = true) {
     ctx.lineWidth = 1
     if (kind === 'F') { ctx.fillStyle = rgba(col, 0.85 * a); ctx.fillRect(x, y, w, h) }
     else if (kind === 'M') { ctx.fillStyle = rgba(col, 0.85 * a); ctx.fillRect(x, y + h * 0.55, w, h * 0.45); ctx.strokeStyle = rgba(col, 0.7 * a); ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1) }
-    else if (kind === 'S' || kind === 'C') {
-      ctx.fillStyle = rgba(col, 0.85 * a); ctx.fillRect(x, y + h * 0.75, w, h * 0.25)
+    else if (kind === 'S' || kind === 'C' || kind === 'K') {
+      // the window at the bottom; above it a compressed layer's entries, one line for a block of tokens
+      const hw = kind === 'K' ? 0.2 : 0.25
+      ctx.fillStyle = rgba(col, 0.85 * a); ctx.fillRect(x, y + h * (1 - hw), w, h * hw)
+      if (kind === 'K') for (let i = 0, n = fine ? 4 : 1; i < n; i++) ctx.fillRect(x, y + h * (0.64 - i * 0.17) - 1, w, 2)
       if (kind === 'C') ctx.setLineDash([2, 2])
       ctx.strokeStyle = rgba(col, 0.6 * a); ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); ctx.setLineDash([])
     } else { ctx.strokeStyle = rgba(col, 0.7 * a); ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); ctx.fillStyle = rgba(col, 0.85 * a); ctx.fillRect(x + 1, y + h / 2 - 1, w - 2, 2) }
-    if (noRope(m, code)) { ctx.strokeStyle = rgba(C.ink, 0.8 * a); ctx.beginPath(); ctx.arc(x + w / 2, y - 5, Math.min(2.5, w / 2), 0, 7); ctx.stroke() }
+    if (bare) { ctx.strokeStyle = rgba(C.ink, 0.8 * a); ctx.beginPath(); ctx.arc(x + w / 2, y - 5, Math.min(2.5, w / 2), 0, 7); ctx.stroke() }
   }
-  const KIND_NOTE: Record<string, string> = {
+  /** A compressed layer with a small ratio (several entries drawn) rather than a heavy one. */
+  const fine = (m: Model, code: string) => (m.attn.kinds[code].every ?? 0) <= 16
+  const KIND_NOTE: Record<Kind, string> = {
     F: 'attends to every earlier token and keeps its K and V',
     S: 'attends to the last tokens only, a sliding window',
     C: 'attends within its chunk of the text only',
     M: 'caches one compressed latent per token (MLA)',
+    K: 'keeps the last tokens as they are and pools older ones, several tokens into one entry',
     L: 'linear attention: a fixed-size state, whatever the length',
   }
   function kindLine(m: Model, code: string): string {
-    const k = m.attn.kinds[code], kind = kindOf(code)
-    if (kind === 'L') return t(`state ${nf(k.state ?? 0)} numbers`)
+    const k = m.attn.kinds[code]
+    if (k.kind === 'L') return t(`state ${nf(k.state ?? 0)} numbers`)
+    if (k.every) return `${t(`${nf(k.perBlock ?? 0)} numbers per ${k.every} tokens`)} · ${t(`window ${nf(k.window ?? 0)}`)}`
     return t(`${nf(k.perToken)} numbers per token`) + (k.window ? ` · ${t(`window ${nf(k.window)}`)}` : '')
   }
   function sceneLayers(p: number) {
@@ -287,17 +307,17 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
         if (a <= 0) continue
         const code = m.attn.codes[i], on = inside(x, y0 - 8, cw, ha + hm + 20)
         if (on) hover = { m, i, r }
-        attnCell(code, m, x, y0, cw - gap, ha, HUE[r], a * (on ? 1 : 0.9))
+        attnCell(kindOf(m, code), x, y0, cw - gap, ha, HUE[r], a * (on ? 1 : 0.9), noRope(m, code), fine(m, code))
         if (m.mlp[i] === 'E') { ctx.strokeStyle = rgba(HUE[r], 0.7 * a); ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, ym + 0.5, cw - gap - 1, hm - 1); hatch(x, ym, cw - gap, hm, HUE[r], a, 3) }
         else { ctx.fillStyle = rgba(HUE[r], 0.5 * a); ctx.fillRect(x, ym, cw - gap, hm) }
         if (on) { ctx.strokeStyle = rgba(C.ink, a); ctx.lineWidth = 1.5; ctx.strokeRect(x - 1, y0 - 1, cw - gap + 2, ym + hm - y0 + 2) }
       }
     })
     // the legend: every kind either model has
-    const la = eout(clamp((p - 0.4) / 0.15)), present = new Set([...ms[0].attn.codes, ...ms[1].attn.codes].map(kindOf))
+    const la = eout(clamp((p - 0.4) / 0.15)), present = new Set(ms.flatMap((m) => [...m.attn.codes].map((cd) => kindOf(m, cd))))
     let lx = xs, ly = H - bot - 8
-    for (const kd of ['F', 'S', 'C', 'M', 'L'].filter((x) => present.has(x as 'F'))) {
-      attnCell(kd, ms[0], lx, ly - 11, 9, 14, C.ink2, la)
+    for (const kd of (['F', 'S', 'C', 'M', 'K', 'L'] as Kind[]).filter((x) => present.has(x))) {
+      attnCell(kd, lx, ly - 11, 9, 14, C.ink2, la, false, false)
       ctx.font = F.small; ctx.fillStyle = rgba(C.mute, la); ctx.textAlign = 'left'; ctx.fillText(WORD[kd], lx + 14, ly)
       lx += 30 + ctx.measureText(t(WORD[kd])).width
     }
@@ -307,14 +327,14 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
 
     const h = hover as { m: Model; i: number; r: number } | null
     if (h) {
-      const code = h.m.attn.codes[h.i], kind = kindOf(code)
+      const code = h.m.attn.codes[h.i], kind = kindOf(h.m, code)
       mk.formula = {
         segs: [[h.m.name, HUE[h.r]], [`  ${t(`layer ${h.i + 1} of ${h.m.layers}`)}`, C.ink], ['  ·  ', C.mute], [t(layerWord(h.m, code)), C.ink], ['  ', C.mute], [kindLine(h.m, code), C.ink2], ['  ·  ', C.mute],
           [h.m.mlp[h.i] === 'E' && h.m.moe ? t(`${h.m.moe.experts} experts, top ${h.m.moe.topK}`) : t(`dense MLP ${nf(h.m.denseWidth ?? 0)}`), C.ink2]],
         note: KIND_NOTE[kind],
       }
     } else {
-      mk.formula = { segs: [[ms[0].name, HUE[0]], [`  ${join(patternText(ms[0]))}`, C.ink2], ['     ', C.mute], [ms[1].name, HUE[1]], [`  ${join(patternText(ms[1]))}`, C.ink2]], note: 'How much of a column is filled is what the layer keeps per token: every token (full), a compressed latent, only a window, or a fixed state (outlined).' }
+      mk.formula = { segs: [[ms[0].name, HUE[0]], [`  ${join(patternText(ms[0]))}`, C.ink2], ['     ', C.mute], [ms[1].name, HUE[1]], [`  ${join(patternText(ms[1]))}`, C.ink2]], note: 'How much of a column is filled is what the layer keeps per token: every token (full), a compressed latent, only a window, a window plus one entry per block (compressed), or a fixed state (outlined).' }
     }
   }
 
@@ -350,8 +370,8 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
         ctx.font = F.small; ctx.textAlign = 'right'; ctx.fillStyle = rgba(C.mute, ak); ctx.fillText('key/value heads', xs - 10, yk + kvs / 2 + 4)
       }
       // what one layer keeps per token, and every layer together
-      const ar = eout(clamp((p - 0.5) / 0.2)), full = [...new Set(m.attn.codes)].find((cd) => /[FSCM]/i.test(cd))
-      const lin = [...m.attn.codes].filter((cd) => kindOf(cd) === 'L').length
+      const ar = eout(clamp((p - 0.5) / 0.2)), full = [...new Set(m.attn.codes)].find((cd) => kindOf(m, cd) !== 'L')
+      const lin = [...m.attn.codes].filter((cd) => kindOf(m, cd) === 'L').length
       title('per token', xr + 10, y0 + 22, ar)
       ctx.font = F.mono(13, 600); ctx.textAlign = 'left'; ctx.fillStyle = rgba(HUE[r], ar)
       ctx.fillText(fmtBytes(2 * growing(m)), xr + 10, y0 + 46)
@@ -360,10 +380,12 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
       if (lin) ctx.fillText(`+ ${lin} linear layers, fixed`, xr + 10, y0 + 80)
       const sw = [...new Set(m.attn.codes)].filter((cd) => m.attn.kinds[cd].window)
       if (sw.length) ctx.fillText(`window layers stop at ${nf(m.attn.kinds[sw[0]].window!)}`, xr + 10, y0 + (lin ? 96 : 80))
+      const every = [...new Set(Object.values(m.attn.kinds).map((kd) => kd.every ?? 0).filter(Boolean))].sort((x, y) => x - y)
+      if (every.length) ctx.fillText(`then 1 entry per ${every.join(' / ')}`, xr + 10, y0 + 96)
     })
     mk.formula = {
       segs: [[ms[0].name, HUE[0]], [`  ${fmtBytes(2 * growing(ms[0]))} ${t('per token')}`, C.ink], ['     ', C.mute], [ms[1].name, HUE[1]], [`  ${fmtBytes(2 * growing(ms[1]))} ${t('per token')}`, C.ink]],
-      note: 'In 16-bit, over the layers that keep every token: 2 × key/value heads × head size per layer, or the latent and its RoPE key. Sliding-window layers stop at their window; linear layers keep a fixed state instead.',
+      note: 'In 16-bit, over the layers that keep every token: 2 × key/value heads × head size per layer, or the latent and its RoPE key. Sliding-window layers stop at their window; compressed layers add one entry per block of older tokens; linear layers keep a fixed state instead.',
     }
   }
 
@@ -400,13 +422,14 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
         }
         ctx.font = F.small; ctx.textAlign = 'left'; ctx.fillStyle = rgba(C.ink2, ar)
         ctx.fillText(`${e.experts} experts × ${nf(e.width)} · this token: ${e.topK}${e.shared ? ` + ${e.shared} shared` : ''}`, xe, y0 + 26 + rows * cell + 16)
-        if (e.dense) { ctx.fillStyle = rgba(C.mute, ar); ctx.fillText(`${e.dense} dense layers of ${nf(m.denseWidth ?? 0)}`, xe, y0 + 26 + rows * cell + 32) }
+        if (e.dense) { ctx.fillStyle = rgba(C.mute, ar); ctx.fillText(`${e.dense} dense ${e.dense === 1 ? 'layer' : 'layers'} of ${nf(m.denseWidth ?? 0)}`, xe, y0 + 26 + rows * cell + 32) }
+        else if (e.beside) { ctx.fillStyle = rgba(C.mute, ar); ctx.fillText(`+ a dense MLP of ${nf(m.denseWidth ?? 0)} in every layer`, xe, y0 + 26 + rows * cell + 32) }
       }
       const aw = eout(clamp((p - 0.35) / 0.2))
       title('width per token', xr + 10, y0 + 22, aw)
       ctx.font = F.mono(13, 600); ctx.textAlign = 'left'; ctx.fillStyle = rgba(HUE[r], aw); ctx.fillText(nf(tokenWidth(m)), xr + 10, y0 + 46)
       ctx.font = F.small; ctx.fillStyle = rgba(C.mute, aw)
-      ctx.fillText(m.moe ? `${m.moe.topK + m.moe.shared} × ${nf(m.moe.width)}` : `${((m.denseWidth ?? 0) / m.hidden).toFixed(1)}× d_model`, xr + 10, y0 + 64)
+      ctx.fillText(m.moe ? `${m.moe.topK + m.moe.shared} × ${nf(m.moe.width)}${m.moe.beside ? ` + ${nf(m.denseWidth ?? 0)}` : ''}` : `${((m.denseWidth ?? 0) / m.hidden).toFixed(1)}× d_model`, xr + 10, y0 + 64)
       if (m.moe) ctx.fillText(`of ${nf((m.moe.experts + m.moe.shared) * m.moe.width)} stored`, xr + 10, y0 + 80)
     })
     mk.formula = {
@@ -429,7 +452,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     const { W, H } = stage, ms = both()
     const xs = pad + 170, bw = W - pad - xs
     // an absolute scale first: both totals and what a token uses, on a log axis
-    const lx0 = xs, lx1 = W - pad, ly = top + 20, lo = 7.5, hi = 12.3
+    const lx0 = xs, lx1 = W - pad, ly = top + 20, lo = 7.5, hi = 12.6
     const X = (n: number) => lerp(lx0, lx1, (Math.log10(n) - lo) / (hi - lo))
     const a0 = eout(clamp(p / 0.15))
     ctx.strokeStyle = rgba(C.faint, a0); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(lx0, ly); ctx.lineTo(lx1, ly); ctx.stroke()
