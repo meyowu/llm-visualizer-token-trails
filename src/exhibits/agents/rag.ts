@@ -1,5 +1,5 @@
 import { F, ctx } from '../../core/draw'
-import { raw } from '../../core/i18n'
+import { raw, t } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
 import { plainText, rag, type Query } from '../../lib/rag/data'
@@ -146,7 +146,7 @@ function scenes({ stage, mk, k }: Env) {
     const qa = eout(clamp((p - 0.35) / 0.12))
     row('question', HIT.question, HIT.vec, y2, qa)
     const ca = eout(clamp((p - 0.65) / 0.12))
-    runs([['cosine similarity  ', C.mute], [fmt3(HIT.top[0].score), C.ink]], xV, (y1 + y2) / 2 + 4, ca, F.mono(13, 600))
+    runs([[t('cosine similarity') + '  ', C.mute], [fmt3(HIT.top[0].score), C.ink]], xV, (y1 + y2) / 2 + 4, ca, F.mono(13, 600))
     caption('the dot product of the two unit vectors, over all 384 dimensions', xV, (y1 + y2) / 2 + 24, ca, C.mute, 'left')
     mk.formula = { segs: [['v', C.ink], [' = ', C.mute], ['mean(last layer over tokens) / ‖mean‖', C.ink2]], note: 'Embedding models are trained contrastively (as CLIP is) on pairs of texts that belong together, such as a question and its answer, so related texts point the same way.' }
   }

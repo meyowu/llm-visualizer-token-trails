@@ -38,6 +38,8 @@ function optimal(C: number) {
   return best
 }
 const BUDGETS = [1e21, 1e22, 1e23, 1e24]
+/** Tokens per parameter at the best size for each budget, by the fit. */
+const TPP = BUDGETS.map((c) => { const o = optimal(c); return Math.round(o.D / o.N) })
 /** Published sizes and training tokens. */
 const REAL: [string, number, number][] = [['GPT-3', 175e9, 300e9], ['Gopher', 280e9, 300e9], ['Chinchilla', 70e9, 1.4e12], ['LLaMA 7B', 6.7e9, 1e12], ['LLaMA 2 7B', 6.7e9, 2e12], ['LLaMA 3 8B', 8e9, 15e12], ['LLaMA 3 70B', 70e9, 15e12]]
 const big = (v: number) => (v >= 1e12 ? `${+(v / 1e12).toFixed(1)}T` : v >= 1e9 ? `${+(v / 1e9).toFixed(1)}B` : `${+(v / 1e6).toFixed(0)}M`)
@@ -60,7 +62,7 @@ const CAPS: Record<string, [string, string]> = {
   size: [`GPT-2 small, medium and large were trained the same way on the same data. On ${S.tokens} tokens of this site’s glossary, which none of them saw, their loss falls ${Mo.map((m) => m.loss.toFixed(2)).join(' → ')} as size grows 8×. On a log scale the three points sit close to a straight line: a power law.`, `L ∝ N^−${fitA.a.toFixed(3)} on these three`],
   tokens: [`The average hides where the gain comes from. Most tokens change little; a few that need knowledge or longer context get much easier for the large model.`, 'loss(small) − loss(large), per token'],
   fit: [`Loss depends on both the number of parameters N and training tokens D. Chinchilla (Hoffmann et al. 2022) fit L = E + A/N^α + B/D^β to hundreds of runs. Each term shrinks as its budget grows, down to E, the loss no model removes.`, 'L(N, D) = 1.69 + 406/N^0.34 + 411/D^0.28'],
-  compute: [`Training compute is about 6 N D FLOPs. For a fixed budget a bigger model sees fewer tokens, and loss is lowest in between. By the fit, the best size grows about as √C, with roughly 20 tokens per parameter.`, 'C ≈ 6 N D · best near D ≈ 20 N'],
+  compute: [`Training compute is about 6 N D FLOPs. For a fixed budget a bigger model sees fewer tokens, and loss is lowest in between. By this fit the best size grows about as √C, at ${TPP[0]} to ${TPP[TPP.length - 1]} tokens per parameter here; the paper’s two other methods give about 20, the rule of thumb that stuck.`, 'C ≈ 6 N D · rule of thumb D ≈ 20 N'],
   models: [`GPT-3 was large and under-trained by that rule. Chinchilla, at 70B, beat the 280B Gopher on the same budget. LLaMA 3 8B saw 15T tokens, about 1,900 per parameter: past the compute-optimal point on purpose, since a small model is cheaper to serve.`, 'tokens per parameter: 1.7 → 20 → 1,900'],
 }
 
@@ -113,7 +115,7 @@ function scenes({ stage, mk, k }: Env) {
     Mo.forEach((m, i) => {
       const a = eout(clamp((p - 0.05 - i * 0.12) / 0.1))
       ctx.fillStyle = rgba(C.tok[i], a); ctx.beginPath(); ctx.arc(X(m.nonEmbedding), Y(m.loss), 6, 0, 7); ctx.fill()
-      caption(`${m.name} · ${big(m.params)} · ${m.loss.toFixed(3)}`, X(m.nonEmbedding) + 10, Y(m.loss) - 10, a, C.ink, 'left')
+      caption(`${m.name} · N = ${big(m.nonEmbedding)} · ${m.loss.toFixed(3)}`, X(m.nonEmbedding) + 10, Y(m.loss) - 10, a, C.ink, 'left')
     })
     // the three models' shapes
     const xr = x1 + 90
@@ -147,7 +149,7 @@ function scenes({ stage, mk, k }: Env) {
     const order = [...gain.keys()].sort((q, r) => gain[r] - gain[q]).slice(0, 3), ta = eout(clamp((p - 0.5) / 0.12))
     order.forEach((i, j) => caption(`“${syms[i].trim()}”: ${sm[i].toFixed(2)} → ${lg[i].toFixed(2)}`, pad + j * 260, stage.H - 110, ta, C.ink2, 'left'))
     const worse = gain.filter((g) => g < 0).length
-    mk.formula = { segs: [['mean gain', C.ink2], [' = ', C.mute], [`${(Mo[0].loss - Mo[2].loss).toFixed(3)} nats per token`, C.ink], ['   ·   ', C.mute], [`${worse} of ${gain.length} tokens got harder`, C.ink2]], note: 'Outlined: tokens where the large model did worse. Scaling laws are about the average; any single prediction can go either way.' }
+    mk.formula = { segs: [['mean gain', C.ink2], [' = ', C.mute], [`${(Mo[0].loss - Mo[2].loss).toFixed(3)} nats per token`, C.ink], ['   ·   ', C.mute], [`${worse} of ${gain.length} scored tokens got harder`, C.ink2]], note: 'Outlined: tokens where the large model did worse. Scaling laws are about the average; any single prediction can go either way.' }
   }
 
   /* ---------- 3: L(N, D) ---------- */

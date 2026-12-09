@@ -36,6 +36,8 @@ body { background: var(--bg); color: var(--ink); font: 14px/1.55 var(--sans); -w
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--t0); outline-offset: 2px; border-radius: 4px; }
 [hidden] { display: none !important; }
+/* JetBrains Mono's contextual alternates would join <| and |> (and -> and the like) in code and tokens */
+html { font-feature-settings: 'calt' 0; } /* not font-variant-ligatures, which the font shorthand resets */
 /* identifiers with a subscript (W_Q → W with a lowered Q), kept out of uppercase and letter-spacing */
 .m { text-transform: none; letter-spacing: 0; white-space: nowrap; }
 .m sub { font-size: .72em; line-height: 0; vertical-align: -0.28em; margin-left: .03em; }
@@ -203,7 +205,7 @@ h1 { margin: 10px 0 0; font: 400 46px/1 var(--serif); letter-spacing: -.02em; te
   .rail .byline { display: none; }
   .rail > div:first-child { display: flex; align-items: center; flex: 1; }
   .rail .nav, .collapsed .rail .nav { display: none; }
-  .menu-open .rail .nav { display: flex; position: absolute; top: 100%; left: 0; right: 0; max-height: 75vh; overflow-y: auto; padding: 14px 12px 20px; background: var(--bg2); border-bottom: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0, 0, 0, .35); }
+  .menu-open .rail .nav { display: flex; position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px); overflow-y: auto; padding: 14px 12px 20px; background: var(--bg2); border-bottom: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0, 0, 0, .35); }
   .collapsed .rail .brand b { display: inline; }
   .main { height: auto; overflow: visible; }
   .view { display: block; height: auto; overflow: visible; }
@@ -330,8 +332,11 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--mute
 .theme-btn { border: 1px solid var(--line2); border-radius: 6px; background: none; padding: 4px 9px; cursor: pointer; color: var(--mute); font: 500 12px var(--mono); justify-self: start; }
 .theme-btn:hover { color: var(--ink); border-color: var(--mute); }
 @media (pointer: coarse) {
-  .back, .chap, .cat, .toggle button, .cycle, .resample, .compare, .stepper button, .step, .theme-btn, .rail-btn, .steps summary, .legend-d summary, .pipeline a { min-height: 40px; }
+  .back, .chap, .cat, .toggle button, .cycle, .resample, .compare, .stepper button, .step, .theme-btn, .rail-btn, .steps summary, .legend-d summary { min-height: 40px; }
   .chap, .compare { display: inline-flex; align-items: center; }
+  /* the pipeline's items keep their size (a tall highlighted item reads as a block); their tap area grows instead */
+  .pipeline a { position: relative; }
+  .pipeline a::after { content: ''; position: absolute; inset: -11px -2px; }
   .ex { padding-block: 10px; }
 }
 .rail { padding-left: max(18px, env(safe-area-inset-left)); }
@@ -357,6 +362,7 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--mute
 
 /* ---------- embed and presentation modes ---------- */
 .foot-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.nav > .foot-btns { margin: 16px 6px 0; padding-top: 14px; border-top: 1px solid var(--line); }
 .app.embed, .app.present { grid-template-columns: minmax(0, 1fr); }
 .app.embed .rail, .app.present .rail { display: none; }
 .app.embed .chapnav, .app.embed .pipeline, .app.embed .skip { display: none; }
@@ -469,3 +475,5 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--mute
   .library thead th { width: auto !important; }
   .library th:nth-child(4), .library td:nth-child(4) { display: none; }
 }
+/* an address that named no page */
+.not-found { margin: 16px 28px 0; padding: 10px 14px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); color: var(--ink); font: 400 14px var(--sans); }

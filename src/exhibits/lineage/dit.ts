@@ -310,7 +310,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       const rowsC: [string, string][] = [['DiT-XL/2, one image', '250 passes × 118.6 GFLOPs ≈ 30 TFLOPs, ×2 with guidance'], ['GPT-2 small, one token', '1 pass ≈ 0.25 GFLOPs']]
       rowsC.forEach(([a1, b1], i) => { caption(a1, sx, cy + 24 + i * 20, ca, i ? C.ink2 : C.ink, 'left'); caption(b1, sx + 190, cy + 24 + i * 20, ca, i ? C.ink2 : C.ink, 'left') })
     }
-    mk.formula = { segs: [['x_{t−1} = μ(x_t, ε̂) + σ_t · z', C.ink2], ['     ·     ', C.mute], ['guidance: ε̂ = ε̂_∅ + s · (ε̂_class − ε̂_∅)', C.ink]], note: 'With the true noise as ε̂, as here, every step lands closer to the image. The real model estimates ε̂; classifier-free guidance runs it with the class and with the “no class” label and pushes away from the latter (s = 1.5 for DiT’s best FID, 4 for the paper’s samples).' }
+    mk.formula = { segs: [['x_{t−1} = μ(x_t, ε_θ) + σ_t · z', C.ink2], ['     ·     ', C.mute], ['guidance: ε_θ = ε_∅ + s · (ε_class − ε_∅)', C.ink]], note: 'With the true noise as ε_θ, as here, every step lands closer to the image. The real model estimates ε_θ; classifier-free guidance runs it with the class and with the “no class” label and pushes away from the latter (s = 1.5 for DiT’s best FID, 4 for the paper’s samples).' }
   }
 
   return { blocks: sceneBlocks, noise: sceneNoise, latent: sceneLatent, adaln: sceneAdaln, sample: sceneSample }

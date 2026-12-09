@@ -1,4 +1,4 @@
-import { F, chipW, ctx, drawChip } from '../../core/draw'
+import { F, chipW, ctx, drawChip, fillRich } from '../../core/draw'
 import { toggle } from '../../core/frame'
 import { raw, tf } from '../../core/i18n'
 import { C, rgba, type RGB } from '../../core/theme'
@@ -157,13 +157,13 @@ function scenes({ stage, mk, k, player, onFrame }: Env) {
       ctx.font = F.mono(11.5, 500); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, a)
       ctx.fillText(pct(pr[j]), x + w, yy)
       const n = o.note?.(j)
-      if (n) { ctx.font = F.small; ctx.textAlign = 'left'; ctx.fillStyle = rgba(C.mute, a); raw(() => ctx.fillText(n, x + w + 14, yy)) }
+      if (n) { ctx.font = F.small; ctx.textAlign = 'left'; ctx.fillStyle = rgba(C.mute, a); raw(() => fillRich(n, x + w + 14, yy)) } // π_ref with a real subscript
     })
     ctx.strokeStyle = rgba(C.ink, 0.7 * a); ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y + 6 * rowH - 12, 14, 9)
     caption('outlined: the start, π_ref (GPT-2)', bx + 22, y + 6 * rowH - 4, a, C.mute, 'left')
     return { rowH, bx, bw }
   }
-  const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1)
+  const signed = (v: number) => { const r = Math.round(v * 10) / 10; return r === 0 ? '0.0' : (r > 0 ? '+' : '−') + Math.abs(r).toFixed(1) }
 
   /* ---------- 1: pairs ---------- */
   function scenePairs(p: number) {

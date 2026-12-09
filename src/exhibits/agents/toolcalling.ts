@@ -1,4 +1,5 @@
 import { F, ctx, drawChip, rr } from '../../core/draw'
+import { t, tf } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout } from '../../core/util'
 import { tools as T } from '../../lib/tools/data'
@@ -122,7 +123,7 @@ function scenes({ stage, mk, k }: Env) {
     })
     whoBar('prompt', x, y0 + 3, y - 3, 1)
     const ta = eout(clamp((p - 0.7) / 0.1))
-    T.tools.forEach((t, i) => runs([[`${t.name}: ${t.tokens} tokens`, C.ink2]], x + 14 + i * 240, y + 18, ta, F.small))
+    T.tools.forEach((tl, i) => runs([[tf('{}: {} tokens', tl.name, tl.tokens), C.ink2]], x + 14 + i * 240, y + 18, ta, F.small))
     mk.formula = { segs: [['{"name": …, "description": …, "parameters": {…}}', C.ink]], note: 'The same JSON Schema format that OpenAI-style APIs take; the chat template turns the API’s tools list into this text, which is all the model ever sees of them.' }
   }
 
@@ -165,7 +166,7 @@ function scenes({ stage, mk, k }: Env) {
     title('2 · check against the schema', cols[1], y0 - 14, a2)
     T.checks.forEach(([c, ok], i) => {
       const ca = eout(clamp((p - 0.22 - i * 0.04) / 0.08)), y = y0 + 10 + i * rowH
-      runs([[ok ? '✓ ' : '✗ ', ok ? C.ink : C.neg], [c, C.ink2]], cols[1], y, ca, f11)
+      runs([[ok ? '✓ ' : '✗ ', ok ? C.ink : C.neg], [t(c), C.ink2]], cols[1], y, ca, f11)
     })
     // run
     const a3 = eout(clamp((p - 0.45) / 0.1))

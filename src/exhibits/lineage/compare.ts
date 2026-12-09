@@ -486,6 +486,8 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     ['routed, idle', (m) => (m.moe ? m.params.routed * (1 - m.moe.topK / m.moe.experts) : 0), 0, true],
     ['norms and router', (m) => m.params.norm + m.params.router, 0.15],
   ]
+  /** "norms and router" is just "norms" for models with no router. */
+  const partName = (label: string, ms: Model[]) => (label === 'norms and router' && ms.every((m) => !m.params.router) ? 'norms' : label)
   function sceneParams(p: number) {
     const { W, H } = stage, ms = both()
     const xs = pad + 170, bw = W - pad - xs
@@ -517,7 +519,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
         if (idle) { ctx.strokeStyle = rgba(HUE[r], 0.5 * a1); ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y0 + 0.5, w - 1, 27); hatch(x, y0, w, 28, HUE[r], a1) }
         else { ctx.fillStyle = rgba(HUE[r], alpha * a1); ctx.fillRect(x, y0, w, 28) }
         if (inside(x, y0, w, 28)) { hover = { m, r, part: i }; ctx.strokeStyle = rgba(C.ink, a1); ctx.lineWidth = 1.5; ctx.strokeRect(x, y0 - 1, w, 30) }
-        if (w > 70 && grow > 0.95) { ctx.font = F.small; ctx.textAlign = 'left'; ctx.fillStyle = rgba(C.ink, a1); ctx.fillText(label, x + 6, y0 + 46) }
+        if (w > 70 && grow > 0.95) { ctx.font = F.small; ctx.textAlign = 'left'; ctx.fillStyle = rgba(C.ink, a1); ctx.fillText(partName(label, [m]), x + 6, y0 + 46) }
         x += w
       })
     })
@@ -528,14 +530,14 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
       if (!ms.some((m) => f(m) > 0)) return
       if (idle) { ctx.strokeStyle = rgba(C.ink2, 0.5 * lg); ctx.lineWidth = 1; ctx.strokeRect(lx + 0.5, H - bot - 16.5, 11, 11); hatch(lx, H - bot - 17, 12, 12, C.ink2, lg, 4) }
       else { ctx.fillStyle = rgba(C.ink2, alpha * lg); ctx.fillRect(lx, H - bot - 17, 12, 12) }
-      ctx.font = F.small; ctx.textAlign = 'left'; ctx.fillStyle = rgba(C.mute, lg); ctx.fillText(label, lx + 17, H - bot - 7)
-      lx += 34 + ctx.measureText(t(label)).width
+      ctx.font = F.small; ctx.textAlign = 'left'; ctx.fillStyle = rgba(C.mute, lg); ctx.fillText(partName(label, ms), lx + 17, H - bot - 7)
+      lx += 34 + ctx.measureText(t(partName(label, ms))).width
     })
 
     const h = hover as { m: Model; r: number; part: number } | null
     if (h) {
       const [label, f] = PARTS[h.part], n = f(h.m)
-      mk.formula = { segs: [[h.m.name, HUE[h.r]], [`  ${t(label)}  `, C.ink], [fmtParams(n), C.ink], [`  ·  ${(100 * n / h.m.params.total).toFixed(1)}%`, C.ink2]], note: 'Counted from the checkpoint’s tensors; buffers, quantization scales, vision encoders and multi-token-prediction layers are left out.' }
+      mk.formula = { segs: [[h.m.name, HUE[h.r]], [`  ${t(partName(label, [h.m]))}  `, C.ink], [fmtParams(n), C.ink], [`  ·  ${(100 * n / h.m.params.total).toFixed(1)}%`, C.ink2]], note: 'Counted from the checkpoint’s tensors; buffers, quantization scales, vision encoders and multi-token-prediction layers are left out.' }
     } else {
       mk.formula = { segs: each(ms, (m) => `${fmtParams(m.params.total)} · ${fmtParams(m.params.active)} ${t('per token')}`), note: 'Per token counts every weight a token passes through, the embeddings included; published figures often leave the embeddings out.' }
     }

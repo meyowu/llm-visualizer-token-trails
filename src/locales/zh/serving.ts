@@ -434,7 +434,7 @@ export const serving: Record<string, string> = {
   'Outliers': '离群值',
   'What it costs the model': '对模型的代价',
   'bytes = weights × bits / {}': '字节数 = 权重数 × 位数 / {0}',
-  'LLaMA 3 8B: 8.03B × {} / {} = {} GB, plus about {} for int4’s scales': 'LLaMA 3 8B：8.03B × {0} / {1} = {2} GB，外加约 {3} 的 int4 缩放因子',
+  'LLaMA {} 8B: 8.03B × {} / {} = {} GB, plus about {} for int4’s scales': 'LLaMA {0} 8B：8.03B × {1} / {2} = {3} GB，外加约 {4} 的 int4 缩放因子',
   'Floating-point formats spend bits on an exponent, so they cover a wide range with relative precision. Integer formats are evenly spaced, so they need a scale that maps the weights onto their range; that scale is stored alongside.': '浮点格式拿一部分位表示指数，所以能以相对精度覆盖很宽的范围。整数格式是等间距的，需要一个缩放因子把权重映射到整数的范围上，这个缩放因子与权重一起存储。',
   'Models train in {}- or {}-bit floating point. Serving them in {} or {} bits makes the weights {} to {} times smaller, so a model fits on fewer GPUs and each decode step, which is limited by reading the weights, runs faster.': '模型用 {0} 位或 {1} 位浮点训练。用 {2} 位或 {3} 位做推理，权重缩小到 1/{4} 到 1/{5}，模型能放进更少的 GPU；解码步受限于读取权重，也因此更快。',
   '{} → {} → {} → {} bits per weight': '每个权重 {0} → {1} → {2} → {3} 位',

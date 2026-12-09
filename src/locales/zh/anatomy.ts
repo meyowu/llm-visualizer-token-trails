@@ -371,4 +371,10 @@ export const anatomy: Record<string, string> = {
   'Only the last position is scored: ln_f, then a dot product with every row of W_E.': '只给最后一个位置打分：先过 ln_f，再与 W_E 的每一行做点积。',
   'Temperature divides the logits; softmax turns them into probabilities over all {} tokens.': 'logits 除以温度，再由 softmax 变成覆盖全部 {0} 个词元的概率。',
   'A strategy picks one token; it is appended and the model runs again.': '策略选出一个词元，接到末尾，模型再跑一遍。',
+  // added after the UI test (strings that were drawn in English on /zh/)
+  '{} in slot {}.': '{0} 位于第 {1} 个位置。',
+  '{} appears twice: both E rows are identical, and only their P rows tell the two apart.': '{0} 出现了两次：两行 E 完全相同，只有 P 行能把它们区分开。',
+  'The same five E rows as {}, in another order: without P the model could not tell who bit whom.': '和 {0} 一样的五行 E，只是顺序不同：没有 P，模型就分不清谁咬了谁。',
+  'The same token in another slot would get a different P row, so order is not lost.': '同一个词元放在别的位置会得到不同的 P 行，所以顺序不会丢失。',
+  '({} more terms: {})': '（另外 {0} 项：{1}）',
 }

@@ -1,7 +1,7 @@
 import './styles.css'
 import { registerFonts } from './core/fonts'
 import { rich } from './core/frame'
-import { fallBackToEnglish, harvest, lang, loadLang, onLang, setLang, t } from './core/i18n'
+import { fallBackToEnglish, harvest, lang, loadLang, onLang, setLang, t, tf } from './core/i18n'
 import { openAtPhase } from './core/player'
 import { pref } from './core/prefs'
 import { progress } from './core/progress'
@@ -129,11 +129,26 @@ function syncRailBtn() {
 }
 if (pref.get('rail') === 'collapsed') app.classList.add('collapsed')
 railBtn.addEventListener('click', () => {
-  if (phone.matches) app.classList.toggle('menu-open')
-  else pref.set('rail', app.classList.toggle('collapsed') ? 'collapsed' : 'open')
+  if (phone.matches) {
+    // opening the drawer shows the page the reader is on
+    if (app.classList.toggle('menu-open')) requestAnimationFrame(() => {
+      const nav = document.querySelector('.rail .nav'), el = nav?.querySelector('[aria-current="page"]')
+      if (nav && el) nav.scrollTop += el.getBoundingClientRect().top - nav.getBoundingClientRect().top - nav.clientHeight / 2
+    })
+  } else pref.set('rail', app.classList.toggle('collapsed') ? 'collapsed' : 'open')
   syncRailBtn()
 })
-phone.addEventListener('change', syncRailBtn)
+// the drawer also closes with Escape or a tap on the page around it
+const closeDrawer = () => { if (app.classList.contains('menu-open')) { app.classList.remove('menu-open'); syncRailBtn() } }
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && app.classList.contains('menu-open')) { closeDrawer(); railBtn.focus() } })
+document.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest?.('.rail')) closeDrawer() })
+/** On phones and tablets the rail's footer is hidden: its theme and Present buttons go to the end of the drawer instead. */
+const footBtns = document.querySelector('.foot-btns') as HTMLElement, railFoot = document.querySelector('.rail-foot') as HTMLElement
+function placeFootBtns() {
+  if (phone.matches) { if (footBtns.parentElement !== railNav) railNav.appendChild(footBtns) }
+  else if (footBtns.parentElement !== railFoot) railFoot.appendChild(footBtns)
+}
+phone.addEventListener('change', () => { syncRailBtn(); placeFootBtns() })
 syncRailBtn()
 
 /* ---------- rail ---------- */
@@ -292,6 +307,7 @@ function renderRail(active: string) {
     railNav.appendChild(sec)
   }
   openedFor = active
+  placeFootBtns()
   if (key) (railNav.querySelector(key.startsWith('cat:') ? `[data-cat="${key.slice(4)}"]` : key.startsWith('fam:') ? `[data-fam="${key.slice(4)}"]` : `[href="${key}"]`) as HTMLElement | null)?.focus()
 }
 
@@ -369,6 +385,8 @@ function saveButton(route: string, root: HTMLElement) {
 
 /* ---------- router ---------- */
 
+/** A path that named no page, shown as a notice on the page put in its place. */
+let missed = ''
 /** The route (and ?query) in the address; old #/ links, old prefixes and unknown routes are rewritten in place. */
 function parse(): string {
   let { route: h, qs } = readAddress()
@@ -388,7 +406,8 @@ function parse(): string {
     h = to + h.slice(from.length); fix = true
   }
   if (!h) h = DEFAULT_ROUTE
-  if (!ROUTES[h]) { h = DEFAULT_ROUTE; qs = ''; fix = true }
+  // an address that names no page: the start of the tour, with a word that the page asked for does not exist
+  if (!ROUTES[h]) { missed = h; h = 'start'; qs = ''; fix = true }
   if (fix) try { history.replaceState(null, '', routeHref(h, qs)) } catch { /* sandboxed frames may refuse */ }
   return h + (qs ? '?' + qs : '')
 }
@@ -438,7 +457,8 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
     else if (push && qs && new URLSearchParams(qs).get('a') !== new URLSearchParams(at.qs).get('a')) try { history.pushState({ prev: route }, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
     // the page starts over; a query is the state to start in (a rail link to one of the page's views)
     current.root.dispatchEvent(new CustomEvent('tt-restart', { detail: qs ?? '' }))
-    // the rail marks the view now on screen
+    // the rail marks the view now on screen; on a phone the drawer closes, as for any other page
+    app.classList.remove('menu-open'); syncRailBtn()
     renderRail(route); return
   }
   if (push) {
@@ -494,6 +514,12 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   syncLangLink(route)
   // the opening animation has the whole window: no rail
   app.classList.toggle('home', route === 'home')
+  if (missed) {
+    const n = document.createElement('p')
+    n.className = 'not-found'; n.setAttribute('role', 'status')
+    n.textContent = tf('There is no page at {}. Here is the start of the tour.', `/${missed}/`)
+    root.prepend(n); missed = ''
+  }
 
   app.classList.remove('menu-open'); syncRailBtn()
   renderRail(route)

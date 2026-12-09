@@ -97,8 +97,11 @@ function scenes({ stage, mk, k }: Env) {
       rr(cx, y, w - 1, h, 2)
       ctx.fillStyle = rgba(col, (pt.kind === 'tool' ? 0.16 : pt.kind === 'assistant' ? 0.75 : 0.35) * ai); ctx.fill()
       if (pt.kind === 'tool') { ctx.strokeStyle = rgba(C.ink, 0.55 * ai); ctx.lineWidth = 1; ctx.stroke() }
-      const lab = labels?.[i]
-      if (lab && w > 34) {
+      // a label that does not fit is shortened (react-export.ts → react), else left out: never cut mid-word
+      ctx.font = F.mono(10.5)
+      const fits = (s: string) => ctx.measureText(s).width + 10 <= w - 1
+      const full = labels?.[i], lab = full && (fits(full) ? full : fits(full.replace(/-export\.ts$/, '')) ? full.replace(/-export\.ts$/, '') : null)
+      if (lab) {
         ctx.save(); ctx.beginPath(); ctx.rect(cx, y, w - 1, h); ctx.clip()
         runs([[lab, pt.kind === 'assistant' ? C.bg : C.ink]], cx + 5, y + h / 2, ai, F.mono(10.5))
         ctx.restore()

@@ -28,9 +28,9 @@ const MS = IDS.map(modelById)
 const COMPARE: Record<string, [string, string]> = {
   wall: ['How big the cache gets', 'serving/kv-cache?phase=size'],
   kinds: ['Mamba’s fixed state', 'lineage/mamba?phase=cost'],
-  mix: ['DeepSeek-V4-Flash, layer by layer', 'lineage/compare?a=deepseek-v4-flash&phase=layers'],
+  mix: ['DeepSeek-V4-Flash’s layers', 'lineage/compare?a=deepseek-v4-flash&phase=layers'],
   reach: ['Attention, cell by cell', 'anatomy/attention'],
-  cache: ['Kimi K3 against any other model', 'lineage/compare?a=kimi-k3&phase=kv'],
+  cache: ['Kimi K3’s cache', 'lineage/compare?a=kimi-k3&phase=kv'],
 }
 
 /** Numbers one layer would cache per token if it kept every token: its own entry, or for a linear layer the model's full (or latent) entry. */

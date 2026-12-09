@@ -1,4 +1,4 @@
-import { F, ctx, mathName } from '../../core/draw'
+import { F, ctx, fillRich, mathName } from '../../core/draw'
 import { gemm, type M, type Rect } from '../../core/matrix'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
@@ -97,7 +97,7 @@ function scenes({ stage, mk, k }: Env) {
     rows.forEach(([name, sub, t, total], i) => {
       const a = eout(clamp((p - 0.05 - i * 0.3) / 0.15)), y = y0 + i * 110
       ctx.font = F.mono(12, 600); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, a); ctx.fillText(name, x0 - 16, y + 8)
-      ctx.font = F.small; ctx.fillStyle = rgba(C.mute, a); ctx.fillText(sub, x0 - 16, y + 26)
+      ctx.font = F.small; ctx.fillStyle = rgba(C.mute, a); fillRich(sub, x0 - 16, y + 26)
       ctx.fillStyle = rgba(C.ink, 0.12 * a); ctx.fillRect(x0, y, bw, 16)
       ctx.fillStyle = rgba(C.ink, 0.9 * a); ctx.fillRect(x0, y, Math.max(2, (t / total) * bw), 16)
       ctx.font = F.mono(11); ctx.textAlign = 'left'; ctx.fillStyle = rgba(C.ink, a); ctx.fillText(`${(t / 1e6).toFixed(2)}M trainable · ${pct(t / total)}`, x0 + bw + 10, y + 8)
@@ -127,7 +127,7 @@ function scenes({ stage, mk, k }: Env) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(`${n} steps`, x1, y1 + 6)
     // what it learned
     const xa = x1 + 60, ta = eout(clamp((p - 0.6) / 0.12))
-    title('p( moon ) after …', xa, y0 + 70, ta)
+    title('chance the next token is moon', xa, y0 + 70, ta)
     const rows: [string, number, number][] = [...Lo.train.map((t, i) => [t.replace(' moon.', ''), Lo.run.before.train[i], Lo.run.after.train[i]] as [string, number, number]), [`${Lo.eval} (unseen)`, Lo.run.before.eval, Lo.run.after.eval]]
     rows.forEach(([t, b, af], i) => {
       ctx.font = F.mono(11); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink2, ta); ctx.fillText(t, xa, y0 + 96 + i * 42)

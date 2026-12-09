@@ -83,7 +83,7 @@ export function fmtBytes(b: number): string {
   const u = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
   let i = 0
   while (b >= 1024 && i < u.length - 1) { b /= 1024; i++ }
-  return `${b >= 100 || i === 0 || Number.isInteger(b) ? Math.round(b) : b.toFixed(1)} ${u[i]}`
+  return `${b >= 100 || i === 0 ? Math.round(b) : b.toFixed(1).replace(/\.0$/, '')} ${u[i]}`
 }
 /** 1,024 · 128K · 1M · 10M, for context lengths */
 export function fmtTokens(n: number): string {

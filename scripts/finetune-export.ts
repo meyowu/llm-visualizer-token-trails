@@ -108,7 +108,7 @@ function runFull() {
   const name = qkv(L - 1), dW = W.get(name)!.map((v, i) => v - W0.get(name)![i]), RANKS = [1, 2, 4, 8, 16, 32]
   const sigma = topSingular({ m: D, n: OUT, a: dW }, 32)
   const after = probes(model)
-  return { curve, after, trainable: [...W0.values()].reduce((a, v) => a + v.length, 0), rank: { matrix: 'block 12 W_qkv', ranks: RANKS, captured: captured(sigma, frob2(dW), RANKS).map(r4) } }
+  return { curve, after, trainable: [...W0].filter(([k]) => !/\.attn\.(masked_)?bias$/.test(k)).reduce((a, [, v]) => a + v.length, 0) /* the causal-mask buffers are not weights */, rank: { matrix: 'block 12 W_qkv', ranks: RANKS, captured: captured(sigma, frob2(dW), RANKS).map(r4) } }
 }
 
 /* ---------- 2: DPO with the same adapters, the frozen model as reference ---------- */

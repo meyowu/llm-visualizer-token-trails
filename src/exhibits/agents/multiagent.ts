@@ -1,4 +1,5 @@
 import { F, ctx, rr } from '../../core/draw'
+import { t } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout } from '../../core/util'
 import { multi as M, type Call } from '../../lib/multi/data'
@@ -125,7 +126,7 @@ function scenes({ stage, mk, k }: Env) {
       const a = eout(clamp((p - 0.12 - i * 0.05) / 0.1))
       runs([['ask_worker', C.ink], [`(${s.model}, “${s.question.length > 44 ? s.question.slice(0, 43) + '…' : s.question}”)`, C.ink2]], ox + 20, oy + 76 + i * 16, a * ca, F.mono(10.5))
     })
-    if (DROPPED.length) runs([['no call for the ', C.mute], [DROPPED.join(', '), C.ink2]], ox + 20, oy + 80 + N * 16, eout(clamp((p - 0.4) / 0.1)), F.mono(10.5))
+    if (DROPPED.length) runs([[t('no call for the') + ' ', C.mute], [DROPPED.join(', '), C.ink2]], ox + 20, oy + 80 + N * 16, eout(clamp((p - 0.4) / 0.1)), F.mono(10.5))
     // one box per worker, empty
     const wy = oy + oh + 60, ba = eout(clamp((p - 0.5) / 0.15))
     O.steps.forEach((s, i) => {
@@ -152,8 +153,8 @@ function scenes({ stage, mk, k }: Env) {
     // what it does not see
     const na = eout(clamp((p - 0.5) / 0.12)), xr = x + w + 50
     title('not in its context', xr, y0 - 12, na)
-    ;['the user’s request', 'the orchestrator’s plan', `the other ${N - 1} workers`, 'their fact sheets'].forEach((t, i) => {
-      runs([['× ', C.mute], [t, C.ink2]], xr, y0 + 12 + i * 22, na, f11)
+    ;['the user’s request', 'the orchestrator’s plan', `the other ${N - 1} workers`, 'their fact sheets'].forEach((s, i) => {
+      runs([['× ', C.mute], [t(s), C.ink2]], xr, y0 + 12 + i * 22, na, f11)
     })
     mk.formula = { segs: [['worker context', C.ink2], [' = ', C.mute], ['its instructions + its task + its own lookups', C.ink]], note: 'Small models often skip a tool they should use and answer from memory; requiring the first reply to be a call rules that out. Everything a worker needs must be in its task.' }
   }

@@ -305,7 +305,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       }
       ctx.strokeStyle = rgba(C.ink, 0.22 * a); ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y + 0.5, n * c - 1, H * c - 1)
       ctx.font = F.mono(10.5); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.mute, a)
-      for (const d of [-24, -12, -1, 0, 1, 12, 24]) if (bi || d <= 0) ctx.fillText(String(d).replace('-', '−'), x0 + (d + SPAN + 0.5) * c, y - 6)
+      for (const d of [-24, -12, 0, 12, 24]) if (bi || d <= 0) ctx.fillText(String(d).replace('-', '−'), x0 + (d + SPAN + 0.5) * c, y - 6)
       mk.hit(key, { x: x0, y, c }, H, n)
       if (f?.key === key) { ctx.strokeStyle = rgba(C.ink, 1); ctx.lineWidth = 2; ctx.strokeRect(x0 + f.j * c, y + f.i * c, c, c) }
     })

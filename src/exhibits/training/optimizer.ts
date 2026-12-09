@@ -190,7 +190,7 @@ function scenes({ stage, mk, k }: Env) {
     for (const s of [0, 100_000, 200_000, 300_000, 400_000, 500_000]) ctx.fillText(s ? `${s / 1000}k` : '0', X(s), y1 + 6)
     caption('step', x1, y1 + 32, 1, C.mute, 'right')
     // zoom on the warmup
-    const za = eout(clamp((p - 0.5) / 0.15)), zx = x0 + 340, zy = y0 + 20, zw = 220, zh = 110
+    const za = eout(clamp((p - 0.5) / 0.15)), zx = x0 + 340, zy = y0 + 20, zw = 270, zh = 110
     if (za > 0) {
       rr(zx, zy, zw, zh, 6); ctx.fillStyle = rgba(C.bg, 0.9 * za); ctx.fill(); ctx.strokeStyle = rgba(C.ink, 0.3 * za); ctx.stroke()
       ctx.strokeStyle = rgba(C.tok[0], za); ctx.lineWidth = 1.6; ctx.beginPath()

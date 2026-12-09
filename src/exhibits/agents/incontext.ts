@@ -1,4 +1,5 @@
 import { F, chipW, ctx, drawChip } from '../../core/draw'
+import { t } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout } from '../../core/util'
 import { symbolText } from '../../lib/gpt2/bpe'
@@ -202,7 +203,7 @@ function scenes({ stage, mk, k }: Env) {
     title('prompt → what it writes', xT, yA - 20, aa)
     runs([[icl.instruction + '↵', C.ink2]], xT, yA + 8, aa, F.mono(11))
     const ga = eout(clamp((p - 0.12) / 0.12))
-    runs([['writes  ', C.mute], [icl.base.continuation.replace(/\n/g, '↵') + ' …', C.ink]], xT, yA + 32, ga, F.mono(11))
+    runs([[t('writes') + '  ', C.mute], [icl.base.continuation.replace(/\n/g, '↵') + ' …', C.ink]], xT, yA + 32, ga, F.mono(11))
     title('first token', xD, yA - 20, aa)
     distRows(bars(icl.base.top.slice(0, 3)), xD, yA + 8, wD, ga, { mark: (_r, i) => i === 0, labelW: 80 })
     // Qwen3, instruction-tuned

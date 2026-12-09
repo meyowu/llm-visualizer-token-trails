@@ -1,4 +1,5 @@
 import { F, chipW, drawChip, fillRich, mathName, rr, serifAt } from '../../core/draw'
+import { tf } from '../../core/i18n'
 import { fmt, fmtF, gemm, type Rect } from '../../core/matrix'
 import { C, rgba, type RGB } from '../../core/theme'
 import { clamp, eio, eout, gauss, lerp, rng } from '../../core/util'
@@ -191,7 +192,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     }
     const f = mk.focus
     const fs = mk.resolve({ z: { g, K: D } })
-    if (fs && (!f || f.key === 'z')) mk.gemmOverlay({ A: rX, Av: R.X, B: rW, Bv: R.Wg, C: rZ, f: fs, names: ['score', 'x', 'W_g'], note: `How much the router likes ${eName(fs.j)} for ‘${TOKS[fs.i].text}’. Toy d_model 4; Mixtral’s router is 4,096 × 8, one column per expert.` })
+    if (fs && (!f || f.key === 'z')) mk.gemmOverlay({ A: rX, Av: R.X, B: rW, Bv: R.Wg, C: rZ, f: fs, names: ['score', 'x', 'W_g'], note: tf('How much the router likes {} for {}. Toy d_model 4; Mixtral’s router is 4,096 × 8, one column per expert.', eName(fs.j), `‘${TOKS[fs.i].text}’`) })
     else if (f && f.key === 'g') {
       const [a, b] = R.top[f.i], v = R.G[f.i][f.j]
       ctx.strokeStyle = rgba(C.ink, 1); ctx.lineWidth = 2; ctx.strokeRect(rG.x + f.j * c, rG.y + f.i * c, c, c)

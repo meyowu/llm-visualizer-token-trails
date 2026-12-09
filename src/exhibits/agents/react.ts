@@ -1,5 +1,5 @@
 import { F, ctx, rr } from '../../core/draw'
-import { t } from '../../core/i18n'
+import { t, tf } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout } from '../../core/util'
 import { react, type ReactStep } from '../../lib/react/data'
@@ -121,16 +121,19 @@ function scenes({ stage, mk, k }: Env) {
     secs.forEach((s, i) => {
       const on = i === cur, ls = s.text.split('\n').filter((l) => l.trim()), max = s.name === 'worked example' ? 6 : 9
       ls.slice(0, max).forEach((l) => {
-        ctx.save(); ctx.beginPath(); ctx.rect(x, ty, w, rowH); ctx.clip()
-        runs([[l, on ? C.ink : C.ink2]], x + 14, ty + rowH / 2, on ? 1 : 0.55, f11)
-        ctx.restore(); ty += rowH
+        // a line wider than the column ends in … rather than at the edge
+        ctx.font = f11
+        let s = l
+        if (ctx.measureText(s).width > w - 20) { while (s.length > 1 && ctx.measureText(s + '…').width > w - 20) s = s.slice(0, -1); s += '…' }
+        runs([[s, on ? C.ink : C.ink2]], x + 14, ty + rowH / 2, on ? 1 : 0.55, f11)
+        ty += rowH
       })
-      if (ls.length > max) { runs([[`… ${ls.length - max} more lines`, C.mute]], x + 14, ty + rowH / 2, 1, f11); ty += rowH }
+      if (ls.length > max) { runs([[tf('… {} more lines', ls.length - max), C.mute]], x + 14, ty + rowH / 2, 1, f11); ty += rowH }
       whoBar('prompt', x, ty - rowH * Math.min(ls.length, max + 1) + 3, ty - 3, 1)
       ty += 6
     })
     const s = segs[cur]
-    mk.formula = { segs: [[s.name, C.ink2], ['  ', C.mute], [`${s.tokens} tokens`, C.ink]], note: s.name === 'worked example' ? 'One solved question in the exact format, so the model copies the pattern: in-context learning at work.' : s.name === 'tools' ? 'The tools are described in plain text; the model only ever sees their names and descriptions.' : s.name === 'chat template' ? 'The special tokens around each message, and the empty think block that switches Qwen3’s reasoning off.' : s.name === 'rule' ? `Run again without this line, the model still looked both numbers up (${react.noRule.filter((x) => x.action?.name === 'lookup').length} lookups), but smaller models often answer from memory.` : 'Written by whoever builds the agent; the model reads it before every step.' }
+    mk.formula = { segs: [[t(s.name), C.ink2], ['  ', C.mute], [`${s.tokens} tokens`, C.ink]], note: s.name === 'worked example' ? 'One solved question in the exact format, so the model copies the pattern: in-context learning at work.' : s.name === 'tools' ? 'The tools are described in plain text; the model only ever sees their names and descriptions.' : s.name === 'chat template' ? 'The special tokens around each message, and the empty think block that switches Qwen3’s reasoning off.' : s.name === 'rule' ? `Run again without this line, the model still looked both numbers up (${react.noRule.filter((x) => x.action?.name === 'lookup').length} lookups), but smaller models often answer from memory.` : 'Written by whoever builds the agent; the model reads it before every step.' }
   }
 
   /* ---------- 2: one thought and action ---------- */
@@ -245,7 +248,7 @@ function scenes({ stage, mk, k }: Env) {
     lines([{ text: `Observation 1: ${S[0].obs}`, who: 'tool' }], xr, y0, colW, ra)
     const inv = txt.find((t) => /^Observation 1/.test(t)) ?? '', layers = (t: string) => t.match(/(\d+) layers/)?.[1] ?? '?'
     const ca = eout(clamp((p - 0.7) / 0.12))
-    runs([['layers of LLaMA 3 8B:  ', C.mute], [`${layers(inv)} in its own observation`, C.ink], ['  ·  ', C.mute], [`${layers(S[0].obs ?? '')} from the lookup`, C.ink2]], xr, y0 + 100, ca, f11)
+    runs([[t('layers of LLaMA 3 8B:') + '  ', C.mute], [t(`${layers(inv)} in its own observation`), C.ink], ['  ·  ', C.mute], [t(`${layers(S[0].obs ?? '')} from the lookup`), C.ink2]], xr, y0 + 100, ca, f11)
     mk.formula = { segs: [['its own “Observation 1”', C.ink2], ['  vs  ', C.mute], ['the tool’s', C.ink]], note: inv ? `It wrote: “${inv.slice(0, 120)}${inv.length > 120 ? '…' : ''}”. Plausible, in the right format, and not looked up.` : 'It kept writing without an observation.' }
   }
 

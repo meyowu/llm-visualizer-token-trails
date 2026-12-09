@@ -22,6 +22,7 @@ export const ui: Record<string, string> = {
   'Close': '关闭',
   'Open the menu': '打开菜单',
   'Close the menu': '关闭菜单',
+  'There is no page at {}. Here is the start of the tour.': '{0} 这个页面不存在，这里是导览的起点。',
   '{} of {} live': '已上线 {0} / {1}',
   'soon': '即将上线',
   '(coming soon)': '（即将上线）',

@@ -115,7 +115,14 @@ function scenes({ stage, mk, k }: Env) {
     ctx.font = font
     const out: string[] = []
     let line = ''
-    for (const ch of text) { if (ctx.measureText(line + ch).width > w && line) { out.push(line); line = '' } line += ch }
+    for (const ch of text) {
+      if (ctx.measureText(line + ch).width > w && line) {
+        // break after a space or punctuation when one is near the end, so words stay whole
+        const at = Math.max(line.lastIndexOf(' '), line.lastIndexOf(','), line.lastIndexOf('{'))
+        if (at > line.length / 2) { out.push(line.slice(0, at + 1)); line = line.slice(at + 1).replace(/^ /, '') } else { out.push(line); line = '' }
+      }
+      line += ch
+    }
     return line ? [...out, line] : out
   }
   function codeBlock(text: string, who: Who, x: number, y: number, w: number, a: number, maxLines = 99, col = C.ink2) {
@@ -177,7 +184,7 @@ function scenes({ stage, mk, k }: Env) {
     // and back
     const b = eout(clamp((p - 0.62) / 0.12)), yb = top + 290
     title('and back', x1, yb - 14, b)
-    ;([['model writes', '<tool_call>{"name": "git_log", "arguments": {…}}</tool_call>', C.ink], ['host sends', '{"method": "tools/call", "params": {"name": "git_log", …}}', C.ink2], ['model reads', '<tool_response>…</tool_response>', C.ink2]] as const).forEach(([label, code, col], i) => {
+    ;([['model writes', '<tool_call>{"name": "git_log", …}</tool_call>', C.ink], ['host sends', '{"method": "tools/call", "params": {"name": "git_log", …}}', C.ink2], ['model reads', '<tool_response>…</tool_response>', C.ink2]] as const).forEach(([label, code, col], i) => {
       runs([[t(label), C.mute]], x1, yb + 8 + i * 22, b, F.mono(10.5))
       runs([[code, col]], x1 + 96, yb + 8 + i * 22, b, F.mono(10.5))
     })

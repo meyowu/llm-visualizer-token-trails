@@ -1,4 +1,5 @@
 import { chipW, drawChip, F, fillRich, mathName, serifAt, spaced, tokLabel, useCtx } from '../../core/draw'
+import { t, tf } from '../../core/i18n'
 import { createFrame, toggle } from '../../core/frame'
 import { MatrixKit, fmt, lr, type M, type Rect } from '../../core/matrix'
 import { Player } from '../../core/player'
@@ -64,9 +65,9 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
   /** What this prompt shows about positions, for the notes. */
   const orderNote = () => {
     const dup = seq.findIndex((t, i) => seq.findIndex((u) => u.id === t.id) !== i)
-    if (dup >= 0) return `${tl(seq.findIndex((t) => t.id === seq[dup].id))} appears twice: both E rows are identical, and only their P rows tell the two apart.`
-    if (promptK >= 2) return `The same five E rows as “${TOY_PROMPTS[promptK === 2 ? 3 : 2].label}”, in another order: without P the model could not tell who bit whom.`
-    return 'The same token in another slot would get a different P row, so order is not lost.'
+    if (dup >= 0) return tf('{} appears twice: both E rows are identical, and only their P rows tell the two apart.', tl(seq.findIndex((t) => t.id === seq[dup].id)))
+    if (promptK >= 2) return t(`The same five E rows as “${TOY_PROMPTS[promptK === 2 ? 3 : 2].label}”, in another order: without P the model could not tell who bit whom.`)
+    return t('The same token in another slot would get a different P row, so order is not lost.')
   }
 
   /* ---------- layout ---------- */
@@ -248,7 +249,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
       const c = L.H2.c
       ctx.strokeStyle = rgba(C.ink); ctx.lineWidth = 2
       for (const r of [L.E2, L.P2, L.H2]) ctx.strokeRect(r.x + f.j * c, r.y + f.i * c, c, c)
-      mk.formula = { segs: [[`h[${f.i},${f.j}]`, C.ink], ['  =  E + P  =  ', C.mute], [`${fmt(E[f.i][f.j])} + ${fmt(P[f.i][f.j])}`, C.ink2], ['  =  ', C.mute], [fmt(Hm[f.i][f.j]), C.ink]], note: `${tl(f.i)} in slot ${f.i}. ${orderNote()}` }
+      mk.formula = { segs: [[`h[${f.i},${f.j}]`, C.ink], ['  =  E + P  =  ', C.mute], [`${fmt(E[f.i][f.j])} + ${fmt(P[f.i][f.j])}`, C.ink2], ['  =  ', C.mute], [fmt(Hm[f.i][f.j]), C.ink]], note: `${tf('{} in slot {}.', tl(f.i), f.i)} ${orderNote()}` }
     } else mk.formula = { segs: [['P  =  W_P[0 : 5]', C.ink]], note: `Positions 0–4 take the first five rows of W_P (GPT-2 learns them; the toy rows follow waves). ${orderNote()}` }
   }
 

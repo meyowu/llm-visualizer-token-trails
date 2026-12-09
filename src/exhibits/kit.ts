@@ -1,8 +1,8 @@
-import { F, fillRich, plate, rr, serifAt, spaced, upper, useCtx, type TokLike } from '../core/draw'
+import { F, fillRich, measureRich, plate, rr, serifAt, spaced, upper, useCtx, type TokLike } from '../core/draw'
 import { createFrame, type Frame, type FrameOptions } from '../core/frame'
 import { MatrixKit } from '../core/matrix'
 import { Player, type Phase } from '../core/player'
-import { t as tr } from '../core/i18n'
+import { lang, t as tr } from '../core/i18n'
 import { plainClick, routeHref } from '../core/link'
 import { Stage, runLoop } from '../core/stage'
 import { C, rgba, type RGB } from '../core/theme'
@@ -97,11 +97,11 @@ export function mountExhibit(root: HTMLElement, nav: Nav, o: ExhibitOptions): ()
   const k: Kit = {
     pill(t, x, y, phase, a) {
       ctx.font = F.mono(11, 500)
-      const w = ctx.measureText(t).width + 16
+      const w = measureRich(t) + 16
       rr(x - w / 2, y - 10, w, 20, 10)
       ctx.fillStyle = rgba(C.ink, (hoverPill === phase ? 1 : 0.9) * a); ctx.fill()
       ctx.fillStyle = rgba(C.bg, a); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-      ctx.fillText(t, x, y + 0.5)
+      fillRich(t, x, y + 0.5) // W_patch and the like with a real subscript
       if (a > 0.3) pills.push({ x: x - w / 2, y: y - 10, w, h: 20, phase })
     },
     addNode(x, y, a) {
@@ -178,8 +178,10 @@ export function mountExhibit(root: HTMLElement, nav: Nav, o: ExhibitOptions): ()
     player.updateUI()
     for (const fn of hooks) fn()
     // the link names the page it opens; what to look for there is its tooltip
-    const cur = player.cur(), [what, route] = o.compare[cur.id], [base, qs] = route.split('?'), name = pageName(base)
-    const cmp = `${tr(o.compareLabel ?? 'Compare')}: ${tr(name ?? what)} ↗`
+    const cur = player.cur(), [what, route] = o.compare[cur.id], [base, qs] = route.split('?')
+    // a model page is named by what it shows (the model), not by the page that holds every model
+    const name = /(^|&)a=/.test(qs ?? '') ? undefined : pageName(base)
+    const cmp = `${tr(o.compareLabel ?? 'Compare')}${lang === 'zh' ? '：' : ': '}${tr(name ?? what)} ↗`
     if (compare.textContent !== cmp || compare.dataset.to !== route) {
       compare.textContent = cmp; compare.title = tr(what); compare.href = routeHref(base, qs); compare.dataset.to = route
     }

@@ -59,7 +59,7 @@ export function mountTextDiffusion(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
       formulaHint: '',
-      eyebrow: 'Architectures · vs GPT-2',
+      eyebrow: 'Architectures · Vision & diffusion',
       title: 'Diffusion language model',
       subtitle: 'text from masks, many tokens per pass, in any order',
       specs: [
