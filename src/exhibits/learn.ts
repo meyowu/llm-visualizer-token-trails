@@ -612,6 +612,31 @@ const LEARN: Record<string, Learn> = {
       'The result is exact, the N × N matrices are never stored, and much less data crosses to HBM.',
     ],
   },
+  prefix: {
+    refs: [["Kwon et al. 2023, Efficient Memory Management for Large Language Model Serving with PagedAttention (vLLM)", "https://arxiv.org/abs/2309.06180"], ["Zheng et al. 2024, SGLang: Efficient Execution of Structured Language Model Programs (RadixAttention)", "https://arxiv.org/abs/2312.07104"], ["vLLM documentation, Automatic Prefix Caching", "https://docs.vllm.ai/en/latest/design/prefix_caching.html"]],
+    code: {
+      lines: [
+        'key = SEED; keys = []',
+        'for block in chunks(prompt_ids, 16):         # only full blocks are kept',
+        '    key = hash(key, block); keys.append(key)',
+        'found = 0',
+        'for key in keys:                             # stop at the first key not in the cache',
+        '    if key not in cache: break',
+        '    found += 1',
+        'prefill(prompt_ids[found * 16:])              # the rest is computed and its blocks are added',
+      ],
+      at: { shared: [7], blocks: [0, 1, 2], order: [3, 4, 5, 6], agent: [3, 4, 5, 6, 7], save: [7] },
+    },
+    checks: [
+      { phase: 'order', q: 'Two requests differ only in a timestamp on the first line of the system prompt. How much can the second reuse?', options: ['Almost nothing: every block after the timestamp has a new key', 'Everything but the timestamp', 'Half of the prompt', 'All of it'], answer: 0, why: 'A block’s key covers every token before it, so one changed token makes every later key new.' },
+      { phase: 'blocks', q: 'Why is a block’s key a hash of the previous key and its own tokens, not of its own tokens alone?', options: ['So that equal keys mean the whole prefix up to that block is equal', 'To make the hash faster', 'Because blocks are stored in order', 'So that blocks can be evicted'], answer: 0, why: 'The KV of a block depends on every token before it, so two blocks with the same tokens after different prefixes hold different values.' },
+    ],
+    recap: [
+      'A server can keep the KV cache of prompts it has seen and skip prefill for any new prompt that starts the same way.',
+      'The cache is kept in blocks, each found by a hash of everything before it; a match must be exact from the first token.',
+      'Put what is the same for every request first and what changes last: a timestamp at the top of a prompt defeats the cache.',
+    ],
+  },
   pagedattention: {
     refs: [["Kwon et al. 2023, Efficient Memory Management for Large Language Model Serving with PagedAttention (vLLM)", "https://arxiv.org/abs/2309.06180"]],
     code: {

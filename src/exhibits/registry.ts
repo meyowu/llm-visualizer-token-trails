@@ -133,6 +133,7 @@ export const CATEGORIES: Category[] = [
       { name: 'KV Cache', tag: 'prefill / decode', route: 'serving/kv-cache', load: () => import('./serving/kvcache').then((m) => m.mountKvCache) },
       { name: 'FlashAttention', tag: 'tiled · on-chip', route: 'serving/flashattention', load: () => import('./serving/flashattention').then((m) => m.mountFlashAttention) },
       { name: 'PagedAttention', tag: 'block tables', route: 'serving/pagedattention', load: () => import('./serving/paged').then((m) => m.mountPagedAttention) },
+      { name: 'Prefix Caching', tag: 'reuse a prompt’s KV', route: 'serving/prefix-caching', load: () => import('./serving/prefix').then((m) => m.mountPrefixCaching) },
       { name: 'Continuous Batching', tag: 'iteration-level', route: 'serving/continuous-batching', load: () => import('./serving/batching').then((m) => m.mountContinuousBatching) },
       { name: 'Speculative Decoding', tag: 'draft → verify', route: 'serving/speculative-decoding', load: () => import('./serving/speculative').then((m) => m.mountSpeculative) },
       { name: 'Quantization', tag: 'int4 · fp8', route: 'serving/quantization', load: () => import('./serving/quantization').then((m) => m.mountQuantization) },
