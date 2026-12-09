@@ -11,6 +11,7 @@
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { chromium } = require(process.env.PLAYWRIGHT ?? 'playwright')
+import { CATEGORIES, exhibitsOf } from '../src/exhibits/registry.ts'
 const BASE = process.env.BASE ?? 'http://localhost:5174/'
 const prefix = process.argv[2] ?? ''
 
@@ -23,6 +24,8 @@ await page.waitForFunction(() => window.__tt)
 await page.waitForSelector('.nav a[href]', { state: 'attached' })
 // the rail's pages, and the opening animation (not in the rail), which is watched to its end
 const routes = ['home', ...await page.evaluate(() => [...document.querySelectorAll('.nav a[href]')].map((a) => a.getAttribute('href').replace(/^[#/]+|\/$/g, '')))]
+// pages with no rail entry of their own (the model page, reached through the families' lists), and that page as a diff
+for (const e of CATEGORIES.flatMap(exhibitsOf)) if (e.hidden && e.route) routes.push(e.route, `${e.route}?a=deepseek-v4-flash&b=kimi-k3`)
 for (const route of routes.filter((r) => r.startsWith(prefix))) {
   await page.evaluate((r) => { location.hash = '#/' + r }, route)
   await page.waitForTimeout(route === 'home' ? 11500 : 600)

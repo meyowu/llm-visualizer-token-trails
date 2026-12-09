@@ -12,15 +12,28 @@ export interface Exhibit {
   load?: () => Promise<Mount>
   /** Steps or parts of this exhibit, shown indented under it. */
   children?: Exhibit[]
-  /** Views of this exhibit's page, shown indented under it: the same route opened with a query. They are links, not pages. */
+  /** Links listed under this exhibit once it is opened: a page (`viewRoute`, else this one) opened with a query. They are links, not pages. */
   views?: View[]
+  viewRoute?: string
+  /** A page with no rail entry of its own: it is reached through other entries' views. */
+  hidden?: boolean
 }
-/** A rail link that opens its exhibit's page in a given state. */
-export interface View { name: string; tag: string; query: string }
+/** A rail link that opens a page in a given state. */
+export interface View { name: string; query: string; tag?: string }
 /** A small sub-heading inside a category. */
 export interface Heading { heading: string }
-export type Entry = Exhibit | Heading
+/** A name with no page of its own that opens a list of views (a family of models). */
+export interface Group { group: string; tag: string; viewRoute: string; views: View[] }
+export type Entry = Exhibit | Heading | Group
 export const isHeading = (e: Entry): e is Heading => 'heading' in e
+export const isGroup = (e: Entry): e is Group => 'group' in e
+
+/** The page that draws one model of src/data/models.json (?a=id), alone or diffed with another (&b=id). */
+const MODEL = 'lineage/compare'
+/** The model that page opens with when the address names none. */
+export const DEFAULT_MODEL = 'deepseek-v4-flash'
+/** A family's models as rail links, newest first. The ids are those of src/data/models.json (scripts/pages.mjs checks the two agree). */
+const models = (...list: [id: string, name: string][]): View[] => list.map(([id, name]) => ({ name, query: `a=${id}` }))
 
 export interface Category {
   id: string
@@ -55,24 +68,34 @@ export const CATEGORIES: Category[] = [
     id: 'lineage',
     title: 'Architectures',
     entries: [
-      { heading: 'Models' },
-      {
-        name: 'Architecture', tag: 'any of 38 models, 2019–2026, diffed with another', route: 'lineage/compare', load: () => import('./lineage/compare').then((m) => m.mountCompare),
-        // the 2026 models, each opened as a diff with the one before it (the reader can pick another)
-        views: [
-          { name: 'DeepSeek-V4', tag: 'against DeepSeek-V3: compressed attention, a 1M context', query: 'a=deepseek-v4-flash&b=deepseek-v3' },
-          { name: 'Kimi K3', tag: 'against Kimi K2: linear attention in 3 of 4 layers', query: 'a=kimi-k3&b=kimi-k2' },
-          { name: 'GLM-5.3', tag: 'against GLM-4.6: latent attention with an indexer', query: 'a=glm-5.3&b=glm-4.6' },
-          { name: 'Qwen3.5', tag: 'against Qwen3: linear attention in 3 of 4 layers', query: 'a=qwen3.5-397b-a17b&b=qwen3-235b-a22b' },
-          { name: 'Gemma 4', tag: 'against Gemma 3: key = value in the global layers', query: 'a=gemma-4-31b&b=gemma-3-27b' },
-        ],
-      },
       { heading: 'Origin' },
       { name: 'Transformer (2017)', tag: 'encoder–decoder · post-LN · sinusoids', route: 'lineage/transformer-2017', load: () => import('./lineage/transformer2017').then((m) => m.mountTransformer2017) },
       { heading: 'Decoder-only' },
-      { name: 'LLaMA', tag: 'RoPE · RMSNorm · SwiGLU · GQA', route: 'lineage/llama', load: () => import('./lineage/llama').then((m) => m.mountLlama) },
-      { name: 'Mixtral', tag: 'MLP → 8 experts, top-2', route: 'lineage/mixtral', load: () => import('./lineage/mixtral').then((m) => m.mountMixtral) },
-      { name: 'DeepSeek', tag: 'MLA · fine-grained MoE', route: 'lineage/deepseek', load: () => import('./lineage/deepseek').then((m) => m.mountDeepseek) },
+      // each family opens into its models, newest first: one page (MODEL) that draws any of them from its checkpoint
+      {
+        name: 'LLaMA', tag: 'RoPE · RMSNorm · SwiGLU · GQA', route: 'lineage/llama', load: () => import('./lineage/llama').then((m) => m.mountLlama), viewRoute: MODEL,
+        views: models(['llama-4-maverick', 'Llama 4 Maverick'], ['llama-4-scout', 'Llama 4 Scout'], ['llama-3.1-70b', 'Llama 3.1 70B'], ['llama-3.1-8b', 'Llama 3.1 8B'], ['llama-2-7b', 'Llama 2 7B']),
+      },
+      {
+        name: 'Mixtral', tag: 'MLP → 8 experts, top-2', route: 'lineage/mixtral', load: () => import('./lineage/mixtral').then((m) => m.mountMixtral), viewRoute: MODEL,
+        views: models(['mixtral-8x22b', 'Mixtral 8x22B'], ['mixtral-8x7b', 'Mixtral 8x7B'], ['mistral-7b', 'Mistral 7B']),
+      },
+      {
+        name: 'DeepSeek', tag: 'MLA · fine-grained MoE', route: 'lineage/deepseek', load: () => import('./lineage/deepseek').then((m) => m.mountDeepseek), viewRoute: MODEL,
+        views: models(['deepseek-v4-pro', 'DeepSeek-V4-Pro'], ['deepseek-v4-flash', 'DeepSeek-V4-Flash'], ['deepseek-v3.2-exp', 'DeepSeek-V3.2-Exp'], ['deepseek-v3', 'DeepSeek-V3'], ['deepseek-v2', 'DeepSeek-V2']),
+      },
+      {
+        group: 'Qwen', tag: 'linear attention beside full attention', viewRoute: MODEL,
+        views: models(['qwen3.8-27b', 'Qwen3.8 27B'], ['qwen3.5-397b-a17b', 'Qwen3.5 397B-A17B'], ['qwen3-next-80b-a3b', 'Qwen3-Next 80B-A3B'], ['qwen3-235b-a22b', 'Qwen3 235B-A22B'], ['qwen3-30b-a3b', 'Qwen3 30B-A3B'],
+          ['qwen3-32b', 'Qwen3 32B'], ['qwen3-8b', 'Qwen3 8B'], ['qwen2.5-7b', 'Qwen2.5 7B']),
+      },
+      { group: 'Kimi', tag: 'MoE with hundreds of experts', viewRoute: MODEL, views: models(['kimi-k3', 'Kimi K3'], ['kimi-linear', 'Kimi Linear 48B-A3B'], ['kimi-k2', 'Kimi K2']) },
+      { group: 'GLM', tag: 'MoE · latent attention', viewRoute: MODEL, views: models(['glm-5.3', 'GLM-5.3'], ['glm-4.6', 'GLM-4.6'], ['glm-4.5', 'GLM-4.5'], ['glm-4.5-air', 'GLM-4.5-Air']) },
+      { group: 'MiniMax', tag: 'MoE · full attention', viewRoute: MODEL, views: models(['minimax-m2.7', 'MiniMax-M2.7'], ['minimax-m2', 'MiniMax-M2']) },
+      { group: 'Gemma', tag: 'sliding-window and global layers', viewRoute: MODEL, views: models(['gemma-4-31b', 'Gemma 4 31B'], ['gemma-4-26b-a4b', 'Gemma 4 26B-A4B'], ['gemma-3-27b', 'Gemma 3 27B'], ['gemma-2-9b', 'Gemma 2 9B']) },
+      { group: 'GPT', tag: 'GPT-2 and gpt-oss', viewRoute: MODEL, views: models(['gpt-oss-120b', 'gpt-oss-120b'], ['gpt-oss-20b', 'gpt-oss-20b'], ['gpt2-xl', 'GPT-2 XL'], ['gpt2', 'GPT-2 small']) },
+      // not listed itself: the links above open it
+      { name: 'Architecture', tag: 'one of 38 models, 2019–2026, alone or diffed with another', route: MODEL, load: () => import('./lineage/compare').then((m) => m.mountCompare), hidden: true },
       { heading: 'Encoder' },
       { name: 'BERT', tag: 'bidirectional mask', route: 'lineage/bert', load: () => import('./lineage/bert').then((m) => m.mountBert) },
       { heading: 'Encoder–decoder' },
@@ -128,7 +151,7 @@ export const CATEGORIES: Category[] = [
 
 /** Every exhibit in a category, children included. */
 export const exhibitsOf = (c: Category): Exhibit[] =>
-  c.entries.filter((e): e is Exhibit => !isHeading(e)).flatMap((e) => [e, ...(e.children ?? [])])
+  c.entries.filter((e): e is Exhibit => !isHeading(e) && !isGroup(e)).flatMap((e) => [e, ...(e.children ?? [])])
 
 /** The opening animation (the default route; reached again from the logo, not listed in the rail). */
 export const HOME: Exhibit = { name: 'Token Trails', tag: '', route: 'home', load: () => import('./home').then((m) => m.mountHome) }

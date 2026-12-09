@@ -10,7 +10,7 @@ import { poke } from './core/stage'
 import { watchTheme } from './core/theme'
 import { reducedMotion } from './core/util'
 import { SEO } from './exhibits/seo'
-import { ALIASES, CATEGORIES, DEFAULT_ROUTE, FOUNDATIONS, GLOSSARY, ROUTES, START, exhibitsOf, isHeading, type Exhibit, type Mount, type View } from './exhibits/registry'
+import { ALIASES, CATEGORIES, DEFAULT_ROUTE, FOUNDATIONS, GLOSSARY, ROUTES, START, DEFAULT_MODEL, exhibitsOf, isGroup, isHeading, type Exhibit, type Group, type Mount, type View } from './exhibits/registry'
 
 // a Chinese reader's text arrives before anything is drawn. If it cannot be fetched (a deploy renamed its chunk, or the
 // network failed), reload once for the new names as go() does for a page's code, then carry on in English
@@ -163,42 +163,86 @@ function exhibitLink(ex: Exhibit, active: string): HTMLElement {
     a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); go(ex.route!) } })
   }
   li.appendChild(el)
-  if (ex.children?.length || (ex.route && ex.views?.length)) {
+  if (ex.children?.length) {
     const kids = document.createElement('ul')
     kids.className = 'kids'
-    ex.children?.forEach((c) => kids.appendChild(exhibitLink(c, active)))
-    if (ex.route) ex.views?.forEach((v) => kids.appendChild(viewLink(ex.route!, v)))
+    ex.children.forEach((c) => kids.appendChild(exhibitLink(c, active)))
     li.appendChild(kids)
+  }
+  if (ex.route && ex.views?.length) {
+    // a page with a list under it (a family's models): its link opens the page and the list; again on that page, it folds the list
+    const isOpen = viewsOpen(ex.name, ex.viewRoute ?? ex.route, ex.views, active, ex.route)
+    el.setAttribute('aria-expanded', String(isOpen))
+    el.querySelector('span')!.insertAdjacentHTML('beforeend', '<i class="chev" aria-hidden="true"></i>')
+    el.addEventListener('click', (e) => {
+      if (!plainClick(e as MouseEvent)) return
+      fam.set(ex.name, active === ex.route ? !isOpen : true)
+      if (active === ex.route) renderRail(active)
+    })
+    if (isOpen) li.appendChild(viewList(ex.viewRoute ?? ex.route, ex.views, active))
   }
   return li
 }
-/** A link that opens a page in a given state (its query). It is never the current page: the page's state moves on. */
-function viewLink(route: string, v: View): HTMLElement {
+/** Lists the reader opened or folded, by name. Until then a list is open on its own page and while it holds the view on screen. */
+const fam = new Map<string, boolean>()
+/** The view of `route` on screen, by its query's a (the model page opens on DEFAULT_MODEL). */
+const viewOnScreen = (route: string, active: string) => (active === route ? `a=${new URLSearchParams(readAddress().qs).get('a') ?? DEFAULT_MODEL}` : null)
+const viewsOpen = (name: string, route: string, views: View[], active: string, own?: string) =>
+  fam.get(name) ?? (active === own || views.some((v) => v.query === viewOnScreen(route, active)))
+function viewList(route: string, views: View[], active: string): HTMLElement {
+  const kids = document.createElement('ul')
+  kids.className = 'kids'
+  const cur = viewOnScreen(route, active)
+  for (const v of views) {
+    const li = document.createElement('li')
+    const a = document.createElement('a')
+    a.className = 'ex'
+    a.innerHTML = '<span></span>'
+    a.querySelector('span')!.textContent = t(v.name)
+    if (v.tag) a.title = t(v.tag)
+    a.href = routeHref(route, v.query)
+    if (v.query === cur) a.setAttribute('aria-current', 'page')
+    a.addEventListener('pointerenter', () => { ROUTES[route]?.().catch(() => {}) }, { once: true })
+    a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); go(`${route}?${v.query}`) } })
+    li.appendChild(a)
+    kids.appendChild(li)
+  }
+  return kids
+}
+/** A family with no page of its own: a button that opens its models. */
+function groupEntry(g: Group, active: string): HTMLElement {
   const li = document.createElement('li')
-  const a = document.createElement('a')
-  a.className = 'ex'
-  a.innerHTML = '<span></span>'
-  a.querySelector('span')!.textContent = t(v.name)
-  a.title = t(v.tag)
-  a.href = routeHref(route, v.query)
-  a.addEventListener('pointerenter', () => { ROUTES[route]?.().catch(() => {}) }, { once: true })
-  a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); go(`${route}?${v.query}`) } })
-  li.appendChild(a)
+  const isOpen = viewsOpen(g.group, g.viewRoute, g.views, active)
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = 'ex fam'
+  b.dataset.fam = g.group
+  b.title = t(g.tag)
+  b.setAttribute('aria-expanded', String(isOpen))
+  b.innerHTML = '<span></span>'
+  b.querySelector('span')!.textContent = t(g.group)
+  b.querySelector('span')!.insertAdjacentHTML('beforeend', '<i class="chev" aria-hidden="true"></i>')
+  b.addEventListener('click', () => {
+    fam.set(g.group, !isOpen)
+    renderRail(active)
+  })
+  li.appendChild(b)
+  if (isOpen) li.appendChild(viewList(g.viewRoute, g.views, active))
   return li
 }
 
 function renderRail(active: string) {
   // the rail is rebuilt, so remember what had focus in it and give focus back afterwards
   const had = railNav.contains(document.activeElement) ? document.activeElement as HTMLElement : null
-  const key = had?.getAttribute('href') ?? (had?.dataset.cat ? 'cat:' + had.dataset.cat : null)
+  const key = had?.getAttribute('href') ?? (had?.dataset.cat ? 'cat:' + had.dataset.cat : had?.dataset.fam ? 'fam:' + had.dataset.fam : null)
   railNav.innerHTML = ''
   const start = document.createElement('ul')
   start.className = 'start-link'
   start.append(exhibitLink(START, active), exhibitLink(FOUNDATIONS, active), exhibitLink(GLOSSARY, active))
   railNav.appendChild(start)
   for (const cat of CATEGORIES) {
-    const all = exhibitsOf(cat), live = all.filter((e) => e.route).length
-    if (all.some((e) => e.route === active)) open.add(cat.id)
+    const every = exhibitsOf(cat), all = every.filter((e) => !e.hidden), live = all.filter((e) => e.route).length
+    if (every.some((e) => e.route === active)) open.add(cat.id)
     const isOpen = open.has(cat.id)
     const sec = document.createElement('section')
     sec.className = 'group'
@@ -220,12 +264,13 @@ function renderRail(active: string) {
         li.className = 'subh'
         li.textContent = t(e.heading)
         ul.appendChild(li)
-      } else ul.appendChild(exhibitLink(e, active))
+      } else if (isGroup(e)) ul.appendChild(groupEntry(e, active))
+      else if (!e.hidden) ul.appendChild(exhibitLink(e, active))
     }
     sec.append(h, ul)
     railNav.appendChild(sec)
   }
-  if (key) (railNav.querySelector(key.startsWith('cat:') ? `[data-cat="${key.slice(4)}"]` : `[href="${key}"]`) as HTMLElement | null)?.focus()
+  if (key) (railNav.querySelector(key.startsWith('cat:') ? `[data-cat="${key.slice(4)}"]` : key.startsWith('fam:') ? `[data-fam="${key.slice(4)}"]` : `[href="${key}"]`) as HTMLElement | null)?.focus()
 }
 
 /* ---------- the tour: previous / next ---------- */
@@ -339,7 +384,9 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
     if (pendingPush) { pendingPush = false; try { history.back(); return } catch { /* fall through */ } }
     if ((readAddress().route || 'home') !== route) try { history.replaceState(history.state, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
     // the page starts over; a query is the state to start in (a rail link to one of the page's views)
-    current.root.dispatchEvent(new CustomEvent('tt-restart', { detail: qs ?? '' })); return
+    current.root.dispatchEvent(new CustomEvent('tt-restart', { detail: qs ?? '' }))
+    // the rail marks the view now on screen
+    renderRail(route); return
   }
   if (push) {
     // "← Forward pass" and the like: if that is where we came from, go back instead of stacking history

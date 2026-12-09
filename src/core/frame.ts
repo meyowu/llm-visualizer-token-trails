@@ -35,6 +35,8 @@ export interface Frame {
   /** title: phase name; sub: optional short form (hidden when equal to title). */
   setCaption(title: string, sub: string, text: string, shape: string): void
   setSubtitle(s: string): void
+  /** Replace the page's heading (a page about one of several things names the one on screen). Not translated. */
+  setTitle(s: string): void
   /** Replace the header's specs (pages whose subject changes, like the architecture diff). */
   setSpecs(specs: Spec[]): void
   /** Show a formula line and note under the stage (null clears it); `announce` also reads it to screen readers. */
@@ -122,6 +124,7 @@ export function createFrame(root: HTMLElement, o: FrameOptions): Frame {
       const html = specsHtml(specs), dl = q('.specs')
       if (dl.innerHTML !== html) dl.innerHTML = html
     },
+    setTitle(s) { root.querySelector('.titlebar h1')!.textContent = s },
     setSubtitle(s) {
       const html = rich(t(s))
       if (sub.innerHTML !== html) sub.innerHTML = html

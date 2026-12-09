@@ -77,6 +77,10 @@ button { font: inherit; color: inherit; }
 .group .subh:first-child { margin-top: 2px; }
 .group .kids { list-style: none; margin: 2px 0 4px 12px; padding: 0 0 0 8px; border-left: 1px solid var(--line2); display: grid; gap: 1px; }
 .kids .ex { padding-block: 4px; }
+/* an entry that opens a list (a family of models): a small chevron after its name */
+.ex .chev { display: inline-block; width: 5px; height: 5px; margin-left: 8px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: translateY(-2px) rotate(-45deg); transition: transform .15s; opacity: .75; }
+.ex[aria-expanded="true"] .chev { transform: translateY(-3px) rotate(45deg); }
+button.ex { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 .kids .ex span { font-size: 13px; }
 .group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .ex { display: grid; grid-template-columns: 8px 1fr auto; column-gap: 10px; align-items: baseline; padding: 6px 8px; border-radius: 6px; color: var(--mute); text-decoration: none; }
@@ -85,7 +89,7 @@ button { font: inherit; color: inherit; }
 .ex small { grid-column: 2; font: 400 11.5px/1.4 var(--mono); color: var(--mute); }
 .ex.soon span { color: var(--mute); }
 a.ex::before { background: var(--t4); border-color: var(--t4); }
-a.ex:hover { background: color-mix(in srgb, var(--panel) 60%, transparent); }
+a.ex:hover, button.ex:hover { background: color-mix(in srgb, var(--panel) 60%, transparent); }
 .ex[aria-current] { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
 .ex[aria-current] span { color: var(--ink); }
 .ex[aria-current] small { color: var(--mute); }

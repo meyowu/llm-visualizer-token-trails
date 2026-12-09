@@ -29,6 +29,14 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g
 const pages = [HOME, START, FOUNDATIONS, GLOSSARY, ...CATEGORIES.flatMap(exhibitsOf)].filter((e) => e.route && e.load)
 const unnamed = pages.filter((e) => !SEO[e.route]).map((e) => e.route)
 if (unnamed.length) throw new Error(`no title and description in src/exhibits/seo.ts for ${unnamed.join(', ')}`)
+// the rail lists the model library by hand (the registry imports nothing): every model once, by its id and name
+{
+  const lib = new Map(JSON.parse(fs.readFileSync(new URL('../src/data/models.json', import.meta.url), 'utf8')).models.map((m) => [m.id, m.name]))
+  const listed = CATEGORIES.flatMap((c) => c.entries).filter((e) => e.viewRoute === 'lineage/compare').flatMap((e) => e.views)
+  const ids = listed.map((v) => new URLSearchParams(v.query).get('a'))
+  const wrong = [...listed.filter((v, i) => lib.get(ids[i]) !== v.name).map((v) => `${v.name} (${v.query})`), ...[...lib.keys()].filter((id) => ids.filter((x) => x === id).length !== 1)]
+  if (wrong.length) throw new Error(`src/exhibits/registry.ts and src/data/models.json disagree on: ${wrong.join(', ')}`)
+}
 /** A page's path in a language: /anatomy/ or /zh/anatomy/ (the home page is / or /zh/). */
 const pathOf = (route, lang) => (lang === 'zh' ? '/zh' : '') + (route === 'home' ? '/' : `/${route}/`)
 const urlOf = (route, lang) => SITE + pathOf(route, lang)

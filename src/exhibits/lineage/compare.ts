@@ -2,20 +2,22 @@ import { F, fillRich, rr, serifAt } from '../../core/draw'
 import { select, type Spec } from '../../core/frame'
 import { raw, t, tf } from '../../core/i18n'
 import { getParams, readAddress, setParams } from '../../core/link'
+import { poke } from '../../core/stage'
 import { C, rgba, type RGB } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
 import { families, fmtBytes, fmtParams, fmtTokens, kindOf, kvBytes, modelById, type Kind, type Model } from '../../lib/models/data'
-import type { Nav } from '../registry'
+import { DEFAULT_MODEL, type Nav } from '../registry'
 import { mountExhibit, words, type Env } from '../kit'
 
 /*
- * Any two decoder language models, side by side: what differs, layer by layer, the attention heads and what they
- * cache, the MLP or its experts, where the parameters are, and the KV cache as the context grows. Every number comes
- * from the model's own config.json and checkpoint (scripts/models-export.ts); nothing is drawn at toy size.
+ * One decoder language model (?a=id, a rail link), alone or diffed with another the reader picks (&b=id): its rows,
+ * layer by layer, the attention heads and what they cache, the MLP or its experts, where the parameters are, and the
+ * KV cache as the context grows. Every number comes from the model's own config.json and checkpoint
+ * (scripts/models-export.ts); nothing is drawn at toy size.
  */
 
 const PHASES = [
-  { id: 'diff', name: 'What differs', short: 'Diff', dur: 9 },
+  { id: 'diff', name: 'The architecture, row by row', short: 'Rows', dur: 9 },
   { id: 'layers', name: 'Layer by layer', short: 'Layers', dur: 9 },
   { id: 'heads', name: 'Heads and the cache per token', short: 'Heads', dur: 9 },
   { id: 'mlp', name: 'The MLP: dense or experts', short: 'MLP', dur: 9 },
@@ -113,72 +115,89 @@ function tokenWidth(m: Model): number {
 
 export function mountCompare(root: HTMLElement, nav: Nav): () => void {
   const q = getParams()
-  // a is the model the page is about, b the one it is diffed with; by default a recent model and the one before it
-  const sel = { a: modelById(q.get('a') ?? 'deepseek-v4-flash').id, b: modelById(q.get('b') ?? 'deepseek-v3').id }
-  const A = () => modelById(sel.a), B = () => modelById(sel.b)
+  // a is the model the page is about; b, if any, the one it is diffed with
+  const known = (id: string | null) => (id && modelById(id).id === id ? id : '')
+  const sel = { a: known(q.get('a')) || DEFAULT_MODEL, b: known(q.get('b')) }
+  if (sel.b === sel.a) sel.b = ''
+  const A = () => modelById(sel.a), B = () => (sel.b ? modelById(sel.b) : null)
 
   const specs = (): Spec[] => {
     const a = A(), b = B()
+    const two = (f: (m: Model) => string | number) => (b ? `${f(a)} · ${f(b)}` : String(f(a)))
     return [
-      { label: 'compared', value: a.name, real: b.name, realLabel: 'vs' },
-      { label: 'layers', value: `${a.layers} · ${b.layers}` },
-      { label: 'd_model', value: `${nf(a.hidden)} · ${nf(b.hidden)}` },
-      { label: 'params', value: `${fmtParams(a.params.total)} · ${fmtParams(b.params.total)}` },
-      { label: 'per token', value: `${fmtParams(a.params.active)} · ${fmtParams(b.params.active)}` },
-      { label: 'context', value: `${fmtTokens(a.context)} · ${fmtTokens(b.context)}` },
+      b ? { label: 'compared', value: a.name, real: b.name, realLabel: 'vs' } : { label: 'model', value: a.name, real: a.released, realLabel: a.org },
+      { label: 'layers', value: two((m) => m.layers) },
+      { label: 'd_model', value: two((m) => nf(m.hidden)) },
+      { label: 'params', value: two((m) => fmtParams(m.params.total)) },
+      { label: 'per token', value: two((m) => fmtParams(m.params.active)) },
+      { label: 'context', value: two((m) => fmtTokens(m.context)) },
     ]
   }
   const CAPS: Record<string, [string, string]> = {}
+  const HEADS = 'Query heads above, the key and value heads they read below. Grouped-query attention shares one key/value head among several query heads; latent attention caches one small vector per token instead; compressed attention keeps one entry for a block of tokens; a linear layer keeps a fixed state.'
+  const MLP = 'A dense MLP sends every token through one wide network. A mixture of experts stores many smaller ones and sends each token to a few, plus any shared expert every token uses. Lit cells are one token’s experts.'
   function captions() {
-    const a = A(), b = B(), n = Math.min(32768, a.context, b.context)
-    CAPS.diff = [tf('{} and {}, row by row; the rows that differ are bright. Pick any two models above. Every number comes from the model’s own config and checkpoint on Hugging Face.', a.name, b.name), tf('{} of {} rows differ', diffRows().filter((r) => r[1] !== r[2]).length, diffRows().length)]
+    const a = A(), b = B()
+    if (!b) {
+      const n = Math.min(32768, a.context)
+      CAPS.diff = [tf('{}, row by row: every number comes from the model’s own config and checkpoint on Hugging Face. Pick another model under Diff with to see which rows differ.', a.name), tf('{} rows', diffRows().length)]
+      CAPS.layers = [tf('One column per layer: its attention above, its MLP below. {}: {}.', a.name, join(patternText(a))), tf('{} layers', a.layers)]
+      CAPS.heads = [HEADS, tf('per token: {}', fmtBytes(2 * growing(a)))]
+      CAPS.mlp = [MLP, tf('width per token: {}', nf(tokenWidth(a)))]
+      CAPS.params = [tf('{} stores {} parameters and a token runs through {}. Routed experts a token is not sent to (hatched) sit in memory unused.', a.name, fmtParams(a.params.total), fmtParams(a.params.active)), tf('{} per token', fmtParams(a.params.active))]
+      CAPS.kv = [tf('The cache for one sequence, in 16-bit, up to the model’s context length. At {} tokens {} holds {}. Sliding-window and linear layers stop growing; full and latent layers grow with every token, compressed layers with every block.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
+      return
+    }
+    const n = Math.min(32768, a.context, b.context)
+    CAPS.diff = [tf('{} and {}, row by row; the rows that differ are bright. Every number comes from the model’s own config and checkpoint on Hugging Face.', a.name, b.name), tf('{} of {} rows differ', diffRows().filter((r) => r[1] !== r[2]).length, diffRows().length)]
     CAPS.layers = [tf('One column per layer: its attention above, its MLP below. {}: {}. {}: {}.', a.name, join(patternText(a)), b.name, join(patternText(b))), tf('{} layers · {} layers', a.layers, b.layers)]
-    CAPS.heads = ['Query heads above, the key and value heads they read below. Grouped-query attention shares one key/value head among several query heads; latent attention caches one small vector per token instead; compressed attention keeps one entry for a block of tokens; a linear layer keeps a fixed state.', tf('per token: {} · {}', fmtBytes(2 * growing(a)), fmtBytes(2 * growing(b)))]
-    CAPS.mlp = ['A dense MLP sends every token through one wide network. A mixture of experts stores many smaller ones and sends each token to a few, plus any shared expert every token uses. Lit cells are one token’s experts.', tf('width per token: {} · {}', nf(tokenWidth(a)), nf(tokenWidth(b)))]
+    CAPS.heads = [HEADS, tf('per token: {} · {}', fmtBytes(2 * growing(a)), fmtBytes(2 * growing(b)))]
+    CAPS.mlp = [MLP, tf('width per token: {} · {}', nf(tokenWidth(a)), nf(tokenWidth(b)))]
     CAPS.params = [tf('{} stores {} parameters and a token runs through {}; {} stores {} and runs {}. Routed experts a token is not sent to (hatched) sit in memory unused.', a.name, fmtParams(a.params.total), fmtParams(a.params.active), b.name, fmtParams(b.params.total), fmtParams(b.params.active)), tf('{} · {} per token', fmtParams(a.params.active), fmtParams(b.params.active))]
     CAPS.kv = [tf('The cache for one sequence, in 16-bit, up to each model’s context length. At {} tokens {} holds {} and {} holds {}. Sliding-window and linear layers stop growing; full and latent layers grow with every token, compressed layers with every block.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n)), b.name, fmtBytes(kvBytes(b, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
   }
-  /** The comparison table: label, and each model's value as English pieces. */
+  /** The table: label, and each model's value as English pieces (the second empty when the model stands alone). */
   function diffRows(): [string, string, string, string[], string[]][] {
     const a = A(), b = B()
-    const rows: [string, string[], string[]][] = [
-      ['layers', [`${a.layers} layers`, `d_model ${nf(a.hidden)}`], [`${b.layers} layers`, `d_model ${nf(b.hidden)}`]],
-      ['attention', attnText(a), attnText(b)],
-      ['layer types', patternText(a), patternText(b)],
-      ['positions', posText(a), posText(b)],
-      ['norm', normText(a), normText(b)],
-      ['MLP', mlpText(a), mlpText(b)],
-      ['vocabulary', [`${nf(a.vocab)} tokens`, a.tied ? 'tied to the output' : ''], [`${nf(b.vocab)} tokens`, b.tied ? 'tied to the output' : '']],
-      ['context', [`${nf(a.context)} tokens`], [`${nf(b.context)} tokens`]],
-      ['extras', extrasText(a), extrasText(b)],
+    const row = (f: (m: Model) => string[]): [string[], string[]] => [f(a), b ? f(b) : []]
+    const rows: [string, [string[], string[]]][] = [
+      ['layers', row((m) => [`${m.layers} layers`, `d_model ${nf(m.hidden)}`])],
+      ['attention', row(attnText)],
+      ['layer types', row(patternText)],
+      ['positions', row(posText)],
+      ['norm', row(normText)],
+      ['MLP', row(mlpText)],
+      ['vocabulary', row((m) => [`${nf(m.vocab)} tokens`, m.tied ? 'tied to the output' : ''])],
+      ['context', row((m) => [`${nf(m.context)} tokens`])],
+      ['extras', row(extrasText)],
     ]
-    return rows.map(([l, x, y]) => [l, x.filter(Boolean).join(' · '), y.filter(Boolean).join(' · '), x, y])
+    return rows.map(([l, [x, y]]) => [l, x.filter(Boolean).join(' · '), y.filter(Boolean).join(' · '), x, y])
   }
   captions()
 
   return mountExhibit(root, nav, {
     frame: {
       formulaHint: '',
-      eyebrow: 'Architectures · Compare',
+      eyebrow: 'Architectures · Models',
       title: 'Architecture',
-      subtitle: 'a model, diffed with any other; both read from their own checkpoints',
+      subtitle: 'read from the model’s own checkpoint; diff it with any other',
       specs: specs(),
     },
     size: [1040, 500],
-    aria: 'Two language models compared from their own configs and checkpoints: what differs, the attention and MLP of every layer, the attention heads and what they cache, the experts, where the parameters are, and the KV cache as the context grows.',
+    aria: 'A language model read from its own config and checkpoint, alone or diffed with another: its rows, the attention and MLP of every layer, the attention heads and what they cache, the experts, where the parameters are, and the KV cache as the context grows.',
     phases: PHASES, learn: 'compare', tokens: words([]), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['diff', 8],
     hints: {
       layers: 'Hover a layer to read it.',
       params: 'Hover a part of a bar to read it.',
-      kv: 'Hover the chart to read both caches at that length.',
+      kv: 'Hover the chart to read the cache at that length.',
     },
     scenes: (env) => scenes(env, { A, B, sel, specs, captions, diffRows }),
   })
 }
 
 interface Ctl {
-  A: () => Model; B: () => Model; sel: { a: string; b: string }
+  A: () => Model; B: () => Model | null; sel: { a: string; b: string }
   specs: () => Spec[]; captions: () => void
   diffRows: () => [string, string, string, string[], string[]][]
 }
@@ -187,28 +206,36 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   const { title } = k
   const pad = 36, top = 40, bot = 34
   const HUE: [RGB, RGB] = [C.tok[0], C.tok[3]]
-  const both = () => [c.A(), c.B()] as const
+  /** The model on the page and, if the reader picked one, the model it is diffed with. */
+  const both = (): Model[] => { const b = c.B(); return b ? [c.A(), b] : [c.A()] }
+  /** Where row r of n starts, in rows: a model alone sits in the middle of the two rows a diff uses. */
+  const rowAt = (r: number, n: number) => r + (2 - n) / 2
+  /** A formula line that says the same of each model. */
+  const each = (ms: Model[], f: (m: Model) => string, col: RGB = C.ink2): [string, RGB][] => ms.flatMap((m, r) => [...(r ? [['     ', C.mute] as [string, RGB]] : []), [m.name, HUE[r]] as [string, RGB], [`  ${f(m)}`, col] as [string, RGB]])
 
-  /* ---------- the two dropdowns and a swap ---------- */
-  const groups = families()
+  /* ---------- Diff with: any other model, or none ---------- */
   const here = readAddress().route
-  const refresh = () => { setParams({ a: c.sel.a, b: c.sel.b }, here); frame.setSpecs(c.specs()); c.captions() }
-  const pickB = select(player.meta, 'Diff with', groups, c.sel.b, (v) => { c.sel.b = v; refresh() })
-  const swap = document.createElement('button')
-  swap.type = 'button'; swap.className = 'cycle'; swap.textContent = '⇄'
-  swap.setAttribute('aria-label', t('Swap the two models'))
-  swap.addEventListener('click', () => { [c.sel.a, c.sel.b] = [c.sel.b, c.sel.a]; pickA.set(c.sel.a); pickB.set(c.sel.b); refresh() })
-  player.meta.prepend(swap)
-  const pickA = select(player.meta, 'Model', groups, c.sel.a, (v) => { c.sel.a = v; refresh() })
-  // a rail link to another pair while this page is open: the router restarts the page with that query
+  const NONE = ''
+  const options = (): [string, [string, string][]][] => [['', [[NONE, t('none')]]], ...families().map(([g, ms]) => [g, ms.filter(([id]) => id !== c.sel.a)] as [string, [string, string][]])]
+  let pick: HTMLElement | null = null
+  function refresh() {
+    setParams({ a: c.sel.a, b: c.sel.b || null }, here)
+    frame.setTitle(c.A().name); frame.setSpecs(c.specs()); c.captions()
+    // the list leaves out the model on the page, so it is rebuilt when that changes
+    pick?.remove()
+    select(player.meta, 'Diff with', options(), c.sel.b, (v) => { c.sel.b = v; refresh(); poke() })
+    pick = player.meta.querySelector<HTMLElement>('.pick')
+    const lab = pick?.querySelector<HTMLElement>('span')
+    if (lab) lab.style.color = c.sel.b ? `rgb(${HUE[1].join(',')})` : ''
+  }
+  refresh()
+  // a rail link to another model while this page is open: the router restarts the page with that query
   stage.canvas.closest('.view')?.addEventListener('tt-restart', (e) => {
     const q = new URLSearchParams((e as CustomEvent<string>).detail ?? ''), a = q.get('a'), b = q.get('b')
-    if (!a || !b) return
-    c.sel.a = modelById(a).id; c.sel.b = modelById(b).id
-    pickA.set(c.sel.a); pickB.set(c.sel.b); refresh()
+    if (!a || modelById(a).id !== a) return
+    c.sel.a = a; c.sel.b = b && b !== a && modelById(b).id === b ? b : ''
+    refresh(); poke()
   })
-  // the letters in front of the dropdowns take the models' colours
-  player.meta.querySelectorAll<HTMLElement>('.pick span').forEach((lab, i) => { lab.style.color = `rgb(${HUE[i].join(',')})` })
 
   let mouse: [number, number] | null = null
   stage.canvas.addEventListener('pointermove', (e) => { mouse = stage.local(e) as [number, number] })
@@ -241,10 +268,9 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
 
   /* ---------- 1: what differs ---------- */
   function sceneDiff(p: number) {
-    const { W, H } = stage, [a, b] = both()
-    const xa = pad + 150, colW = (W - pad - xa - 28) / 2, xb = xa + colW + 28
-    name(a, 0, xa, top + 14, eout(clamp(p / 0.1)), `${a.org} · ${a.released}`)
-    name(b, 1, xb, top + 14, eout(clamp(p / 0.1)), `${b.org} · ${b.released}`)
+    const { W, H } = stage, ms = both(), two = ms.length > 1
+    const xa = pad + 150, colW = two ? (W - pad - xa - 28) / 2 : W - pad - xa, xc = [xa, xa + colW + 28]
+    ms.forEach((m, r) => name(m, r, xc[r], top + 14, eout(clamp(p / 0.1)), `${m.org} · ${m.released}`))
     const rows = c.diffRows()
     const y0 = top + 58, rowH = (H - bot - y0) / rows.length
     // counted over every row, however many the animation has drawn so far
@@ -252,19 +278,20 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     rows.forEach(([label, va, vb, pa, pb], r) => {
       const al = eout(clamp((p - 0.06 - r * 0.045) / 0.12)), y = y0 + r * rowH + rowH / 2 + 4
       if (al <= 0) return
-      const d = va !== vb
+      const d = two && va !== vb, lit = d || !two
       ctx.strokeStyle = rgba(C.faint, 0.5 * al); ctx.lineWidth = 1
       ctx.beginPath(); ctx.moveTo(pad, y0 + (r + 1) * rowH); ctx.lineTo(W - pad, y0 + (r + 1) * rowH); ctx.stroke()
       title(label, pad + 16, y, al)
       if (d) { ctx.font = F.mono(12, 600); ctx.fillStyle = rgba(C.ink, al); ctx.textAlign = 'left'; ctx.fillText('≠', pad, y) }
-      fit(join(pa), xa, y, colW, 12, d ? C.ink : C.mute, al, d ? 500 : 400)
-      fit(join(pb), xb, y, colW, 12, d ? C.ink : C.mute, al, d ? 500 : 400)
+      fit(join(pa), xc[0], y, colW, 12, lit ? C.ink : C.mute, al, d ? 500 : 400)
+      if (two) fit(join(pb), xc[1], y, colW, 12, d ? C.ink : C.mute, al, d ? 500 : 400)
     })
     const published = (m: Model) => (m.published.total ? `${nf(m.published.total)}B` : t('no figure'))
     const pub = (m: Model) => `${fmtParams(m.params.total)}${m.moe ? ` · ${fmtParams(m.params.active)} ${t('per token')}` : ''}`
     mk.formula = {
-      segs: [[tf('{} of {} rows differ', differ, rows.length), C.ink], ['     ', C.mute], [a.name, HUE[0]], [`  ${pub(a)}`, C.ink2], ['   ·   ', C.mute], [b.name, HUE[1]], [`  ${pub(b)}`, C.ink2]],
-      note: tf('Parameters counted from every tensor in the checkpoint (published: {} and {}). Active counts include the embeddings; authors differ on that.', published(a), published(b)),
+      segs: [...(two ? [[tf('{} of {} rows differ', differ, rows.length), C.ink], ['     ', C.mute]] as [string, RGB][] : []), ...each(ms, pub)],
+      note: two ? tf('Parameters counted from every tensor in the checkpoint (published: {} and {}). Active counts include the embeddings; authors differ on that.', published(ms[0]), published(ms[1]))
+        : tf('Parameters counted from every tensor in the checkpoint (published: {}). Active counts include the embeddings; authors differ on that.', published(ms[0])),
     }
   }
 
@@ -302,11 +329,11 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   }
   function sceneLayers(p: number) {
     const { W, H } = stage, ms = both()
-    const xs = pad + 170, maxL = Math.max(ms[0].layers, ms[1].layers), cw = Math.min(18, (W - pad - xs) / maxL), gap = cw > 7 ? 2 : 1
+    const xs = pad + 170, maxL = Math.max(...ms.map((m) => m.layers)), cw = Math.min(18, (W - pad - xs) / maxL), gap = cw > 7 ? 2 : 1
     const rowH = (H - top - bot - 50) / 2
     let hover: { m: Model; i: number; r: number } | null = null
     ms.forEach((m, r) => {
-      const y0 = top + 26 + r * rowH, ha = 34, ym = y0 + ha + 10, hm = 12
+      const y0 = top + 26 + rowAt(r, ms.length) * rowH, ha = 34, ym = y0 + ha + 10, hm = 12
       name(m, r, pad, y0 - 14, eout(clamp(p / 0.1)), tf('{} layers', m.layers), true)
       ctx.font = F.small; ctx.fillStyle = rgba(C.mute, eout(clamp(p / 0.1))); ctx.textAlign = 'right'
       ctx.fillText('attention', xs - 10, y0 + ha / 2 + 4); ctx.fillText('MLP', xs - 10, ym + hm / 2 + 4)
@@ -321,7 +348,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
         if (on) { ctx.strokeStyle = rgba(C.ink, a); ctx.lineWidth = 1.5; ctx.strokeRect(x - 1, y0 - 1, cw - gap + 2, ym + hm - y0 + 2) }
       }
     })
-    // the legend: every kind either model has
+    // the legend: every kind on the page
     const la = eout(clamp((p - 0.4) / 0.15)), present = new Set(ms.flatMap((m) => [...m.attn.codes].map((cd) => kindOf(m, cd))))
     let lx = xs, ly = H - bot - 8
     for (const kd of (['F', 'S', 'C', 'M', 'K', 'L'] as Kind[]).filter((x) => present.has(x))) {
@@ -342,7 +369,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
         note: KIND_NOTE[kind],
       }
     } else {
-      mk.formula = { segs: [[ms[0].name, HUE[0]], [`  ${join(patternText(ms[0]))}`, C.ink2], ['     ', C.mute], [ms[1].name, HUE[1]], [`  ${join(patternText(ms[1]))}`, C.ink2]], note: 'How much of a column is filled is what the layer keeps per token: every token (full), a compressed latent, only a window, a window plus one entry per block (compressed), or a fixed state (outlined).' }
+      mk.formula = { segs: each(ms, (m) => join(patternText(m))), note: 'How much of a column is filled is what the layer keeps per token: every token (full), a compressed latent, only a window, a window plus one entry per block (compressed), or a fixed state (outlined).' }
     }
   }
 
@@ -351,7 +378,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     const { W, H } = stage, ms = both()
     const xs = pad + 170, xr = W - pad - 190, rowH = (H - top - bot) / 2
     ms.forEach((m, r) => {
-      const y0 = top + 20 + r * rowH, a0 = eout(clamp(p / 0.12))
+      const y0 = top + 20 + rowAt(r, ms.length) * rowH, a0 = eout(clamp(p / 0.12))
       name(m, r, pad, y0, a0, join(attnText(m)), true)
       const n = m.heads, span = xr - xs - 30, s = Math.max(2, Math.min(12, span / n - 2)), step = span / n
       const xq = (j: number) => xs + j * step + (step - s) / 2
@@ -392,7 +419,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
       if (every.length) ctx.fillText(`then 1 entry per ${every.join(' / ')}`, xr + 10, y0 + 96)
     })
     mk.formula = {
-      segs: [[ms[0].name, HUE[0]], [`  ${fmtBytes(2 * growing(ms[0]))} ${t('per token')}`, C.ink], ['     ', C.mute], [ms[1].name, HUE[1]], [`  ${fmtBytes(2 * growing(ms[1]))} ${t('per token')}`, C.ink]],
+      segs: each(ms, (m) => `${fmtBytes(2 * growing(m))} ${t('per token')}`, C.ink),
       note: 'In 16-bit, over the layers that keep every token: 2 × key/value heads × head size per layer, or the latent and its RoPE key. Sliding-window layers stop at their window; compressed layers add one entry per block of older tokens; linear layers keep a fixed state instead.',
     }
   }
@@ -410,7 +437,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     const xs = pad + 170, xr = W - pad - 190, rowH = (H - top - bot) / 2, tok = Math.min(4, Math.floor(p * 5))
     const widest = Math.max(...ms.map((m) => m.denseWidth ?? 0), ...ms.map((m) => (m.moe ? m.moe.width : 0)))
     ms.forEach((m, r) => {
-      const y0 = top + 20 + r * rowH, a0 = eout(clamp(p / 0.12))
+      const y0 = top + 20 + rowAt(r, ms.length) * rowH, a0 = eout(clamp(p / 0.12))
       name(m, r, pad, y0, a0, join(mlpText(m)), true)
       const ar = eout(clamp((p - 0.1) / 0.2))
       if (!m.moe) {
@@ -441,7 +468,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
       if (m.moe) ctx.fillText(`of ${nf((m.moe.experts + m.moe.shared) * m.moe.width)} stored`, xr + 10, y0 + 80)
     })
     mk.formula = {
-      segs: [[ms[0].name, HUE[0]], [`  ${join(mlpText(ms[0]))}`, C.ink2], ['     ', C.mute], [ms[1].name, HUE[1]], [`  ${join(mlpText(ms[1]))}`, C.ink2]],
+      segs: each(ms, (m) => join(mlpText(m))),
       note: 'The lit experts change with each token; which ones a real router picks depends on the token’s vector. Here five tokens pass, with made-up choices.',
     }
   }
@@ -459,7 +486,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   function sceneParams(p: number) {
     const { W, H } = stage, ms = both()
     const xs = pad + 170, bw = W - pad - xs
-    // an absolute scale first: both totals and what a token uses, on a log axis
+    // an absolute scale first: the totals and what a token uses, on a log axis
     const lx0 = xs, lx1 = W - pad, ly = top + 20, lo = 7.5, hi = 12.6
     const X = (n: number) => lerp(lx0, lx1, (Math.log10(n) - lo) / (hi - lo))
     const a0 = eout(clamp(p / 0.15))
@@ -477,7 +504,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     const rowH = (H - ly - 76 - bot) / 2
     let hover: { m: Model; r: number; part: number } | null = null
     ms.forEach((m, r) => {
-      const y0 = ly + 66 + r * rowH, a1 = eout(clamp((p - 0.15 - r * 0.08) / 0.2))
+      const y0 = ly + 66 + rowAt(r, ms.length) * rowH, a1 = eout(clamp((p - 0.15 - r * 0.08) / 0.2))
       name(m, r, pad, y0 - 12, a1, `${fmtParams(m.params.total)} · ${fmtParams(m.params.active)} ${t('per token')}`, true)
       const grow = eout(clamp((p - 0.2 - r * 0.08) / 0.35))
       let x = xs
@@ -491,7 +518,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
         x += w
       })
     })
-    // the legend: every part either model has
+    // the legend: every part on the page
     const lg = eout(clamp((p - 0.5) / 0.15))
     let lx = xs
     PARTS.forEach(([label, f, alpha, idle]) => {
@@ -507,7 +534,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
       const [label, f] = PARTS[h.part], n = f(h.m)
       mk.formula = { segs: [[h.m.name, HUE[h.r]], [`  ${t(label)}  `, C.ink], [fmtParams(n), C.ink], [`  ·  ${(100 * n / h.m.params.total).toFixed(1)}%`, C.ink2]], note: 'Counted from the checkpoint’s tensors; buffers, quantization scales, vision encoders and multi-token-prediction layers are left out.' }
     } else {
-      mk.formula = { segs: [[ms[0].name, HUE[0]], [`  ${fmtParams(ms[0].params.total)} · ${fmtParams(ms[0].params.active)} ${t('per token')}`, C.ink2], ['     ', C.mute], [ms[1].name, HUE[1]], [`  ${fmtParams(ms[1].params.total)} · ${fmtParams(ms[1].params.active)} ${t('per token')}`, C.ink2]], note: 'Per token counts every weight a token passes through, the embeddings included; published figures often leave the embeddings out.' }
+      mk.formula = { segs: each(ms, (m) => `${fmtParams(m.params.total)} · ${fmtParams(m.params.active)} ${t('per token')}`), note: 'Per token counts every weight a token passes through, the embeddings included; published figures often leave the embeddings out.' }
     }
   }
 
@@ -555,14 +582,14 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
       const la = eout(clamp((p - 0.6) / 0.15)), ly = y0 + 20 + r * 64
       name(m, r, x1 + 24, ly, la, `${fmtBytes(kvBytes(m, m.context))} ${tf('at {} tokens', fmtTokens(m.context))}`)
     })
-    // hover: both caches at one length
+    // hover: the cache at one length
     let n = 32768
     if (mouse && mouse[0] >= x0 && mouse[0] <= x1 && mouse[1] >= y0 && mouse[1] <= y1) n = Math.round(2 ** lerp(lo, hiN, (mouse[0] - x0) / (x1 - x0)))
     const xn = X(n)
     ctx.strokeStyle = rgba(C.ink, 0.35 * a0); ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(xn, y0); ctx.lineTo(xn, y1); ctx.stroke(); ctx.setLineDash([])
     ms.forEach((m, r) => { if (n <= m.context) { ctx.fillStyle = rgba(HUE[r], a0); ctx.beginPath(); ctx.arc(xn, Y(kvBytes(m, n)), 3, 0, 7); ctx.fill() } })
     const at = (m: Model) => (n <= m.context ? fmtBytes(kvBytes(m, n)) : t('beyond its context'))
-    mk.formula = { segs: [[tf('{} tokens', fmtTokens(n)), C.ink], ['     ', C.mute], [ms[0].name, HUE[0]], [`  ${at(ms[0])}`, C.ink], ['     ', C.mute], [ms[1].name, HUE[1]], [`  ${at(ms[1])}`, C.ink]], note: 'One sequence. A server holds this for every sequence in its batch, on top of the weights.' }
+    mk.formula = { segs: [[tf('{} tokens', fmtTokens(n)), C.ink], ['     ', C.mute], ...each(ms, at, C.ink)], note: 'One sequence. A server holds this for every sequence in its batch, on top of the weights.' }
   }
 
   return { diff: sceneDiff, layers: sceneLayers, heads: sceneHeads, mlp: sceneMlp, params: sceneParams, kv: sceneKv }

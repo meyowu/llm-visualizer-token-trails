@@ -59,8 +59,9 @@ src/exhibits/kit.ts         mountExhibit(): the shared frame of a scene-per-phas
 src/exhibits/seo.ts         per route: the title search results show (in the words people search for; the site's name is added) and a
                             one-sentence description; no imports, so Node can read it (scripts/pages.mjs)
 src/exhibits/registry.ts    categories (Inside the model, Architectures, Training, Serving, Agents; routes anatomy/*, lineage/*, …) → entries: exhibits or sub-headings;
-                            an exhibit may have `children` (its steps) and `views` (rail links that open its page with a query, e.g. a pair
-                            of models on the Architecture diff; the page takes the query from the `tt-restart` event when it is already open); live when it has `route` and `load` (a dynamic import of its
+                            an exhibit may have `children` (its steps) and `views` (links listed under it once opened, to `viewRoute` with a query: a family's
+                            models on the model page, which takes the query from the `tt-restart` event when it is already open); a `group` entry is a family with no page
+                            of its own; a `hidden` exhibit has no rail entry (the model page); scripts/pages.mjs checks the listed models against models.json; live when it has `route` and `load` (a dynamic import of its
                             mount, so every page is its own chunk); no static imports of pages, so Node can read it (scripts/pages.mjs)
 src/lib/bert/data.ts        types for src/data/bert.json (masked-word examples, a look-ahead head, a sentence pair)
 src/lib/t5/data.ts          types for src/data/t5.json, and T5's relative-position bucket()
@@ -206,7 +207,8 @@ src/exhibits/lineage/
                             DeepSeekMoE (1 shared + top 8 of 256), bias balancing simulated on 16 toy experts
   mixtral.ts                Mixtral 8x7B vs GPT-2: MoE block, router GEMM + top-2, dispatch/combine, stored vs
                             active params, balancing loss (toy routing, d_model 4, ROUTE_SEED)
-  compare.ts                Architecture diff: any two models of src/data/models.json (two dropdowns, ?a=&b=): the differing rows,
+  compare.ts                the model page (route lineage/compare, not listed in the rail itself): one model of src/data/models.json (?a=,
+                            opened from its family's list in the rail), alone or diffed with another picked under Diff with (&b=): its rows,
                             a layer map (attention kind, MLP or experts, no-RoPE layers), heads and KV per token, experts, where the
                             parameters are, the KV cache against context; captions via tf()
 src/exhibits/serving/
