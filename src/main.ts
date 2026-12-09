@@ -164,23 +164,20 @@ function exhibitLink(ex: Exhibit, active: string): HTMLElement {
   }
   li.appendChild(el)
   if (ex.children?.length) {
-    const kids = document.createElement('ul')
-    kids.className = 'kids'
-    ex.children.forEach((c) => kids.appendChild(exhibitLink(c, active)))
-    li.appendChild(kids)
+    // a page's steps: listed until the reader folds them, on any page, with the chevron
+    const isOpen = fam.get(ex.name) ?? true
+    chevron(el, ex.name, isOpen, active)
+    if (isOpen) {
+      const kids = document.createElement('ul')
+      kids.className = 'kids'
+      ex.children.forEach((c) => kids.appendChild(exhibitLink(c, active)))
+      li.appendChild(kids)
+    }
   }
   if (ex.route && ex.views?.length) {
     // a page with a list under it (a family's models): its link opens the page and the list; again on that page, it folds the list.
-    // The chevron opens and folds the list from any page, without going anywhere
     const isOpen = viewsOpen(ex.name, ex.viewRoute ?? ex.route, ex.views, active, ex.route)
-    el.setAttribute('aria-expanded', String(isOpen))
-    el.querySelector('span')!.insertAdjacentHTML('beforeend', `<i class="tog" title="${t(isOpen ? 'Fold the list' : 'Open the list')}"><i class="chev" aria-hidden="true"></i></i>`)
-    el.addEventListener('click', (e) => {
-      if (!(e.target as HTMLElement).closest('.tog')) return
-      e.preventDefault(); e.stopImmediatePropagation()
-      fam.set(ex.name, !isOpen)
-      renderRail(active)
-    }, true)
+    chevron(el, ex.name, isOpen, active)
     el.addEventListener('click', (e) => {
       if (!plainClick(e as MouseEvent)) return
       fam.set(ex.name, active === ex.route ? !isOpen : true)
@@ -189,6 +186,17 @@ function exhibitLink(ex: Exhibit, active: string): HTMLElement {
     if (isOpen) li.appendChild(viewList(ex.viewRoute ?? ex.route, ex.views, active))
   }
   return li
+}
+/** The chevron after an entry's name: it opens and folds the list under the entry, from any page, without going anywhere. */
+function chevron(el: HTMLElement, name: string, isOpen: boolean, active: string) {
+  el.setAttribute('aria-expanded', String(isOpen))
+  el.querySelector('span')!.insertAdjacentHTML('beforeend', `<i class="tog" title="${t(isOpen ? 'Fold the list' : 'Open the list')}"><i class="chev" aria-hidden="true"></i></i>`)
+  el.addEventListener('click', (e) => {
+    if (!(e.target as HTMLElement).closest('.tog')) return
+    e.preventDefault(); e.stopImmediatePropagation()
+    fam.set(name, !isOpen)
+    renderRail(active)
+  }, true)
 }
 /** Lists the reader opened or folded, by name. Until then a list is open on its own page and while it holds the view on screen. */
 const fam = new Map<string, boolean>()
