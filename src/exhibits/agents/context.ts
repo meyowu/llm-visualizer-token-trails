@@ -31,10 +31,13 @@ const toolShare = Math.round((TOOLTOK / CTX) * 100)
 const truth = X.steps.filter((s) => s.result.includes('Qwen3-1.7B')).map((s) => base(s.arg))
 const named = X.files.map((f) => base(f.path)).filter((f) => X.answer.includes(f))
 const wrongNamed = named.filter((f) => !truth.includes(f))
-const missed = truth.filter((f) => !named.includes(f))
 /** The follow-up's answer is right when it gives the embedding model's 6 layers and its name (the RAG header: a 6-layer BERT, all-MiniLM-L6-v2). */
+/** The summary repeats the wrong conclusion when the answer named a file wrongly and the summary claims all of them. */
+const KEPT_WRONG = wrongNamed.length > 0 && /\ball (of them|six)\b/i.test(X.summary.text)
 const right = (f: Follow) => /\b6\b|\bsix\b/i.test(f.answer) && /MiniLM/i.test(f.answer)
-const FOL: [string, string, Follow][] = [['full', 'everything kept', X.full], ['cleared', 'old tool results cleared', X.cleared], ['compacted', 'a summary only', X.compact]]
+/** Right, wrong, or no answer at all: a reply that only says it will look something up, with no tool call. */
+const verdict = (f: Follow) => right(f) ? '✓ ' + t('right') : !f.reads.length && /^(I will|I'll|Let me)\b/.test(f.answer) ? '× ' + t('no answer: it stopped') : '× ' + t('wrong')
+const FOL: [string, string, Follow][] = [['full context', 'everything kept', X.full], ['cleared', 'old tool results cleared', X.cleared], ['compacted', 'a summary only', X.compact]]
 const total = (f: Follow) => sum(f.parts)
 
 const COMPARE: Record<string, [string, string]> = {
@@ -48,9 +51,9 @@ const COMPARE: Record<string, [string, string]> = {
 const CAPS: Record<string, [string, string]> = {
   fill: [`Everything a model knows during a call is its context: the system prompt, the tool schemas, the question, its own earlier replies and every tool result. Here the agent read the headers of six export scripts; ${toolShare}% of the context at its second call is tool results.`, `${nf(CTX)} tokens · ${nf(TOOLTOK)} of them tool results`],
   read: [`The model asked for all six files in its first reply and answered from them in its second. ${wrongNamed.length ? `It named ${wrongNamed.join(', ')} too, whose header never mentions Qwen3-1.7B: a wrong conclusion that now sits in the context like any other text.` : 'Its answer matched the headers.'}`, `${X.steps.length} reads · ${named.length} named`],
-  clear: ['', ''],
-  compact: ['', ''],
-  cost: ['', ''],
+  clear: [`Clearing swaps every tool result but the last for a short marker, and the context drops from ${nf(total(X.full))} to ${nf(total(X.cleared))} tokens. Asked about rag-export.ts, whose header was cleared, the model ${X.cleared.reads.length ? 'read it again before answering.' : 'did not read it again, though read_file was still offered: it said the header does not give the answer, which is false.'}`, `${nf(total(X.full))} → ${nf(total(X.cleared))} tokens · ${X.cleared.reads.length} reads again`],
+  compact: [`Compaction has the model summarize the run and starts a new context from the summary: ${nf(total(X.compact))} tokens instead of ${nf(total(X.full))}. ${KEPT_WRONG ? 'The summary kept the wrong claim that all six files run Qwen3-1.7B and left out what rag-export.ts said. ' : 'The summary left out what rag-export.ts said. '}${X.compact.reads.length ? 'Asked the follow-up, the model read the file again.' : 'Asked the follow-up, the model wrote that it would check the file, then stopped without calling read_file.'}`, `${nf(X.summary.output)}-token summary · ${nf(total(X.compact))} tokens in all`],
+  cost: [`Only the full context gave the right answer, and it fed the fewest new tokens: everything before the follow-up was already in the KV cache, so the call read ${nf(X.full.fed)}. Clearing changed text early in the context, so ${nf(X.cleared.fed)} tokens were read anew. Making room helps once a context would overflow, but only if the agent reads back what it threw away.`, `fed ${nf(X.full.fed)} · ${nf(X.cleared.fed)} · ${nf(X.compact.fed)} tokens`],
 }
 
 export function mountContext(root: HTMLElement, nav: Nav): () => void {
@@ -185,7 +188,7 @@ function scenes({ stage, mk, k }: Env) {
       const end = bar(f.parts, x0, y, 30, scale, a, rv, fileLabels(f.parts))
       caption(tf('{} tokens', nf(total(f))), end + 10, y + 15, a, C.ink, 'left')
     }
-    row(X.full, 'full', y0, 1, 1)
+    row(X.full, 'full context', y0, 1, 1)
     row(X.cleared, 'cleared', y0 + 50, eout(clamp((p - 0.1) / 0.12)), eout(clamp((p - 0.1) / 0.3)))
     legend(x0, y0 + 104, 1)
     const y1 = y0 + 140, cw = (stage.W - 2 * pad - 40) / 2
@@ -196,7 +199,7 @@ function scenes({ stage, mk, k }: Env) {
       if (f.reads.length) { runs([[tf('read again: {}', f.reads.map(base).join(', ')), C.mute]], x + 12, yy + rowH / 2, a, F.small); yy += rowH + 4 }
       const [ya, yb] = text(f.answer, x, yy, cw, a, right(f) ? C.ink : C.neg, 5)
       whoBar('model', x, ya + 3, yb - 3, a)
-      runs([[right(f) ? '✓ ' + t('right') : '× ' + t('wrong'), right(f) ? C.ink : C.neg]], x + 12, yb + 12, a, F.mono(11, 600))
+      runs([[verdict(f), right(f) ? C.ink : C.neg]], x + 12, yb + 12, a, F.mono(11, 600))
     })
     mk.formula = { segs: [['cleared', C.ink], ['  =  ', C.mute], ['every tool result but the last replaced by', C.ink2], ['  [cleared: an old tool result]', C.ink]], note: 'The model’s own turns stay, so it still sees that it read each file, not what the file said.' }
   }
@@ -221,7 +224,7 @@ function scenes({ stage, mk, k }: Env) {
     if (X.compact.reads.length) { runs([[tf('read again: {}', X.compact.reads.map(base).join(', ')), C.mute]], x1 + 12, yy + rowH / 2, a2, F.small); yy += rowH + 4 }
     const [y3a, y3b] = text(X.compact.answer, x1, yy, w1, a2, right(X.compact) ? C.ink : C.neg, 6)
     whoBar('model', x1, y3a + 3, y3b - 3, a2)
-    runs([[right(X.compact) ? '✓ ' + t('right') : '× ' + t('wrong'), right(X.compact) ? C.ink : C.neg]], x1 + 12, y3b + 12, a2, F.mono(11, 600))
+    runs([[verdict(X.compact), right(X.compact) ? C.ink : C.neg]], x1 + 12, y3b + 12, a2, F.mono(11, 600))
     mk.formula = { segs: [['compacted', C.ink], ['  =  ', C.mute], ['system prompt + tool schemas + summary + the follow-up', C.ink2]], note: 'What the summary leaves out is gone unless the agent reads it again.' }
   }
 
@@ -238,7 +241,7 @@ function scenes({ stage, mk, k }: Env) {
       runs([[nf(total(f)), C.ink]], cols[1], y, a, F.mono(12, 600))
       runs([[String(f.reads.length), C.ink]], cols[2], y, a, F.mono(12, 600))
       runs([[nf(f.fed), C.ink]], cols[3], y, a, F.mono(12, 600))
-      runs([[right(f) ? '✓ ' + t('right') : '× ' + t('wrong'), right(f) ? C.ink : C.neg]], cols[4], y, a, F.mono(12, 600))
+      runs([[verdict(f), right(f) ? C.ink : C.neg]], cols[4], y, a, F.mono(12, 600))
     })
     mk.formula = { segs: [['tokens read in all', C.ink], ['  =  ', C.mute], ['every token fed to the model while answering the follow-up, re-reads included', C.ink2]], note: 'A cache keeps a prefix that did not change; clearing and compaction change the prefix, so the next call reads it anew.' }
   }

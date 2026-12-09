@@ -939,6 +939,7 @@ const LEARN: Record<string, Learn> = {
       'A model’s context is all it knows during a call; in an agent most of it is usually tool results.',
       'Clearing old tool results keeps the model’s own turns but drops what the tools said.',
       'Compaction replaces the context with the model’s summary; whatever the summary leaves out has to be read again.',
+      'Here the model did not read it again: after clearing it answered wrong, and after compaction it stopped without an answer.',
     ],
   },
   harness: {
