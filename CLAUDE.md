@@ -69,6 +69,7 @@ src/lib/vit/data.ts         decodes src/data/vit.json (int8 base64): posSim(i, j
 src/lib/clip/data.ts        types for src/data/clip.json, preview(i) canvases of the drawn images, softmax
 src/lib/dit/data.ts         decodes src/data/dit.json (meanAbs, heatAt) and DDPM's ALPHA_BAR schedule
 src/lib/mamba/data.ts       types for src/data/mamba.json
+src/lib/mdlm/data.ts        types for src/data/mdlm.json
 src/lib/spec/data.ts        types for src/data/spec.json, plain() for GPT-2 spellings
 src/lib/quant/data.ts       types for src/data/quant.json
 src/lib/icl/data.ts         types for src/data/icl.json
@@ -115,6 +116,9 @@ scripts/dit-export.ts       fetches DiT-XL/2 embedder and adaLN tensors of block
                             from refs/pr/1, cached in ~/.cache/token-trails/dit); writes src/data/dit.json
 scripts/mamba-export.ts     offline Mamba-130m (selective scan, GPT-NeoX BPE): next-token guesses and Δ per layer and
                             token; writes src/data/mamba.json; weights in ~/.cache/token-trails/mamba
+scripts/mdlm-export.ts      offline MDLM (masked diffusion, the checkpoint's DDiT with rotary positions and no causal mask) at 32 tokens: one
+                            sampling run frame by frame, guesses on a sentence at three masking rates, one layer's attention, samples at
+                            2–64 steps × 8 seeds scored by GPT-2 small; writes src/data/mdlm.json; weights in ~/.cache/token-trails/mdlm
 scripts/spec-export.ts      speculative decoding for real: distilgpt2 drafts, GPT-2 small verifies; writes src/data/spec.json;
                             weights in ~/.cache/token-trails/gpt2 and ~/.cache/token-trails/distilgpt2
 scripts/quant-export.ts     GPT-2 small with its linear weights rounded to int8/int4 (per tensor, channel, group of 128) and
@@ -210,6 +214,9 @@ src/exhibits/lineage/
   hybrid.ts                 hybrid attention in Gemma 4, Qwen3.5, DeepSeek-V4 and Kimi K3 (src/data/models.json): the cache if every layer kept
                             every token (arithmetic on the real shapes) vs as built, what a full, sliding-window, compressed and linear layer keep
                             (toy), the four layer maps, reach through stacked windows (toy, with Gemma 4's real numbers), cache against context
+  textdiffusion.ts          a diffusion language model, MDLM, vs GPT-2 (scripts/mdlm-export.ts): a real sampling run from all [MASK] next to a
+                            left-to-right strip (schematic), real guesses on a sentence at three masking rates, one sampler step with its
+                            distributions, real attention with no causal mask, sample perplexity under GPT-2 small against steps
   layers.ts                 a model's layers in words and as cells (patternText, layerWord, drawAttnCell, kindLine): shared by hybrid.ts and compare.ts
   compare.ts                the model page (route lineage/compare, not listed in the rail itself): one model of src/data/models.json (?a=,
                             opened from its family's list in the rail), alone or diffed with another picked under Diff with (&b=): its rows,

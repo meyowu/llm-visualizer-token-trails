@@ -15,7 +15,7 @@ Animated, explorable pages that take a language model apart, token by token, wit
 | --- | --- |
 | **Inside the model** | GPT-2 small taken apart: tokenizer, embedding, LayerNorm, attention, MLP, sampling. |
 | **Training** | Next-token loss, backprop, optimizers, a tokenizer trained in the page, scaling laws, SFT, RLHF & DPO, LoRA. |
-| **Architectures** | The 2017 Transformer, LLaMA, Mixtral, DeepSeek-V3, BERT, T5, ViT, CLIP, DiT and Mamba, each drawn as changes to GPT-2, hybrid attention in the long-context models of 2026, and the architecture of any of 38 models, diffed with another. |
+| **Architectures** | The 2017 Transformer, LLaMA, Mixtral, DeepSeek-V3, BERT, T5, ViT, CLIP, DiT and Mamba, each drawn as changes to GPT-2, a diffusion language model run for real, hybrid attention in the long-context models of 2026, and the architecture of any of 38 models, diffed with another. |
 | **Serving** | KV cache, FlashAttention, PagedAttention, continuous batching, speculative decoding, quantization. |
 | **Agents** | In-context learning, reasoning models (thinking, budget forcing), the ReAct loop, tool calling, RAG, multi-agent handoffs. |
 

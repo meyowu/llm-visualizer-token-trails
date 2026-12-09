@@ -35,6 +35,7 @@ No model weights are included. Each model is under its own license:
 | `clip.json` | [CLIP ViT-B/32](https://huggingface.co/openai/clip-vit-base-patch32) | MIT |
 | `dit.json` | [DiT-XL/2](https://huggingface.co/facebook/DiT-XL-2-256) | CC BY-NC 4.0 |
 | `mamba.json` | [Mamba-130m](https://huggingface.co/state-spaces/mamba-130m-hf) | Apache-2.0 |
+| `mdlm.json` | [MDLM (OpenWebText)](https://huggingface.co/kuleshov-group/mdlm-owt), samples scored by GPT-2 small | Apache-2.0 |
 | `icl.json` | GPT-2 small and [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) | MIT, Apache-2.0 |
 | `react.json`, `tools.json`, `multi.json`, `think.json` | Qwen3-1.7B | Apache-2.0 |
 | `sft.json`, `lora.json` | Qwen3-1.7B and [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base) | Apache-2.0 |

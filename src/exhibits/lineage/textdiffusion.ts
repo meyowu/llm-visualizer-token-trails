@@ -33,6 +33,9 @@ const COMPARE: Record<string, [string, string]> = {
 
 const D = MDLM, L = D.length, T = D.run.steps
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length
+/** The middle value: a few samples score in the thousands, which a mean would follow. */
+const median = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b), h = v.length >> 1; return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2 }
+const SCORER = 'GPT-2 small'
 /** The frame the Step and Mask scenes look at: the one whose input the attention was read on. */
 const MID = D.run.frames[D.attn.frame]
 /** Tokens unmasked by the end of frame f (−1: none). */
@@ -46,11 +49,11 @@ export function mountTextDiffusion(root: HTMLElement, nav: Nav): () => void {
   const lo = D.curve[0], hi = D.curve[D.curve.length - 1], c25 = D.guess.cases[0], c85 = D.guess.cases[D.guess.cases.length - 1]
   const right = (c: typeof c25) => c.out.filter((o) => o.right).length
   const CAPS: Record<string, [string, string]> = {
-    order: [tf('GPT-2 writes left to right, one token per pass: {} passes for {} tokens. A masked diffusion model starts from {} [MASK] tokens and fills them in over a few passes, several per pass and in any order. Below is a real run of MDLM in {} steps.', L, L, L, T), tf('{} tokens · {} steps', L, T)],
+    order: [tf('GPT-2 writes left to right, one token per pass: {} passes for {} tokens. A masked diffusion model starts from {} [MASK] tokens and fills them in over a few passes, several per pass and in any order. Below is a real run of MDLM in {} steps, at {} tokens where it was trained on {}, so its text is rough.', L, L, L, T, L, D.model.trainedLength.toLocaleString('en-US')), tf('{} tokens · {} steps', L, T)],
     train: [tf('Training hides a random share of a text’s tokens and asks for all of them at once, from both sides. Here the trained model guesses a real sentence: with {} hidden it gets {} of {} right, with {} hidden {} of {}.', pct(c25.rate), right(c25), c25.out.length, pct(c85.rate), right(c85), c85.out.length), 'loss: −log p of each hidden token, weighted by 1 / t'],
     step: [tf('Every pass gives a distribution at every masked position. Going from t = {} to {}, each masked token is unmasked with probability {}: it is sampled from its distribution and never changed again. Step {} of {} of the run is shown.', MID.t.toFixed(2), MID.s.toFixed(2), pct((MID.t - MID.s) / MID.t), D.attn.frame + 1, T), 'P(unmask) = (t − s) / t'],
     attn: [tf('GPT-2 masks attention so a token sees only what is to its left. This model has no such mask: every position reads both sides, masked or not. Real attention of layer {} of {}, averaged over its {} heads, on the input of that step.', D.attn.layer + 1, D.model.layers, D.model.heads), tf('{} × {} weights, every row sums to 1', L, L)],
-    steps: [tf('Fewer steps mean more tokens per pass, each chosen without seeing the others chosen with it. With {} steps the samples score a perplexity of {} under {}; with {} steps, {}. An autoregressive model needs {} passes for {} tokens, but each reuses a KV cache; a diffusion pass recomputes every position.', lo.steps, Math.round(mean(lo.ppl)), D.scorer, hi.steps, Math.round(mean(hi.ppl)), L, L), 'tokens per pass ≈ length / steps'],
+    steps: [tf('Fewer steps mean more tokens per pass, each chosen without seeing the others chosen with it. With {} steps the samples score a median perplexity of {} under {}; with {} steps, {}. An autoregressive model needs {} passes for {} tokens, but each reuses a KV cache; a diffusion pass recomputes every position.', lo.steps, Math.round(median(lo.ppl)).toLocaleString('en-US'), SCORER, hi.steps, Math.round(median(hi.ppl)).toLocaleString('en-US'), L, L), 'tokens per pass ≈ length / steps'],
   }
 
   return mountExhibit(root, nav, {
@@ -96,7 +99,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const out: { x: number; y: number; w: number }[] = []
     let cx = x, cy = y
     for (const s of texts) {
-      const w = Math.max(chipW(s), 30)
+      const w = Math.max(chipW(s), 44)
       if (cx + w > x + maxW && cx > x) { cx = x; cy += rowH }
       out.push({ x: cx, y: cy, w })
       cx += w + 5
@@ -109,6 +112,13 @@ function scenes({ stage, ctx, mk, k }: Env) {
     ctx.setLineDash([3, 3]); ctx.lineWidth = hl ? 1.5 : 1; ctx.strokeStyle = rgba(hl ? C.ink : C.tok[i % 7], (hl ? 0.9 : 0.5) * a); ctx.stroke(); ctx.setLineDash([])
   }
   const chip = (b: { x: number; y: number }, text: string, i: number, a: number, hl = false) => drawChip(b.x, b.y, { text, c: i }, a, 22, hl)
+  /** Under a masked slot: a token and its probability, clipped to the slot so a long one never runs under its neighbour. */
+  function under(b: { x: number; y: number; w: number }, text: string, p: number, a: number, col: RGB) {
+    ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y + 12, b.w + 3, 34); ctx.clip()
+    tokText(b.x + 4, b.y + 22, text, a, col, F.mono(11))
+    ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.mute, a); raw(() => ctx.fillText(pct(p), b.x + 4, b.y + 36))
+    ctx.restore()
+  }
 
   /* ---------- 1: one token per pass, or many ---------- */
   function sceneOrder(p: number) {
@@ -150,7 +160,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     })
     const cur = f >= 0 ? D.run.frames[f] : null
     mk.formula = {
-      segs: [[tf('pass {}', pass), C.ink], ['     ', C.mute], [`${t('left to right')}  ${pass} / ${L}`, C.ink2], ['     ', C.mute], [`${t('masked diffusion')}  ${done.size} / ${L}`, C.ink2], ...(cur ? [['     ', C.mute] as [string, RGB], [tf('this step: {} unmasked', cur.reveal.length), C.ink2] as [string, RGB]] : [])],
+      segs: [[tf('pass {}', pass), C.ink], ['     ', C.mute], [`${t('left to right')}  ${pass} / ${L}`, C.ink2], ['     ', C.mute], [`${t('masked diffusion')}  ${done.size} / ${L}`, C.ink2], ...(cur && pass <= T ? [['     ', C.mute] as [string, RGB], [tf('this step: {} unmasked', cur.reveal.length), C.ink2] as [string, RGB]] : [])],
       note: 'The lower text is the model’s own sample, token by token as it was unmasked. The upper strip only counts passes: it stands for any left-to-right model and shows none of its text.',
     }
   }
@@ -172,8 +182,8 @@ function scenes({ stage, ctx, mk, k }: Env) {
       if (hide < 1) chip(b, texts[i], i, a0 * (1 - hide))
       maskChip(b, i, a0 * hide)
       if (guess > 0) {
-        tokText(b.x + 4, b.y + 22, o.text, guess * a0, o.right ? C.ink : C.neg, F.mono(11))
-        ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.mute, guess * a0); raw(() => ctx.fillText(pct(o.p), b.x + 4, b.y + 36))
+        under(b, o.text, o.p, guess * a0, o.right ? C.ink : C.mute)
+        if (o.right) { ctx.fillStyle = rgba(C.ink, 0.7 * guess * a0); ctx.fillRect(b.x, b.y + 13, b.w, 2) }
       }
     })
     // the tally of each rate so far
@@ -190,7 +200,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const ok = c.out.filter((o) => o.right).length
     mk.formula = {
       segs: [[tf('{} hidden', pct(c.rate)), C.ink], ['     ', C.mute], [tf('{} of {} guessed right', ok, c.out.length), C.ink2], ['     ', C.mute], [tf('mean p of the true token {}', pct(mean(c.out.map((o) => o.pTrue)))), C.ink2]],
-      note: 'One forward pass per rate. Under each hidden token: the model’s likeliest token and its probability, in red when it is not the hidden one. The sentence was written for this page; the model never saw it.',
+      note: 'One forward pass per rate. Under each hidden token: the model’s likeliest token and its probability, underlined when it is the hidden one. The sentence was written for this page; the model never saw it.',
     }
   }
 
@@ -212,11 +222,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       if (r && pick > 0) chip(b, r.text, i, a0 * pick, true)
       if (!r || pick < 1) maskChip(b, i, a0 * (r ? 1 - pick : 1), on)
       const c0 = tops.get(i)?.[0]
-      if (c0 && cand > 0) {
-        const al = cand * a0 * (r ? 1 : 0.7)
-        tokText(b.x + 4, b.y + 22, c0[0], al, C.ink2, F.mono(11))
-        ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.mute, al); raw(() => ctx.fillText(pct(c0[1]), b.x + 4, b.y + 36))
-      }
+      if (c0 && cand > 0) under(b, c0[0], c0[1], cand * a0 * (r ? 1 : 0.7), C.ink2)
     })
     // the distribution at one masked position: the hovered one, else the first this step unmasks
     const at = hover >= 0 ? hover : fr.reveal[0]?.pos ?? fr.masked[0], cands = tops.get(at) ?? [], r = rev.get(at)
@@ -236,7 +242,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
 
   /* ---------- 4: no causal mask ---------- */
   function sceneAttn(p: number) {
-    const { W, H } = stage, fr = MID, rows = D.attn.rows
+    const { H } = stage, fr = MID, rows = D.attn.rows
     const a0 = eout(clamp(p / 0.1)), cell = Math.min(11, (H - top - bot - 50) / L), size = cell * L
     const xa = pad + 150, ya = top + 34, masked = new Set(fr.masked)
     const peak = Math.max(...rows.flat())
@@ -255,9 +261,8 @@ function scenes({ stage, ctx, mk, k }: Env) {
       ctx.fillRect(xa - 8, ya + i * cell, 4, cell - 1); ctx.fillRect(xa + i * cell, ya + size + 4, cell - 1, 4)
     }
     label('reads →', xa - 14, ya + size / 2, a0, C.mute, 'right')
-    label('from', xa, ya + size + 24, a0)
-    ctx.fillStyle = rgba(C.ink, 0.8 * a0); ctx.fillRect(xa + 60, ya + size + 16, 10, 4); label('unmasked', xa + 76, ya + size + 24, a0)
-    ctx.fillStyle = rgba(C.faint, 0.8 * a0); ctx.fillRect(xa + 160, ya + size + 16, 10, 4); label('[MASK]', xa + 176, ya + size + 24, a0)
+        ctx.fillStyle = rgba(C.ink, 0.8 * a0); ctx.fillRect(xa, ya + size + 16, 10, 4); label('already unmasked', xa + 16, ya + size + 24, a0)
+    ctx.fillStyle = rgba(C.faint, 0.8 * a0); ctx.fillRect(xa + 160, ya + size + 16, 10, 4); label('still [MASK]', xa + 176, ya + size + 24, a0)
     // GPT-2's mask, as a shape: what a row may read
     const xg = xa + size + 110, ag = eout(clamp((p - 0.35) / 0.2))
     title('GPT-2', xg, top + 6, ag)
@@ -301,13 +306,13 @@ function scenes({ stage, ctx, mk, k }: Env) {
       if (inside(x - 24, y0, 48, y1 - y0 + 30)) hover = i
       ctx.font = F.mono(10.5); ctx.textAlign = 'center'; ctx.fillStyle = rgba(C.mute, a0); raw(() => ctx.fillText(String(c.steps), x, y1 + 16))
       for (const v of c.ppl) { ctx.fillStyle = rgba(C.ink, 0.35 * a); ctx.beginPath(); ctx.arc(x, Y(v), 3, 0, 7); ctx.fill() }
-      ctx.fillStyle = rgba(C.tok[0], a); ctx.beginPath(); ctx.arc(x, Y(mean(c.ppl)), 5, 0, 7); ctx.fill()
+      ctx.fillStyle = rgba(C.tok[0], a); ctx.beginPath(); ctx.arc(x, Y(median(c.ppl)), 5, 0, 7); ctx.fill()
     })
     const ln = eout(clamp((p - 0.2) / 0.5))
     ctx.strokeStyle = rgba(C.tok[0], a0); ctx.lineWidth = 2; ctx.beginPath()
-    cv.forEach((c, i) => { if (i / (cv.length - 1) > ln) return; if (i) ctx.lineTo(X(i), Y(mean(c.ppl))); else ctx.moveTo(X(i), Y(mean(c.ppl))) })
+    cv.forEach((c, i) => { if (i / (cv.length - 1) > ln) return; if (i) ctx.lineTo(X(i), Y(median(c.ppl))); else ctx.moveTo(X(i), Y(median(c.ppl))) })
     ctx.stroke()
-    label('dots: one seed each · line: their mean', x0 + 10, y0 - 8, a0)
+    label('dots: one seed each · line: their median', x0 + 10, y0 - 8, a0)
     // one sample: the hovered step count, else the fewest and the most steps in turn
     const si = hover >= 0 ? hover : p < 0.55 ? 0 : cv.length - 1, s = cv[si], xs = x1 + 40, as = eout(clamp((p - 0.25) / 0.15))
     ctx.strokeStyle = rgba(C.ink, 0.5 * a0); ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(X(si), y0); ctx.lineTo(X(si), y1); ctx.stroke(); ctx.setLineDash([])
@@ -317,11 +322,11 @@ function scenes({ stage, ctx, mk, k }: Env) {
     ctx.font = F.mono(11.5); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.ink, as)
     raw(() => lines.slice(0, 9).forEach((l, i) => ctx.fillText(l, xs, y0 + 28 + i * 18)))
     const yl = y0 + 28 + Math.min(9, lines.length) * 18 + 12
-    label(tf('perplexity {} (seed 0) · mean {}', Math.round(s.ppl[0]), Math.round(mean(s.ppl))), xs, yl, as, C.ink2)
-    label(tf('forward passes that changed something: {}', mean(s.passes).toFixed(1)), xs, yl + 18, as)
+    label(tf('this sample: perplexity {} · median {}', Math.round(s.ppl[0]).toLocaleString('en-US'), Math.round(median(s.ppl)).toLocaleString('en-US')), xs, yl, as, C.ink2)
+    label(tf('forward passes: {} on average', mean(s.passes).toFixed(1)), xs, yl + 18, as)
     mk.formula = {
-      segs: cv.flatMap((c, i) => [...(i ? [['   ·   ', C.mute] as [string, RGB]] : []), [`${c.steps}`, i === si ? C.ink : C.ink2] as [string, RGB], [` → ${Math.round(mean(c.ppl))}`, i === si ? C.ink : C.mute] as [string, RGB]]),
-      note: tf('Steps → mean perplexity under {} over {} seeds, {} tokens each: lower reads more like text to that model. A handful of short samples is a rough measure.', D.scorer, cv[0].ppl.length, L),
+      segs: cv.flatMap((c, i) => [...(i ? [['   ·   ', C.mute] as [string, RGB]] : []), [`${c.steps}`, i === si ? C.ink : C.ink2] as [string, RGB], [` → ${Math.round(median(c.ppl)).toLocaleString('en-US')}`, i === si ? C.ink : C.mute] as [string, RGB]]),
+      note: tf('Steps → median perplexity under {} over {} seeds, {} tokens each: lower reads more like text to that model, and repeated words score low too. A step that unmasks nothing reuses the last pass, so passes can be fewer than steps.', SCORER, cv[0].ppl.length, L),
     }
   }
 
