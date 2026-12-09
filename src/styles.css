@@ -331,6 +331,7 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--mute
 .theme-btn:hover { color: var(--ink); border-color: var(--mute); }
 @media (pointer: coarse) {
   .back, .chap, .cat, .toggle button, .cycle, .resample, .compare, .stepper button, .step, .theme-btn, .rail-btn, .steps summary, .legend-d summary, .pipeline a { min-height: 40px; }
+  .chap, .compare { display: inline-flex; align-items: center; }
   .ex { padding-block: 10px; }
 }
 .rail { padding-left: max(18px, env(safe-area-inset-left)); }

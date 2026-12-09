@@ -105,7 +105,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       })
       caption('at 4 bits it fits a 24 GB gaming card', sx, y0 + 200, sa, C.mute, 'left')
     }
-    mk.formula = { segs: [['bytes = weights × bits / 8', C.ink], ['     ·     ', C.mute], ['8.03B × 4 / 8 = 4.0 GB, plus about 3% for int4’s scales', C.ink2]], note: 'Floating-point formats spend bits on an exponent, so they cover a wide range with relative precision. Integer formats are evenly spaced, so they need a scale that maps the weights onto their range; that scale is stored alongside.' }
+    mk.formula = { segs: [['bytes = weights × bits / 8', C.ink], ['     ·     ', C.mute], ['LLaMA 3 8B: 8.03B × 4 / 8 = 4.0 GB, plus about 3% for int4’s scales', C.ink2]], note: 'Floating-point formats spend bits on an exponent, so they cover a wide range with relative precision. Integer formats are evenly spaced, so they need a scale that maps the weights onto their range; that scale is stored alongside.' }
   }
 
   /* ---------- scene 2: absmax rounding of a real weight column ---------- */

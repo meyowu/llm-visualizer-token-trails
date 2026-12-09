@@ -434,7 +434,7 @@ export const serving: Record<string, string> = {
   'Outliers': '离群值',
   'What it costs the model': '对模型的代价',
   'bytes = weights × bits / {}': '字节数 = 权重数 × 位数 / {0}',
-  '8.03B × {} / {} = {} GB, plus about {} for int4’s scales': '8.03B × {0} / {1} = {2} GB，外加约 {3} 的 int4 缩放因子',
+  'LLaMA 3 8B: 8.03B × {} / {} = {} GB, plus about {} for int4’s scales': 'LLaMA 3 8B：8.03B × {0} / {1} = {2} GB，外加约 {3} 的 int4 缩放因子',
   'Floating-point formats spend bits on an exponent, so they cover a wide range with relative precision. Integer formats are evenly spaced, so they need a scale that maps the weights onto their range; that scale is stored alongside.': '浮点格式拿一部分位表示指数，所以能以相对精度覆盖很宽的范围。整数格式是等间距的，需要一个缩放因子把权重映射到整数的范围上，这个缩放因子与权重一起存储。',
   'Models train in {}- or {}-bit floating point. Serving them in {} or {} bits makes the weights {} to {} times smaller, so a model fits on fewer GPUs and each decode step, which is limited by reading the weights, runs faster.': '模型用 {0} 位或 {1} 位浮点训练。用 {2} 位或 {3} 位做推理，权重缩小到 1/{4} 到 1/{5}，模型能放进更少的 GPU；解码步受限于读取权重，也因此更快。',
   '{} → {} → {} → {} bits per weight': '每个权重 {0} → {1} → {2} → {3} 位',
@@ -605,6 +605,7 @@ export const serving: Record<string, string> = {
   'A server can keep the KV cache of prompts it has seen and skip prefill for any new prompt that starts the same way.': '服务器可以保留见过的提示的 KV 缓存，遇到开头相同的新提示时跳过这部分预填充。',
   'Put what is the same for every request first and what changes last: a timestamp at the top of a prompt defeats the cache.': '把每次请求都相同的内容放前面，会变的放最后：提示顶部的一个时间戳就能让缓存失效。',
   // serving/structured-output
+  'schema not checked: nothing parsed': '未核对 schema：没有可解析的内容',
   'Asked in words, Qwen3-1.7B writes the right object but wraps it in a code fence and adds an explanation, so a program that parses the reply fails. GPT-2 small, a base model given a start, goes on with JSON-like text using keys of its own and was still writing when stopped at {} tokens.': '用文字提要求时，Qwen3-1.7B 写出了正确的对象，但外面包了一层代码块标记，后面还加了一段说明，程序解析回复就会失败。GPT-2 small 是基础模型，只给了个开头，它接着写出类似 JSON 的文本，用的是自己编的键，写到 {0} 个词元被截停时还没写完。',
   'JSON.parse: GPT-2 fails · Qwen3-1.7B fails': 'JSON.parse：GPT-2 失败 · Qwen3-1.7B 失败',
   '… stopped at {} tokens': '… 在 {0} 个词元处截停',
