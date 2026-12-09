@@ -971,6 +971,8 @@ export const lineage: Record<string, string> = {
   'Parameters counted from every tensor in the checkpoint (published: {}). Active counts include the embeddings; authors differ on that.': '参数按检查点中的每个张量计数（公开数字：{0}）。激活参数计入了嵌入；这一点各家口径不同。',
   'Hover the chart to read the cache at that length.': '悬停或轻点图表，读取该长度下的缓存。',
   // the families in the rail
+  'Fold the list': '收起列表',
+  'Open the list': '展开列表',
   'linear attention beside full attention': '线性注意力与全注意力并用',
   'MoE with hundreds of experts': '数百个专家的 MoE',
   'MoE · latent attention': 'MoE · 潜在注意力',

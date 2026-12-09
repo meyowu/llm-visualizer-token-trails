@@ -78,7 +78,9 @@ button { font: inherit; color: inherit; }
 .group .kids { list-style: none; margin: 2px 0 4px 12px; padding: 0 0 0 8px; border-left: 1px solid var(--line2); display: grid; gap: 1px; }
 .kids .ex { padding-block: 4px; }
 /* an entry that opens a list (a family of models): a small chevron after its name */
-.ex .chev { display: inline-block; width: 5px; height: 5px; margin-left: 8px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: translateY(-2px) rotate(-45deg); transition: transform .15s; opacity: .75; }
+.ex .tog { display: inline-block; margin: -6px 0 -6px 2px; padding: 6px 8px; border-radius: 6px; font-style: normal; cursor: pointer; }
+a.ex .tog:hover { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.ex .chev { display: inline-block; width: 5px; height: 5px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: translateY(-2px) rotate(-45deg); transition: transform .15s; opacity: .75; }
 .ex[aria-expanded="true"] .chev { transform: translateY(-3px) rotate(45deg); }
 button.ex { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 .kids .ex span { font-size: 13px; }

@@ -170,10 +170,17 @@ function exhibitLink(ex: Exhibit, active: string): HTMLElement {
     li.appendChild(kids)
   }
   if (ex.route && ex.views?.length) {
-    // a page with a list under it (a family's models): its link opens the page and the list; again on that page, it folds the list
+    // a page with a list under it (a family's models): its link opens the page and the list; again on that page, it folds the list.
+    // The chevron opens and folds the list from any page, without going anywhere
     const isOpen = viewsOpen(ex.name, ex.viewRoute ?? ex.route, ex.views, active, ex.route)
     el.setAttribute('aria-expanded', String(isOpen))
-    el.querySelector('span')!.insertAdjacentHTML('beforeend', '<i class="chev" aria-hidden="true"></i>')
+    el.querySelector('span')!.insertAdjacentHTML('beforeend', `<i class="tog" title="${t(isOpen ? 'Fold the list' : 'Open the list')}"><i class="chev" aria-hidden="true"></i></i>`)
+    el.addEventListener('click', (e) => {
+      if (!(e.target as HTMLElement).closest('.tog')) return
+      e.preventDefault(); e.stopImmediatePropagation()
+      fam.set(ex.name, !isOpen)
+      renderRail(active)
+    }, true)
     el.addEventListener('click', (e) => {
       if (!plainClick(e as MouseEvent)) return
       fam.set(ex.name, active === ex.route ? !isOpen : true)
@@ -221,7 +228,7 @@ function groupEntry(g: Group, active: string): HTMLElement {
   b.setAttribute('aria-expanded', String(isOpen))
   b.innerHTML = '<span></span>'
   b.querySelector('span')!.textContent = t(g.group)
-  b.querySelector('span')!.insertAdjacentHTML('beforeend', '<i class="chev" aria-hidden="true"></i>')
+  b.querySelector('span')!.insertAdjacentHTML('beforeend', '<i class="tog"><i class="chev" aria-hidden="true"></i></i>')
   b.addEventListener('click', () => {
     fam.set(g.group, !isOpen)
     renderRail(active)
