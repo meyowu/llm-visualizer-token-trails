@@ -377,4 +377,8 @@ export const anatomy: Record<string, string> = {
   'The same five E rows as {}, in another order: without P the model could not tell who bit whom.': '和 {0} 一样的五行 E，只是顺序不同：没有 P，模型就分不清谁咬了谁。',
   'The same token in another slot would get a different P row, so order is not lost.': '同一个词元放在别的位置会得到不同的 P 行，所以顺序不会丢失。',
   '({} more terms: {})': '（另外 {0} 项：{1}）',
+  '{}’s query vector, dim {}: row {} of X times column {} of W_Q, term by term, summed.': '{0} 的查询向量第 {1} 维：X 的第 {2} 行与 W_Q 的第 {3} 列逐项相乘再求和。',
+  '{}’s key vector, dim {}: row {} of X times column {} of W_K, term by term, summed.': '{0} 的键向量第 {1} 维：X 的第 {2} 行与 W_K 的第 {3} 列逐项相乘再求和。',
+  '{}’s value vector, dim {}: row {} of X times column {} of W_V, term by term, summed.': '{0} 的值向量第 {1} 维：X 的第 {2} 行与 W_V 的第 {3} 列逐项相乘再求和。',
+  'Logit of {} (id {}): x dotted with row {} of W_E, the same row the embedding looks up.': '{0}（id {1}）的 logit：x 与 W_E 第 {2} 行的点积，嵌入查的也是这一行。',
 }

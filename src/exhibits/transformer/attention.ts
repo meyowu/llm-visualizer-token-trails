@@ -5,6 +5,7 @@ import { C, blend, rgba } from '../../core/theme'
 import { clamp, eio, eout, lerp, reducedMotion } from '../../core/util'
 import { F, chipW, drawChip, fillRich, mathName, mathRun, plate, subLabel, useCtx } from '../../core/draw'
 import { MatrixKit, fmt, gemm, lr, type M, type Rect } from '../../core/matrix'
+import { tf } from '../../core/i18n'
 import { teach } from '../learn'
 import type { Nav } from '../registry'
 import { TOY, attention, laneMix, matmul, promptTokens, transpose, type Head } from './model'
@@ -161,8 +162,12 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
     })
     const f = resolve(st)
     if (f) {
-      const k = f.key as 'Q' | 'K' | 'V', role = { Q: 'query', K: 'key', V: 'value' }[k]
-      gemmOverlay({ A: L.X, Av: R.X, B: Wr[k], Bv: W[k], C: Rr[k], f, names: [k, 'X', 'W_' + k], note: `${tl(f.i)}'s ${role} vector, dim ${f.j}: row ${f.i} of X times column ${f.j} of W_${k}, term by term, summed.` })
+      const k = f.key as 'Q' | 'K' | 'V', note = {
+        Q: '{}’s query vector, dim {}: row {} of X times column {} of W_Q, term by term, summed.',
+        K: '{}’s key vector, dim {}: row {} of X times column {} of W_K, term by term, summed.',
+        V: '{}’s value vector, dim {}: row {} of X times column {} of W_V, term by term, summed.',
+      }[k]
+      gemmOverlay({ A: L.X, Av: R.X, B: Wr[k], Bv: W[k], C: Rr[k], f, names: [k, 'X', 'W_' + k], note: tf(note, tl(f.i), f.j, f.i, f.j) })
     }
   }
 

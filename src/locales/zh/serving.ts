@@ -699,4 +699,7 @@ export const serving: Record<string, string> = {
   'Asked for JSON in words, a model can still add a code fence or a sentence, and a program that parses the reply fails.': '只用文字要求 JSON，模型仍可能加上代码块标记或一句话，解析回复的程序就会失败。',
   'Constrained decoding turns a schema into an automaton and, at each step, masks every token that would leave the format.': '约束解码把 schema 变成自动机，并在每一步屏蔽所有会偏离格式的词元。',
   'The mask guarantees the shape of the output, not that what fills it is right.': '掩码保证的是输出的结构，而不是填进去的内容正确。',
+  'The new token’s query against the key of {}, read from the cache. Real GPT-2, all {} numbers counted.': '新词元的查询与 {0} 的键相乘，键从缓存中读取。真实 GPT-2，{1} 个数全部计入。',
+  'Each cached value row, weighted by how much the new token attends to it. Real GPT-2.': '缓存中的每一行值，按新词元对它的注意力加权。真实 GPT-2。',
+  'm_new = max(m_old, max of chunk)': 'm_new = max(m_old, 本块最大值)',
 }

@@ -1,5 +1,5 @@
 import { F, rr, serifAt } from '../../core/draw'
-import { raw } from '../../core/i18n'
+import { raw, t, tf } from '../../core/i18n'
 import { fmt, fmtF, gemm, type Rect } from '../../core/matrix'
 import { C, rgba, type RGB } from '../../core/theme'
 import { clamp, eio, eout, lerp } from '../../core/util'
@@ -224,7 +224,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       caption('a 32,768 × 32,768 matrix every step', rR.x, top + 76, la, C.ink2, 'left')
     }
     const fs = mk.resolve({ s: { g, K: SHOW } })
-    if (fs && mk.focus?.key !== 'x') mk.gemmOverlay({ A: { x: rI.x, y: rS.y + (cS - c) / 2, c }, Av: Ivals, B: { x: rS.x + (cS - c) / 2, y: rT.y, c }, Bv: TcolT, C: rS, f: fs, names: ['S', 'I', 'Tᵀ'], note: `${LABELS[fs.i]} image · “${clip.captions[fs.j].text}”. Only 8 of the 512 terms are drawn; the other 504 are added as one number. Real CLIP values.`, more: { n: 512 - SHOW, sum: rest }, fmtC: fmtF })
+    if (fs && mk.focus?.key !== 'x') mk.gemmOverlay({ A: { x: rI.x, y: rS.y + (cS - c) / 2, c }, Av: Ivals, B: { x: rS.x + (cS - c) / 2, y: rT.y, c }, Bv: TcolT, C: rS, f: fs, names: ['S', 'I', 'Tᵀ'], note: tf('{} image · {}. Only {} of the {} terms are drawn; the other {} are added as one number. Real CLIP values.', t(LABELS[fs.i]), `“${clip.captions[fs.j].text}”`, 8, 512, 504), more: { n: 512 - SHOW, sum: rest }, fmtC: fmtF })
     else mk.formula = { segs: [['S = I · Tᵀ', C.ink], ['     ·     ', C.mute], ['loss = ½ (CE over rows + CE over columns), targets on the diagonal', C.ink2]], note: 'Each image should pick out its own caption among the batch, and each caption its own image. Real CLIP ViT-B/32 numbers for four drawn shapes.' }
   }
 
@@ -257,7 +257,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const f = mk.focus && (mk.focus.key === 'zs' || mk.focus.key === 'zc') ? mk.focus : null
     if (f) {
       const d = f.key === 'zs' ? clip.shapes : clip.colours, P = softmax(d.sim[f.i].map((v) => v * clip.scale))
-      mk.formula = { segs: [[`${LABELS[f.i]} image · “${d.texts[f.j]}”`, C.ink], ['   cos ', C.mute], [fmtF(d.sim[f.i][f.j]), C.ink2], ['  →  p ', C.mute], [fmtF(P[f.j]), C.ink]], note: 'The probability is a softmax of 100 × cosine over the four prompts. Real CLIP ViT-B/32.' }
+      mk.formula = { segs: [[tf('{} image · {}', t(LABELS[f.i]), `“${d.texts[f.j]}”`), C.ink], ['   cos ', C.mute], [fmtF(d.sim[f.i][f.j]), C.ink2], ['  →  p ', C.mute], [fmtF(P[f.j]), C.ink]], note: 'The probability is a softmax of 100 × cosine over the four prompts. Real CLIP ViT-B/32.' }
     } else mk.formula = { segs: [['p(class | image) = softmax over classes of 100 · cos(i, t_class)', C.ink]], note: 'The classes are written as captions and embedded once. Swapping in new classes needs no training, only new captions. Real CLIP ViT-B/32 on four drawn shapes.' }
   }
 

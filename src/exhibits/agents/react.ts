@@ -1,5 +1,5 @@
 import { F, ctx, rr } from '../../core/draw'
-import { t, tf } from '../../core/i18n'
+import { raw, t, tf } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout } from '../../core/util'
 import { react, type ReactStep } from '../../lib/react/data'
@@ -124,7 +124,7 @@ function scenes({ stage, mk, k }: Env) {
         // a line wider than the column ends in … rather than at the edge
         ctx.font = f11
         let s = l
-        if (ctx.measureText(s).width > w - 20) { while (s.length > 1 && ctx.measureText(s + '…').width > w - 20) s = s.slice(0, -1); s += '…' }
+        raw(() => { if (ctx.measureText(s).width > w - 20) { while (s.length > 1 && ctx.measureText(s + '…').width > w - 20) s = s.slice(0, -1); s += '…' } })
         runs([[s, on ? C.ink : C.ink2]], x + 14, ty + rowH / 2, on ? 1 : 0.55, f11)
         ty += rowH
       })

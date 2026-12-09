@@ -1187,4 +1187,13 @@ export const lineage: Record<string, string> = {
   'Down-projection: the token’s {} numbers ({} here) squeezed into a {}-number latent ({} here). This is what the cache keeps.': '降维投影：把词元的 {0} 个数（这里是 {1} 个）压缩成 {2} 个数的潜向量（这里是 {3} 个）。缓存里存的就是它。',
   'Up-projection: head {}’s value, rebuilt from the same latent. W_UV can likewise be folded into the output projection.': '升维投影：从同一个潜向量重建出第 {0} 个头的值。W_UV 同样可以并入输出投影。',
   'The score for {}. A trained classifier head reads the [CLS] vector; toy numbers, and in practice BERT itself is fine-tuned together with this small matrix.': '{0} 的分数。训练好的分类头读取 [CLS] 向量；这里是玩具数字，实际中 BERT 本身会和这个小矩阵一起微调。',
+  'appended, then the next pass': '追加，然后进行下一轮',
+  'Row {} is the query of {}, column {} the key of {}. Toy numbers, set up so each query looks for the source word to translate next; a trained model learns this.': '第 {0} 行是 {1} 的查询，第 {2} 列是 {3} 的键。玩具数字，特意设成每个查询都去找下一个要翻译的源词；训练好的模型会自己学会这一点。',
+  'Patch {}’s grey levels (minus a constant) times column {} of the shared matrix. Toy: {} values per patch and {} outputs, where ViT has {} and {}.': '图块 {0} 的灰度（减去一个常数）乘以共享矩阵的第 {1} 列。玩具尺寸：每个图块 {2} 个值、{3} 个输出，ViT 则是 {4} 和 {5}。',
+  '{} image · {}. Only {} of the {} terms are drawn; the other {} are added as one number. Real CLIP values.': '{0}图像 · {1}。{3} 项中只画出 {2} 项，其余 {4} 项合成一个数。真实 CLIP 数值。',
+  '{} image · {}': '{0}图像 · {1}',
+  'red heart': '红心',
+  'blue square': '蓝色方块',
+  'green triangle': '绿色三角',
+  'yellow star': '黄色星星',
 }

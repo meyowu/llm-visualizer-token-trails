@@ -1,5 +1,5 @@
 import { chipW, drawChip, F, plate, rr, serifAt, spaced, subLabel, tokDisp, tokLabel, tokText, useCtx } from '../../core/draw'
-import { t as tr } from '../../core/i18n'
+import { t as tr, tf } from '../../core/i18n'
 import { createFrame, toggle } from '../../core/frame'
 import { getParams, readAddress, setParams } from '../../core/link'
 import { pref } from '../../core/prefs'
@@ -342,7 +342,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
       mk.gemmOverlay({
         A: L.xr, Av: R.xs, B: L.B, Bv: R.WT, C: L.C, f, names: ['z', 'x', 'W_Eᵀ'], fmtC: fz,
         more: { n: 768 - D, sum: (_, j) => { let s = 0; const v = presets()[S.preset].passes[0].unembed!.rows[j].v; for (let t = D; t < 768; t++) s += R.xf[t] * v[t]; return s } },
-        note: `Logit of ${tokLabel(cd.text)} (id ${cd.id}): x dotted with row ${cd.id} of W_E, the same row the embedding looks up.`,
+        note: tf('Logit of {} (id {}): x dotted with row {} of W_E, the same row the embedding looks up.', tokLabel(cd.text), cd.id, cd.id),
       })
     } else if (restA > 0) mk.formula = { segs: [['z  =  x · W_Eᵀ', C.ink], ['   ·   1 × 768 · 768 × 50,257  →  50,257 logits', C.ink2]], note: 'One GEMM scores every token: 768 × 50,257 ≈ 38.6M multiply-adds, or 77M FLOPs, per generated token.' }
   }
