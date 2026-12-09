@@ -19,7 +19,7 @@ const PHASES = [
   { id: 'first', name: 'Session 1 did everything', short: 'Session 1', dur: 11 },
   { id: 'check', name: 'The checker catches it', short: 'Check', dur: 11 },
   { id: 'stuck', name: 'Same file, same mistake', short: 'Stuck', dur: 10 },
-  { id: 'retry', name: 'A note that says why', short: 'Retry', dur: 11 },
+  { id: 'retry', name: 'A note that says what was off', short: 'Retry', dur: 11 },
   { id: 'cost', name: 'Sessions against one context', short: 'Cost', dur: 11 },
 ]
 
@@ -39,19 +39,20 @@ function diff(written: number[], expected: number[]) {
   return { extra, missing }
 }
 const failed = SES.filter((s) => s.recorded && !s.recorded.ok)
-const firstFail = failed.map((s) => s.recorded!.item).filter((v, i, a) => a.indexOf(v) === i)
 /** Sessions after the first failure on the same item that read the same file as the one before them. */
 const repeats = SES.filter((s, i) => i > 0 && s.file === SES[i - 1].file)
 const stuckItem = repeats[0]?.recorded?.item ?? ''
 const stuckFrom = SES.findIndex((s) => s.recorded?.item === stuckItem && !s.recorded.ok)
 const checked = (file: string) => file.split('\n').filter((l) => l.startsWith('- [x]')).length
 const stillWrong = H.models.map((m) => m.name).filter((n) => RE.some((s) => s.recorded?.item === n && !s.recorded.ok) && !RE.some((s) => s.recorded?.item === n && s.recorded.ok))
+const wrongAgain = RE.filter((s) => s.recorded?.item === stillWrong[0] && !s.recorded.ok).length
 const fixedOnRetry = RE.filter((s) => s.recorded?.ok).map((s) => s.recorded!.item)
 const oneRight = ONE.results.filter((r) => r.ok).length
 const tokSessions = sum([...SES, ...RE].flatMap((s) => s.calls)), tokOne = sum(ONE.calls)
 const maxSession = Math.max(...[...SES, ...RE].flatMap((s) => s.calls)), maxOne = Math.max(...ONE.calls)
 const S1 = SES[0], S1calcs = calcs(S1)
-const S1wrong = S1calcs.filter((c, i) => Number(c.result) !== modelOf(S1.steps.filter((st) => st.name === 'lookup')[i]?.arg ?? '')?.bytes).length
+/** Session 1's calculations other than the one it recorded that came out wrong. */
+const S1wrong = S1calcs.filter((c, i) => modelOf(S1.steps.filter((st) => st.name === 'lookup')[i]?.arg ?? '')?.name !== S1.recorded?.item && Number(c.result) !== modelOf(S1.steps.filter((st) => st.name === 'lookup')[i]?.arg ?? '')?.bytes).length
 
 const COMPARE: Record<string, [string, string]> = {
   file: ['workers that start from an empty context', 'agents/multi-agent?phase=worker'],
@@ -63,12 +64,12 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  file: [`A task too long for one context is split into sessions. Each session starts empty, reads a progress file, does one item with its tools and records the result; a checker program recomputes the value and ticks the item or writes a note. The file is the only memory between sessions.`, `${SES.length} sessions · ${H.models.length} items · 1 file`],
-  first: [`Told to do one item, session 1 looked up all ${H.models.length} models and calculated all ${H.models.length} in one reply, then recorded the first. The harness ended the session there, so only that value was checked; ${S1wrong} of its other calculations were wrong and never reached the file.`, `${S1.steps.length} tool calls · 1 recorded`],
-  check: [`The model recorded ${firstFail.length === 2 ? `${firstFail[0]} and ${firstFail[1]}` : firstFail.join(', ')} wrong: it used the query heads and, for LLaMA, d_model too, where the formula wants the key-value heads. The checker knows the formula, recomputes the value from the sheet, refuses it and writes the failure into the file.`, `${failed.length} failed checks`],
-  stuck: [`Sessions ${stuckFrom + 2}–${SES.length} read the same file and wrote the same tokens: with greedy decoding the same input gives the same output. The note said only that the check failed, so nothing in the context changed.`, `${repeats.length + 1} identical sessions`],
-  retry: [`A second run continued from the same file, with a checker whose note says which input was off: the key-value heads, not the query heads. ${fixedOnRetry.length ? `${fixedOnRetry.join(' and ')} came out right at once` : 'Nothing came out right'}${stillWrong.length ? `; ${stillWrong.join(' and ')} kept both its head counts ${RE.length - fixedOnRetry.length} times over` : ''}. A better note helps only as far as the model can act on it.`, `${checked(H.retry.final)} / ${H.models.length} checked`],
-  cost: [`Each session re-reads the system prompt and the file, so both runs' sessions read ${nf(tokSessions)} tokens in all against ${nf(tokOne)} for the whole task in one context, which ended with ${oneRight} of ${H.models.length} right. A task this small fits in one context; sessions pay off when a task outgrows the window, and the checker is what kept the wrong values out of the file.`, `${nf(tokSessions)} vs ${nf(tokOne)} tokens read`],
+  file: ['A long task can be split into sessions. Each session starts empty, reads a progress file, does one item with its tools and records the result; a checker program recomputes the value and ticks the item or writes a note. The file is the only memory between sessions.', `${SES.length} sessions · ${H.models.length} items · 1 file`],
+  first: [`Told to do one item, session 1 looked up all ${H.models.length} models in one reply and calculated all ${H.models.length} in the next, then recorded the first. The harness ended the session there, so only that value was checked; ${S1wrong} of the other ${S1calcs.length - 1} calculations were wrong and never reached the file.`, `${S1.steps.length} tool calls in ${S1.calls.length} replies · 1 recorded`],
+  check: ['The model recorded LLaMA 3 8B and Qwen3-1.7B wrong: for LLaMA it took the 32 query heads instead of the 8 key-value heads and multiplied by d_model too; for Qwen3 it multiplied by both head counts. The checker recomputes the value from the sheet, refuses it and writes the failure into the file.', `${failed.length} failed checks`],
+  stuck: [`Sessions ${stuckFrom + 1}–${SES.length} all wrote the same wrong calculation. A note saying the check failed changed nothing; sessions ${stuckFrom + 2}–${SES.length} read the very same file, and with greedy decoding the same input gives the same output.`, `${SES.length - stuckFrom} sessions · 1 calculation`],
+  retry: [`A second run continued where the first stopped, with failure notes that say which input was off: the key-value heads, not the query heads. ${fixedOnRetry.join(' and ')} came out right at once; ${stillWrong.join(' and ')} multiplied by both head counts again in all ${wrongAgain} of its sessions. A better note helps only as far as the model can act on it.`, `${checked(H.retry.final)} / ${H.models.length} checked`],
+  cost: [`Each session re-reads the system prompt, the tool schemas and the file: both runs' sessions read ${nf(tokSessions)} tokens against ${nf(tokOne)} for the whole task in one context (${oneRight} of ${H.models.length} right, no retries). Sessions pay off when a task outgrows the window; here the checker is what kept wrong values out of the file.`, `${nf(tokSessions)} vs ${nf(tokOne)} tokens read`],
 }
 
 export function mountHarness(root: HTMLElement, nav: Nav): () => void {
@@ -85,10 +86,9 @@ export function mountHarness(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'A long-running agent harness: a progress file, sessions that each start from an empty context, and a checker that recomputes recorded values; the first session doing every item at once, two wrong values refused, four identical sessions repeating a mistake, a retry with a note that says what was wrong, and the tokens read by sessions against one context.',
+    aria: 'A long-running agent harness: a progress file, sessions that each start from an empty context, and a checker that recomputes recorded values; the first session doing every item at once, two wrong values refused, the same mistake repeated four times, three of them from an identical file, a retry with notes that name the wrong input, and the tokens read by sessions against one context.',
     phases: PHASES, learn: 'harness', tokens: words(['file', 'session', 'tool', 'check']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['check', 9],
-    hints: {},
     scenes,
   })
 }
@@ -147,7 +147,7 @@ function scenes({ stage, mk, k }: Env) {
     const sx = 470, sw = 250, a1 = eout(clamp((p - 0.12) / 0.12))
     box(sx, fy - 26, sw, 196, 'session', 'empty context', a1)
     ;([['system prompt', 'one item only'], ['PROGRESS.md', 'read in full'], ['lookup · calculate', 'its own calls'], ['record_result', 'ends the session']] as const).forEach(([a, b], i) => {
-      runs([[a, i === 3 ? C.ink : C.ink2]], sx + 12, fy + 6 + i * 24, a1, F.mono(10.5, i === 3 ? 600 : 400))
+      runs([[i === 0 ? t(a) : a, i === 3 ? C.ink : C.ink2]], sx + 12, fy + 6 + i * 24, a1, F.mono(10.5, i === 3 ? 600 : 400))
       runs([[t(b), C.mute]], sx + 142, fy + 6 + i * 24, a1, F.small)
     })
     arrow([[fx + fw + 14, fy + 30], [sx - 6, fy + 30]], a1)
@@ -171,13 +171,13 @@ function scenes({ stage, mk, k }: Env) {
       runs([[tf('session {}', i + 1), C.mute]], x + 8, ys + 13, a, F.small)
       runs([[(r?.ok ? '✓ ' : '× ') + (r?.item ?? '—'), r?.ok ? C.ink : C.neg]], x + 8, ys + 32, a, F.mono(10.5, 600))
     })
-    mk.formula = { segs: [['session context', C.ink], ['  =  ', C.mute], ['system prompt + PROGRESS.md + its own tool calls', C.ink2]], note: 'Nothing else carries over: what a session learns but does not write into the file is gone when it ends.' }
+    mk.formula = { segs: [['session context', C.ink], ['  =  ', C.mute], ['system prompt + tool schemas + PROGRESS.md + its own tool calls', C.ink2]], note: 'Nothing else carries over: what a session learns but does not write into the file is gone when it ends.' }
   }
 
   /* ---------- 2: session 1 ---------- */
   function sceneFirst(p: number) {
     const x0 = pad, w0 = 600, y0 = top + 36
-    title(tf('session 1 · {} calls in one reply', S1.steps.length - 1), x0, y0 - 14, 1)
+    title(tf('session 1 · {} tool calls in {} replies', S1.steps.length, S1.calls.length), x0, y0 - 14, 1)
     const looked = S1.steps.filter((st) => st.name === 'lookup').map((st) => st.arg)
     let ci = 0
     const marks = S1.steps.map((st) => (st.name === 'calculate' ? Number(st.result) === modelOf(looked[ci++])?.bytes : undefined))
@@ -237,7 +237,7 @@ function scenes({ stage, mk, k }: Env) {
   /* ---------- 5: retry with a better note ---------- */
   function sceneRetry(p: number) {
     const y0 = top + 36, x0 = pad, w0 = 560
-    title('the note the checker writes now', x0, y0 - 14, 1)
+    title('the failure note in the retry run', x0, y0 - 14, 1)
     let y = y0
     for (const l of raw(() => wrap(H.retry.note, w0 - 16, f105))) { runs([[l, C.ink]], x0 + 12, y + rowH / 2, 1, F.mono(10.5, 600)); y += rowH }
     whoBar('tool', x0, y0 + 3, y - 3, 1)
@@ -254,7 +254,7 @@ function scenes({ stage, mk, k }: Env) {
     const x1 = x0 + w0 + 40, w1 = stage.W - pad - x1, a2 = eout(clamp((p - 0.6) / 0.12))
     title('PROGRESS.md at the end', x1, y0 - 14, a2)
     fileBlock(H.retry.final, x1, y0, w1, a2)
-    mk.formula = { segs: [['the check failed', C.mute], ['  →  ', C.mute], ['the key-value heads, not the query heads', C.ink]], note: 'The checker knows the formula’s inputs, so it can name the wrong one without giving the number away.' }
+    mk.formula = { segs: [['the check failed', C.mute], ['  →  ', C.mute], ['the key-value heads, not the query heads', C.ink]], note: 'This note is fixed text written for these failures; a checker that knows the formula could produce it by comparing factors, without giving the number away.' }
   }
 
   /* ---------- 6: tokens ---------- */
@@ -268,10 +268,10 @@ function scenes({ stage, mk, k }: Env) {
       ctx.strokeStyle = rgba(C.faint, a); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y + h + 0.5); ctx.lineTo(x0 + w, y + h + 0.5); ctx.stroke()
       let i = 0
       list.forEach((calls, si) => {
-        calls.forEach((v, j) => {
+        calls.forEach((v) => {
           const ca = a * eout(clamp((p - 0.04 - (i / n) * 0.4) / 0.06)), bh = (v / max) * h
           ctx.fillStyle = rgba(C.ink, (si >= SES.length && list.length > 1 ? 0.45 : 0.75) * ca); ctx.fillRect(x0 + i * bw + 1, y + h - bh, bw - 2, bh)
-          i++; void j
+          i++
         })
         i++
       })
@@ -284,7 +284,7 @@ function scenes({ stage, mk, k }: Env) {
     caption(tf('{} in all · at most {}', nf(tokOne), nf(maxOne)), x0 + ONE.calls.length * bw + 12, y1 + h - 20, a2, C.ink, 'left')
     caption(tf('{} of {} right', oneRight, H.models.length), x0 + ONE.calls.length * bw + 12, y1 + h - 2, a2, C.mute, 'left')
     caption(tf('{} of {} checked', checked(H.retry.final), H.models.length), x0 + w + 12, y0 + h - 2, 1, C.mute, 'left')
-    mk.formula = { segs: [['per session', C.ink], ['  ≈  ', C.mute], ['system prompt + file + its calls', C.ink2], ['   ·   lighter bars: the retry run', C.mute]], note: 'The single context did all four lookups and calculations in parallel calls, so it stayed short; it was stopped once all four were recorded, two of them refused by the same checker.' }
+    mk.formula = { segs: [['per session', C.ink], ['  ≈  ', C.mute], ['system prompt + tool schemas + file + its calls', C.ink2], ['   ·   lighter bars: the retry run', C.mute]], note: 'The single context did all four lookups and calculations in parallel calls, so it stayed short; it was stopped once all four were recorded, two of them refused by the same checker.' }
   }
 
   return { file: sceneFile, first: sceneFirst, check: sceneCheck, stuck: sceneStuck, retry: sceneRetry, cost: sceneCost }

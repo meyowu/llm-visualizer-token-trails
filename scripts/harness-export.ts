@@ -2,13 +2,15 @@
  * A long-running agent harness for real, offline, with Qwen3-1.7B (thinking off). The task, four KV-cache sizes
  * to work out from fact sheets, is kept in a progress file on disk. The harness runs sessions: each starts from an
  * empty context with the progress file, does the next unchecked item with lookup and calculate tools, and ends by
- * calling record_result, where the harness ends the session; a checker program then recomputes the value, ticks the item or writes the failure into the
- * file, and the next session starts. For comparison, one session is asked to do all four in a single context.
+ * calling record_result, where the harness ends the session; a checker program then recomputes the value, ticks the
+ * item or writes the failure into the file, and the next session starts. For comparison, one session is asked to do
+ * all four in a single context.
  * Records every call's context length. The browser never runs a model.
  *
  *   node scripts/harness-export.ts            (Node 23+, which runs TypeScript directly; about an hour on 4 cores)
- *   node scripts/harness-export.ts --retry    (keeps the run in harness.json and continues from its progress file with a
- *                                             checker whose failure note says which input was off; about 15 minutes)
+ *   node scripts/harness-export.ts --retry    (keeps the run in harness.json and continues from its progress file, with
+ *                                             each failure note rewritten to a fixed one that names the wrong input;
+ *                                             about 15 minutes)
  *
  * Needs ~/.cache/token-trails/qwen3/ (see scripts/qwen-model.ts). Writes src/data/harness.json.
  */
@@ -54,29 +56,29 @@ const s = await Session.load()
 const sessions: any[] = []
 async function runSessions(limit: number, hint: boolean) {
   const out: any[] = []
-for (let n = 1; n <= limit && state.some((x) => !x.done); n++) {
-  const file = progress()
-  const messages: Message[] = [{ role: 'system', content: SYSTEM }, { role: 'user', content: `PROGRESS.md:\n${file}\n\nDo the next unchecked item.` }]
-  const calls: number[] = []
-  let recorded: { item: string; bytes: number; ok: boolean; expected: number } | null = null
-  console.log(`=== session ${n}\n${file}`)
-  const run = (c: ToolCall) => {
-    if (c.name === 'lookup') return lookup(c.arguments.name)
-    if (c.name === 'calculate') return calculate(c.arguments.expression)
-    if (c.name === 'record_result') {
-      const it = state.find((x) => x.name.toLowerCase() === String(c.arguments.item).toLowerCase().trim())
-      const bytes = Number(String(c.arguments.bytes).replace(/[^\d.]/g, ''))
-      if (!it) return `No item named "${c.arguments.item}".`
-      const m = MODELS.find((x) => x.name === it.name)!, ok = bytes === truth(m)
-      recorded = { item: it.name, bytes, ok, expected: truth(m) }
-      if (ok) { it.done = true; it.value = bytes; it.note = '' } else it.note = `last session recorded ${bytes.toLocaleString('en-US')}; ${hint ? HINT : 'the check failed, so redo it'}`
-      return ok ? 'Recorded and checked. Session over.' : 'Recorded, but the check failed. Session over.'
+  for (let n = 1; n <= limit && state.some((x) => !x.done); n++) {
+    const file = progress()
+    const messages: Message[] = [{ role: 'system', content: SYSTEM }, { role: 'user', content: `PROGRESS.md:\n${file}\n\nDo the next unchecked item.` }]
+    const calls: number[] = []
+    let recorded: { item: string; bytes: number; ok: boolean; expected: number } | null = null
+    console.log(`=== session ${n}\n${file}`)
+    const run = (c: ToolCall) => {
+      if (c.name === 'lookup') return lookup(c.arguments.name)
+      if (c.name === 'calculate') return calculate(c.arguments.expression)
+      if (c.name === 'record_result') {
+        const it = state.find((x) => x.name.toLowerCase() === String(c.arguments.item).toLowerCase().trim())
+        const bytes = Number(String(c.arguments.bytes).replace(/[^\d.]/g, ''))
+        if (!it) return `No item named "${c.arguments.item}".`
+        const m = MODELS.find((x) => x.name === it.name)!, ok = bytes === truth(m)
+        recorded = { item: it.name, bytes, ok, expected: truth(m) }
+        if (ok) { it.done = true; it.value = bytes; it.note = '' } else it.note = `last session recorded ${bytes.toLocaleString('en-US')}; ${hint ? HINT : 'the check failed, so redo it'}`
+        return ok ? 'Recorded and checked. Session over.' : 'Recorded, but the check failed. Session over.'
+      }
+      return `Unknown tool: ${c.name}`
     }
-    return `Unknown tool: ${c.name}`
+    const r = s.loop(messages, TOOLS, run, { turns: 6, max: 160, requireFirst: true, onCall: (res) => calls.push(res.context), endsAfter: (c) => c.name === 'record_result' })
+    out.push({ file, steps: r.steps.map((st) => ({ name: st.call.name, arg: Object.values(st.call.arguments).join(', '), result: st.result })), answer: r.answer, recorded, calls })
   }
-  const r = s.loop(messages, TOOLS, run, { turns: 6, max: 160, requireFirst: true, onCall: (res) => calls.push(res.context), endsAfter: (c) => c.name === 'record_result' })
-  out.push({ file, steps: r.steps.map((st) => ({ name: st.call.name, arg: Object.values(st.call.arguments).join(', '), result: st.result })), answer: r.answer, recorded, calls })
-}
   return out
 }
 
