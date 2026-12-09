@@ -54,6 +54,7 @@ export const SEO: Record<string, [title: string, description: string]> = {
   'agents/tool-calling': ['LLM tool calling explained: a real run', 'How a model calls tools, in Qwen3-1.7B’s own format: JSON schemas in the prompt, the tool call it writes, checking and running it, and constrained decoding.'],
   'agents/rag': ['RAG explained: embed, retrieve, read', 'Retrieval-augmented generation over this site’s glossary: MiniLM embeddings, cosine ranking, the assembled prompt, and answers with and without retrieval.'],
   'agents/mcp': ['MCP and agent Skills explained: a real run', 'How agents get tools from MCP servers and load Skills on demand: tools/list into the prompt, the tokens it costs, and a real Qwen3-1.7B run.'],
+  'agents/context': ['Context engineering for agents explained: a real run', 'What fills an agent’s context and how to make room: tool results, clearing old ones, and compaction into a summary. A real Qwen3-1.7B run.'],
   'agents/harness': ['Long-running agent harness explained: a real run', 'How long-running agents work across sessions: a progress file, a fresh context each session, a checker that refuses wrong results. A real Qwen3-1.7B run.'],
   'agents/multi-agent': ['Multi-agent handoffs explained: a real run', 'A real Qwen3-1.7B multi-agent run: one agent alone, an orchestrator handing work to workers with empty contexts, a parallel timeline and the token cost.'],
 }

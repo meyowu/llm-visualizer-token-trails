@@ -148,6 +148,7 @@ export const CATEGORIES: Category[] = [
       { name: 'MCP & Skills', tag: 'tools on demand', route: 'agents/mcp', load: () => import('./agents/mcp').then((m) => m.mountMcp) },
       { name: 'RAG Pipeline', tag: 'embed → retrieve → read', route: 'agents/rag', load: () => import('./agents/rag').then((m) => m.mountRag) },
       { name: 'Multi-agent Handoff', tag: 'orchestrator', route: 'agents/multi-agent', load: () => import('./agents/multiagent').then((m) => m.mountMultiAgent) },
+      { name: 'Context Engineering', tag: 'clear · compact', route: 'agents/context', load: () => import('./agents/context').then((m) => m.mountContext) },
       { name: 'Long-running Harness', tag: 'sessions + checker', route: 'agents/harness', load: () => import('./agents/harness').then((m) => m.mountHarness) },
     ],
   },

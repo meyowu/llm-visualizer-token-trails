@@ -4,7 +4,7 @@
  * written in this repository); the question needs every header read. Records every call's context by part (system prompt, tool schemas, the question,
  * the model's turns, tool results), then two ways to make room: clearing old tool results, and compaction (the
  * model summarizes the run, and a fresh context starts from that summary). A follow-up question is answered from
- * the full context and from the compacted one. The browser never runs a model.
+ * the full context, the cleared one and the compacted one, each as an agent loop again (the model may re-read files). The browser never runs a model.
  *
  *   node scripts/context-export.ts            (Node 23+, which runs TypeScript directly; about 30 minutes on 4 cores)
  *
@@ -32,7 +32,7 @@ const run = (c: { name: string; arguments: Record<string, string> }) => {
 
 const SYSTEM = 'You are a coding agent working in the Token Trails repository. A file\'s header comment says what it does and which models it runs. Read every file you need with the tools before you answer. Answer in one or two sentences.'
 const QUESTION = `The export scripts are ${FILES.map((f) => `scripts/${f}`).join(', ')}. Read the header of each one and tell me which of them run Qwen3-1.7B.`
-const FOLLOW = 'Which of those scripts also uses a second model, and which model is it?'
+const FOLLOW = 'Which of those scripts embeds text with a second model, and what is that model?'
 const COMPACT = 'Your context is nearly full. Write a short summary of this conversation so far for yourself to continue from: the question, what you looked at, and what you found. Keep only what is needed.'
 
 const s = await Session.load()
@@ -42,25 +42,30 @@ const messages: Message[] = [{ role: 'system', content: SYSTEM }, { role: 'user'
 const loop = s.loop(messages, TOOLS, run, { turns: 10, requireFirst: true, onCall: record })
 messages.push({ role: 'assistant', content: loop.answer })
 
-// the follow-up, with everything still in the context
-const fullMsgs: Message[] = [...messages, { role: 'user', content: FOLLOW }]
-const full = s.call(fullMsgs, TOOLS)
-console.log('--- follow-up, full context\n' + full.text)
+// the follow-up on three contexts; each is an agent loop again, so the model may re-read what is gone
+type Follow = { parts: { kind: string; tokens: number }[]; reads: string[]; readTokens: number; calls: number; fed: number; answer: string }
+const follow = (start: Message[]): Follow => {
+  const parts = s.parts([...start, { role: 'user', content: FOLLOW }], TOOLS)
+  const m: Message[] = [...start, { role: 'user', content: FOLLOW }]
+  let n = 0, fed = 0
+  const r = s.loop(m, TOOLS, run, { turns: 8, onCall: (c) => { n++; fed += c.fed } })
+  return { parts, reads: r.steps.map((st) => String(Object.values(st.call.arguments)[0] ?? '')), readTokens: r.steps.reduce((a, st) => a + s.tokens(st.result), 0), calls: n, fed, answer: r.answer }
+}
+const full = follow(messages)
+console.log('--- follow-up, full context', full.reads, '\n' + full.answer)
 
 // clearing: every tool result but the last becomes a one-line stub
 const lastTool = messages.map((m) => m.role).lastIndexOf('tool')
 const cleared: Message[] = messages.map((m, i) => (m.role === 'tool' && i !== lastTool ? { role: 'tool', content: '[cleared: an old tool result]' } : m))
-
-const clearedMsgs: Message[] = [...cleared, { role: 'user', content: FOLLOW }]
-const clearedAns = s.call(clearedMsgs, TOOLS)
-console.log('--- follow-up, cleared\n' + clearedAns.text)
+const clearedAns = follow(cleared)
+console.log('--- follow-up, cleared', clearedAns.reads, '\n' + clearedAns.answer)
 
 // compaction: the model writes a summary, and a fresh context starts from it
 const sum = s.call([...messages, { role: 'user', content: COMPACT }], TOOLS, { max: 200 })
 console.log('--- summary\n' + sum.text)
-const compactMsgs: Message[] = [{ role: 'system', content: SYSTEM }, { role: 'user', content: `Summary of the conversation so far:\n${sum.content}` }, { role: 'assistant', content: 'Understood. I will continue from the summary.' }, { role: 'user', content: FOLLOW }]
-const compact = s.call(compactMsgs, TOOLS)
-console.log('--- follow-up, compacted\n' + compact.text)
+const compactStart: Message[] = [{ role: 'system', content: SYSTEM }, { role: 'user', content: `Summary of the conversation so far:\n${sum.content}` }, { role: 'assistant', content: 'Understood. I will continue from the summary.' }]
+const compact = follow(compactStart)
+console.log('--- follow-up, compacted', compact.reads, '\n' + compact.answer)
 s.close()
 
 const sum3 = (ps: { tokens: number }[]) => ps.reduce((a, p) => a + p.tokens, 0)
@@ -70,10 +75,7 @@ writeFileSync(new URL('../src/data/context.json', import.meta.url), JSON.stringi
   files: FILES.map((f) => ({ path: `scripts/${f}`, tokens: s.tokens(header(f)) })),
   steps: loop.steps.map((st) => ({ name: st.call.name, arg: Object.values(st.call.arguments)[0] ?? '', tokens: s.tokens(st.result), result: st.result.slice(0, 400) })),
   answer: loop.answer, calls,
-  full: { parts: s.parts(fullMsgs, TOOLS), answer: full.content },
-  cleared: { parts: s.parts(clearedMsgs, TOOLS), total: sum3(s.parts(clearedMsgs, TOOLS)), answer: clearedAns.content },
-  summary: { text: sum.content, output: sum.output },
-  compact: { parts: s.parts(compactMsgs, TOOLS), answer: compact.content },
-  totals: { full: sum3(s.parts(fullMsgs, TOOLS)), compact: sum3(s.parts(compactMsgs, TOOLS)), fedAll: calls.reduce((a, c) => a + c.fed, 0), contextAll: calls.reduce((a, c) => a + c.context, 0) },
+  full, cleared: clearedAns, summary: { text: sum.content, output: sum.output }, compact,
+  totals: { full: sum3(full.parts), cleared: sum3(clearedAns.parts), compact: sum3(compact.parts), fedAll: calls.reduce((a, c) => a + c.fed, 0), contextAll: calls.reduce((a, c) => a + c.context, 0) },
 }))
 console.log('wrote src/data/context.json')

@@ -918,6 +918,29 @@ const LEARN: Record<string, Learn> = {
       'The split costs more tokens overall but keeps contexts small and lets independent work run in parallel.',
     ],
   },
+  context: {
+    refs: [["Anthropic 2025, Effective context engineering for AI agents", "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"], ["Anthropic 2025, Managing context on the Claude Developer Platform", "https://www.anthropic.com/news/context-management"], ["Liu et al. 2023, Lost in the Middle: How Language Models Use Long Contexts", "https://arxiv.org/abs/2307.03172"]],
+    code: {
+      lines: [
+        'messages = [system(SYSTEM), user(question)]',
+        'answer = agent_loop(messages, tools)          # every tool result is appended',
+        "messages = clear(messages, keep_last=1)       # old results become '[cleared]'",
+        'summary = model(messages + [user(COMPACT)])   # or: the model writes a summary',
+        'messages = [system(SYSTEM), user(summary)]    # and a fresh context starts from it',
+        'answer = agent_loop(messages + [user(follow_up)], tools)  # it may read files again',
+      ],
+      at: { fill: [0, 1], read: [1], clear: [2, 5], compact: [3, 4, 5], cost: [5] },
+    },
+    checks: [
+      { phase: 'fill', q: 'What does the model see at its next call?', options: ['Only what is in its context: prompt, tools, its turns and the tool results', 'Everything it has read in this session, stored in its weights', 'Only the last message', 'The files themselves, on disk'], answer: 0, why: 'A model keeps nothing between calls. Whatever the harness puts in the context is all it has.' },
+      { phase: 'compact', q: 'After compaction, how can the agent get back a detail the summary left out?', options: ['Read the file again with a tool', 'It is still in the model’s memory', 'The summary keeps every detail', 'It cannot ever'], answer: 0, why: 'The summary replaces the old context. What it dropped can only come back through another tool call.' },
+    ],
+    recap: [
+      'A model’s context is all it knows during a call; in an agent most of it is usually tool results.',
+      'Clearing old tool results keeps the model’s own turns but drops what the tools said.',
+      'Compaction replaces the context with the model’s summary; whatever the summary leaves out has to be read again.',
+    ],
+  },
   harness: {
     refs: [["Anthropic 2025, Effective harnesses for long-running agents", "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents"], ["Anthropic 2025, Effective context engineering for AI agents", "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"], ["Yao et al. 2022, ReAct: Synergizing Reasoning and Acting in Language Models", "https://arxiv.org/abs/2210.03629"]],
     code: {
