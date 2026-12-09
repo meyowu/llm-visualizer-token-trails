@@ -12,7 +12,7 @@
  * Needs ~/.cache/token-trails/qwen3/ (see scripts/qwen-model.ts). Writes src/data/mcp.json.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { chatPrompt, type Message, type ToolSpec } from './qwen-model.ts'
+import { chatPrompt, pyJson, type Message, type ToolSpec } from './qwen-model.ts'
 import { Session, tool } from './qwen-agent.ts'
 
 type McpTool = { name: string; description: string; inputSchema: object }
@@ -113,6 +113,13 @@ const skillList = SKILLS.map((k) => `- ${k.name}: ${k.description}`).join('\n')
 const SKILL_SYS = `You are a coding assistant. These skills are available; load one with load_skill before a task it covers.\n\n${skillList}`
 const ASK = 'Write the commit message for this change. It fixes issue 412: the sidebar list for a model family would not fold while one of its models was open, because the click opened the page instead.'
 const sk: Message[] = [{ role: 'system', content: SKILL_SYS }, { role: 'user', content: ASK }]
+// first unforced: does the model call load_skill at all, and with which name?
+const free = s.call(sk, [LOAD], { max: 60, keepTop: 6 })
+console.log('unforced: ' + free.text)
+let acc = '', at = -1
+;(free.top ?? []).forEach((_, i) => { if (at < 0 && /"arguments": \{"name": "$/.test(acc)) at = i; acc += free.top![i][0].text })
+const freeLoad = free.toolCalls.find((c) => c.name === 'load_skill')?.arguments.name ?? ''
+// then forced to load_skill, as a server does when the tool is required: only the name is the model's
 const pick = s.call(sk, [LOAD], { force: '<tool_call>\n{"name": "load_skill", "arguments": {"name": "', max: 30, keepTop: 6 })
 const loaded = pick.text.match(/"arguments": \{"name": "([\w-]+)"/)?.[1] ?? ''
 const pickAt = choicePoint(pick.top ?? [])
@@ -124,17 +131,24 @@ console.log('--- with the skill\n' + withSkill.text)
 const without = s.call([{ role: 'system', content: 'You are a coding assistant.' }, { role: 'user', content: ASK }], [], { max: 120 })
 console.log('--- without\n' + without.text)
 // every body inline instead: what the system prompt would cost if each skill were as long as the loaded one
-const allInline = s.tokens(chatPrompt([{ role: 'system', content: `You are a coding assistant. Follow these skills.\n\n${SKILLS.map((k) => `## ${k.name}\n${SKILLS[0].body}`).join('\n\n')}` }], { generation: false }))
+const allInline = s.tokens(chatPrompt([{ role: 'system', content: `You are a coding assistant. Follow these skills.\n\n${SKILLS.map((k) => `## ${k.name}\n${SKILLS[0].body}`).join('\n\n')}` }, { role: 'user', content: ASK }], { generation: false }))
 s.close()
 
 writeFileSync(new URL('../src/data/mcp.json', import.meta.url), JSON.stringify({
   model: 'Qwen3-1.7B', system: SYSTEM,
-  servers: SERVERS.map((sv) => ({ name: sv.name, tools: sv.tools.map((t) => ({ name: t.name, description: t.description, tokens: s.tokens(JSON.stringify(asSpec(t))) })), tokens: s.tokens(chatPrompt([{ role: 'system', content: SYSTEM }], { tools: sv.tools.map(asSpec), generation: false })) - s.tokens(chatPrompt([{ role: 'system', content: SYSTEM }], { generation: false })) })),
+  // a tool's tokens as the chat template writes it: a new line and its schema in json.dumps spacing
+  servers: SERVERS.map((sv) => ({ name: sv.name, tools: sv.tools.map((t) => ({ name: t.name, description: t.description, tokens: s.tokens('\n' + pyJson(asSpec(t))) })) })),
+  budget: (() => {
+    const sys = s.tokens(chatPrompt([{ role: 'system', content: SYSTEM }], { generation: false }))
+    const all = SERVERS.flatMap((sv) => sv.tools.map(asSpec)), withTools = s.tokens(chatPrompt([{ role: 'system', content: SYSTEM }], { tools: all, generation: false }))
+    const schemas = all.reduce((a, t) => a + s.tokens('\n' + pyJson(t)), 0)
+    return { system: sys, template: withTools - sys - schemas, schemas }
+  })(),
   example: { listed: SERVERS[1].tools[1], spec: asSpec(SERVERS[1].tools[1]) },
   requests: REQUESTS, selection,
   skills: {
     system: SKILL_SYS, list: SKILLS.map((k) => ({ name: k.name, description: k.description, tokens: s.tokens(`- ${k.name}: ${k.description}`) })), request: ASK,
-    choice: pickAt, loaded, body, bodyTokens: s.tokens(body),
+    choice: pickAt, loaded, free: { text: free.text, loaded: freeLoad, choice: at >= 0 ? choicePoint(free.top!.slice(at)) : null }, body, bodyTokens: s.tokens(body),
     listTokens: s.tokens(skillList), allInlineTokens: allInline,
     withSkill: withSkill.content, without: without.content,
     context: { listed: s.tokens(chatPrompt(sk.slice(0, 2), { tools: [LOAD], generation: false })), loaded: s.tokens(chatPrompt(sk, { tools: [LOAD], generation: false })) },

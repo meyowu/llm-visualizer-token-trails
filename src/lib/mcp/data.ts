@@ -10,7 +10,10 @@ export interface Run { request: string; expected: string; called: string; ok: bo
 export const mcp = raw as unknown as {
   model: string
   system: string
-  servers: { name: string; tools: { name: string; description: string; tokens: number }[]; tokens: number }[]
+  /** Each tool's tokens as the prompt writes it. */
+  servers: { name: string; tools: { name: string; description: string; tokens: number }[] }[]
+  /** The four-server system prompt: its own words, the template's lines about tools, the schemas. */
+  budget: { system: number; template: number; schemas: number }
   example: { listed: McpTool; spec: { type: string; function: { name: string; description: string; parameters: object } } }
   requests: { text: string; server: string; tool: string }[]
   selection: { name: string; runs: Run[] }[]
@@ -19,6 +22,8 @@ export const mcp = raw as unknown as {
     list: { name: string; description: string; tokens: number }[]
     request: string
     choice: { p: number; prefix: string; options: [string, number][] }
+    /** The same request with nothing forced: its reply, and the skill it loaded if any. */
+    free: { text: string; loaded: string }
     loaded: string
     body: string
     bodyTokens: number

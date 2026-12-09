@@ -81,6 +81,7 @@ src/lib/tools/data.ts       types for src/data/tools.json
 src/lib/think/data.ts       types for src/data/think.json
 src/lib/rag/data.ts         types for src/data/rag.json, plainText() for model output
 src/lib/multi/data.ts       types for src/data/multi.json
+src/lib/mcp/data.ts         types for src/data/mcp.json
 src/lib/backprop/data.ts    types for src/data/backprop.json
 src/lib/scaling/data.ts     types for src/data/scaling.json
 src/lib/finetune/data.ts    types for src/data/finetune.json and src/data/lora.json
@@ -146,6 +147,11 @@ scripts/rag-export.ts       RAG for real: this site's glossary and legend embedd
                             four questions ranked by cosine, Qwen3-1.7B answers with and without the top 3; writes src/data/rag.json
 scripts/multi-export.ts     a multi-agent run with Qwen3-1.7B: an orchestrator with ask_worker hands pieces to workers that start empty and
                             must call lookup first; also one agent alone; every call's token counts; writes src/data/multi.json
+scripts/qwen-agent.ts       agent plumbing over qwen-model.ts: calls that keep the KV cache between calls (only the new part of a prompt is
+                            fed, cut at a shared <|im_start|>), tool calls parsed, an agent loop, a context's tokens by part
+scripts/mcp-export.ts       MCP and Skills with Qwen3-1.7B: four MCP servers' tools as schemas (tokens as the prompt writes them), the tool
+                            called for six requests with one, two and four servers, a skill listed by one line and loaded (unforced, then
+                            required), the answer with and without it; --skills-only reruns that part; writes src/data/mcp.json
 scripts/backprop-export.ts  GPT-2 small's forward and backward pass in float64 on the Training sentence: every weight's gradient, a dW
                             slice, per-position reach, finite-difference checks; writes src/data/backprop.json
 scripts/scaling-export.ts   GPT-2 small, medium and large (sizes via gpt2-model.ts's dims) scoring this site's glossary, which none of them
@@ -254,6 +260,9 @@ src/exhibits/agents/
                             system prompt, the <tool_call> with its probabilities, checks/run/<tool_response>, the answer, the vocabulary mask
   rag.ts                    RAG over this site's glossary and legend (scripts/rag-export.ts): passages, MiniLM embeddings as cells, a 2D PCA
                             map with hover, cosine ranking with the top-3 cut, the assembled prompt, answers with and without, two misses
+  mcp.ts                    MCP and Skills, a real Qwen3-1.7B run (scripts/mcp-export.ts): host, client and servers with the JSON-RPC
+                            messages, a listed tool as a schema in the prompt, the schemas' tokens on every call, the tool picked with
+                            one, two and four servers, skills listed by a line and loaded with a tool call, the answer with and without
   multiagent.ts             orchestrator and workers, a real Qwen3-1.7B run (scripts/multi-export.ts): one agent alone, the handoffs (ask_worker),
                             a worker's fresh context, the reports and the answer, a parallel timeline, tokens and contexts against one agent
 ```

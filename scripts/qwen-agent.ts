@@ -39,7 +39,9 @@ export class Session {
     // the cache holds the reply too; it is kept only up to the prompt, since the next prompt writes the reply its own way
     this.q.truncate(this.tokens(prompt)); this.cached = prompt
     const text = (o.force ?? '') + g.text
-    const toolCalls = [...text.matchAll(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g)].map((m) => { try { return JSON.parse(m[1]) } catch { return { name: 'invalid', arguments: { raw: m[1] } } } })
+    const toolCalls = [...text.matchAll(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g)].map((m) => { try { const c = JSON.parse(m[1]); return { name: String(c.name ?? 'invalid'), arguments: c.arguments ?? {} } } catch { return { name: 'invalid', arguments: { raw: m[1] } } } })
+    // a reply cut off inside a tool call is a call that could not be read, not an answer
+    if (/<tool_call>(?![\s\S]*<\/tool_call>)/.test(text)) toolCalls.push({ name: 'invalid', arguments: { raw: text.slice(text.lastIndexOf('<tool_call>')) } })
     return {
       text, content: text.replace(/<tool_call>[\s\S]*?<\/tool_call>/g, '').trim(), toolCalls,
       context: this.tokens(prompt) - (o.force ? this.tokens(o.force) : 0), output: g.steps.length, fed: this.tokens(rest),
