@@ -31,7 +31,10 @@ src/core/player.ts          Player: phases, t, play/pause, step buttons, Step/Au
 src/core/fonts.ts           registerFonts(): the three families as self-hosted woff2 (@fontsource files), Latin, Latin Ext, Greek
 src/core/link.ts            routeHref()/readAddress(): /anatomy/unembed/?phase=… on the site (/zh/anatomy/unembed/… in Chinese: pathIsZh(),
                             setPathLang()), #/anatomy/unembed?phase=… in the single-file preview (HASH_ROUTES); getParams()/setParams():
-                            page state in the address, replaceState only
+                            page state in the address, replaceState only; a model of the library has its own path, /models/kimi-k3/
+                            (the model page with a=kimi-k3; old /lineage/compare/?a= links are rewritten)
+src/core/meta.ts            setMeta(): a page names itself (title, description, the query its canonical address keeps) instead of
+                            exhibits/seo.ts; the model page uses it, after its model
 src/core/progress.ts        steps seen per page and the last place (rail ✓ / n of m, Resume on the start page)
 src/core/prefs.ts           pref.get/set: reader preferences in localStorage (speed, pacing, questions, temperature, strategy, lang)
 src/core/i18n.ts            EN / 中文: lang (a /zh/ path, else ?lang=, the reader's choice, the browser's language), loadLang (the Chinese is its own chunk), setLang/onLang, t() (English is the key; numbers and quoted spans are {} placeholders),
@@ -96,7 +99,8 @@ src/data/opening.json       the home animation's pass of gpt2.json, top 8 logits
                             (made by scripts/opening-export.mjs), so the home page does not download gpt2.json
 public/og.png               the 1200 × 630 share card: the home animation just before its title, with the name and address
 scripts/pages.mjs           after vite build: a page file per route and language (/zh/…) with its meta tags, hreflang, JSON-LD and its text
-                            (read from the built site in Chrome: title, description, header, All steps, code, references, the rail; a
+                            (read from the built site in Chrome: title, description, header, All steps, code, references, the rail with every
+                            list open; a page per model too, /models/<id>/, titled by the page itself; a
                             .static-page article and a .static-nav list that the app removes and styles.css hides unless scripts are
                             off), 404.html, sitemap.xml, robots.txt
 scripts/chrome.mjs          headless Chrome over the DevTools protocol through a pipe (no package): open a page, wait for the network,
@@ -219,7 +223,8 @@ src/exhibits/lineage/
                             distributions, real attention with no causal mask, sample perplexity under GPT-2 small against steps
   layers.ts                 a model's layers in words and as cells (patternText, layerWord, drawAttnCell, kindLine): shared by hybrid.ts and compare.ts
   compare.ts                the model page (route lineage/compare, not listed in the rail itself): one model of src/data/models.json (?a=,
-                            opened from its family's list in the rail), alone or diffed with another picked under Diff with (&b=): its rows,
+                            at /models/<id>/, opened from its family's list in the rail; titled after it with setMeta, and
+                            /lineage/compare/ without a model is the library's own page under seo.ts's title), alone or diffed with another picked under Diff with (&b=): its rows,
                             a layer map (attention kind, MLP or experts, no-RoPE layers), heads and KV per token, experts, where the
                             parameters are, the KV cache against context; captions via tf()
 src/exhibits/serving/

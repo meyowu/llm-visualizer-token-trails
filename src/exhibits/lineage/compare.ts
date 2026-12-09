@@ -2,6 +2,7 @@ import { F, fillRich, rr, serifAt } from '../../core/draw'
 import { select, type Spec } from '../../core/frame'
 import { raw, t, tf } from '../../core/i18n'
 import { getParams, readAddress, setParams } from '../../core/link'
+import { setMeta } from '../../core/meta'
 import { poke } from '../../core/stage'
 import { C, rgba, type RGB } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
@@ -186,13 +187,30 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   /** A formula line that says the same of each model. */
   const each = (ms: Model[], f: (m: Model) => string, col: RGB = C.ink2): [string, RGB][] => ms.flatMap((m, r) => [...(r ? [['     ', C.mute] as [string, RGB]] : []), [m.name, HUE[r]] as [string, RGB], [`  ${f(m)}`, col] as [string, RGB]])
 
+  /* ---------- the page's title and description, after its model ---------- */
+  /** What search results show for a model's page: its name, and what its checkpoint says, in a sentence. */
+  function meta(a: Model, b: Model | null) {
+    const qs = `a=${a.id}`
+    if (b) return { qs, title: `${tf('{} vs {}: architecture compared', a.name, b.name)} · Token Trails`, desc: tf('{} and {} side by side, each read from its own checkpoint: layers, attention kinds, heads, experts, parameters and KV cache.', a.name, b.name) }
+    const mlp = a.moe ? tf('{} experts', a.moe.experts) : t('dense MLP')
+    return {
+      qs, title: `${tf('{} architecture explained', a.name)} · Token Trails`,
+      desc: tf('{} ({}, {}) from its own checkpoint: {} parameters, {} per token; {} layers ({}); {}; a {} KV cache at {} tokens.',
+        a.name, a.org, a.released, fmtParams(a.params.total), fmtParams(a.params.active), a.layers, join(patternText(a)), mlp, fmtBytes(kvBytes(a, a.context)), fmtTokens(a.context)),
+    }
+  }
+
   /* ---------- Diff with: any other model, or none ---------- */
   const here = readAddress().route
   const NONE = ''
   const options = (): [string, [string, string][]][] => [['', [[NONE, t('none')]]], ...families().map(([g, ms]) => [g, ms.filter(([id]) => id !== c.sel.a)] as [string, [string, string][]])]
   let pick: HTMLElement | null = null
+  let named = getParams().has('a')
   function refresh() {
-    setParams({ a: c.sel.a, b: c.sel.b || null }, here)
+    // /lineage/compare/ is the library's own page (its default model, under exhibits/seo.ts's title); a model named in
+    // the address is that model's page, /models/<id>/, titled after it
+    setParams({ a: named ? c.sel.a : null, b: c.sel.b || null }, here)
+    if (named) setMeta(meta(c.A(), c.B()))
     frame.setTitle(c.A().name); frame.setSpecs(c.specs()); c.captions()
     // the list leaves out the model on the page, so it is rebuilt when that changes
     pick?.remove()
@@ -207,6 +225,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     const q = new URLSearchParams((e as CustomEvent<string>).detail ?? ''), a = q.get('a'), b = q.get('b')
     if (!a || modelById(a).id !== a) return
     c.sel.a = a; c.sel.b = b && b !== a && modelById(b).id === b ? b : ''
+    named = true
     refresh(); poke()
   })
 

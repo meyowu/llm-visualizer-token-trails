@@ -5,12 +5,13 @@ import { fallBackToEnglish, harvest, lang, loadLang, onLang, setLang, t } from '
 import { openAtPhase } from './core/player'
 import { pref } from './core/prefs'
 import { progress } from './core/progress'
-import { getParams, otherLangHref, pathIsZh, plainClick, readAddress, routeHref, routeHrefIn, HASH_ROUTES } from './core/link'
+import { getParams, oldModelAddress, otherLangHref, pathIsZh, plainClick, readAddress, routeHref, routeHrefIn, HASH_ROUTES } from './core/link'
+import { metaWriter, takeMeta, type PageMeta } from './core/meta'
 import { poke } from './core/stage'
 import { watchTheme } from './core/theme'
 import { reducedMotion } from './core/util'
 import { SEO } from './exhibits/seo'
-import { ALIASES, CATEGORIES, DEFAULT_ROUTE, FOUNDATIONS, GLOSSARY, ROUTES, START, DEFAULT_MODEL, exhibitsOf, isGroup, isHeading, type Exhibit, type Group, type Mount, type View } from './exhibits/registry'
+import { ALIASES, CATEGORIES, DEFAULT_ROUTE, FOUNDATIONS, GLOSSARY, ROUTES, START, exhibitsOf, isGroup, isHeading, type Exhibit, type Group, type Mount, type View } from './exhibits/registry'
 
 // a Chinese reader's text arrives before anything is drawn. If it cannot be fetched (a deploy renamed its chunk, or the
 // network failed), reload once for the new names as go() does for a page's code, then carry on in English
@@ -63,8 +64,10 @@ let current: { route: string; root: HTMLElement; destroy: () => void } | null = 
 })
 /* ---------- language: the fixed text of the page, and the switch ---------- */
 const langBtn = document.querySelector('.lang-btn') as HTMLAnchorElement
+/** The query that names what the page on screen shows (a model's id), kept by the switch to the other language. */
+let headQs = ''
 function syncLangLink(route: string) {
-  langBtn.href = otherLangHref(route || 'home')
+  langBtn.href = otherLangHref(route || 'home', headQs)
   langBtn.hreflang = lang === 'en' ? 'zh-Hans' : 'en'
 }
 /** Elements marked data-t (text), data-t-html (markup), data-t-title and data-t-aria keep their English in data-en*. */
@@ -202,8 +205,11 @@ function chevron(el: HTMLElement, name: string, isOpen: boolean, active: string)
 }
 /** Lists the reader opened or folded, by name. Until then a list is open on its own page and while it holds the view on screen. */
 const fam = new Map<string, boolean>()
-/** The view of `route` on screen, by its query's a (the model page opens on DEFAULT_MODEL). */
-const viewOnScreen = (route: string, active: string) => (active === route ? `a=${new URLSearchParams(readAddress().qs).get('a') ?? DEFAULT_MODEL}` : null)
+/** The view of `route` on screen, by its query's a (none on the library's own page, which shows DEFAULT_MODEL unnamed). */
+const viewOnScreen = (route: string, active: string) => {
+  const a = active === route ? new URLSearchParams(readAddress().qs).get('a') : null
+  return a ? `a=${a}` : null
+}
 const viewsOpen = (name: string, route: string, views: View[], active: string, own?: string) =>
   fam.get(name) ?? (active === own || views.some((v) => v.query === viewOnScreen(route, active)))
 function viewList(route: string, views: View[], active: string): HTMLElement {
@@ -368,7 +374,7 @@ function saveButton(route: string, root: HTMLElement) {
 /** The route (and ?query) in the address; old #/ links, old prefixes and unknown routes are rewritten in place. */
 function parse(): string {
   let { route: h, qs } = readAddress()
-  let fix = !HASH_ROUTES && location.hash.startsWith('#/')
+  let fix = (!HASH_ROUTES && location.hash.startsWith('#/')) || oldModelAddress()
   if (!HASH_ROUTES) {
     // the path names the language: a reader who chose Chinese is taken to /zh/…, and ?lang= has done its work
     const q = new URLSearchParams(qs)
@@ -386,6 +392,30 @@ function parse(): string {
 }
 
 const depth = (r: string) => r.split('/').length
+
+/** The head of the page on screen: title, description, canonical address and its other language, share-card tags. */
+function writeHead(route: string, m: PageMeta) {
+  headQs = m.qs
+  syncLangLink(route)
+  document.title = m.title
+  if (m.desc) document.querySelector('meta[name="description"]')?.setAttribute('content', m.desc)
+  if (HASH_ROUTES) return
+  const origin = 'https://tokentrails.org'
+  const enUrl = origin + routeHrefIn(route, false, m.qs), zhUrl = origin + routeHrefIn(route, true, m.qs)
+  const curUrl = lang === 'zh' ? zhUrl : enUrl
+  const set = (sel: string, v: string) => document.querySelector(sel)?.setAttribute(sel.startsWith('link') ? 'href' : 'content', v)
+  set('link[rel="canonical"]', curUrl)
+  set('link[rel="alternate"][hreflang="en"]', enUrl)
+  set('link[rel="alternate"][hreflang="zh-Hans"]', zhUrl)
+  set('link[rel="alternate"][hreflang="x-default"]', enUrl)
+  set('meta[property="og:type"]', route === 'home' ? 'website' : 'article')
+  set('meta[property="og:locale"]', lang === 'zh' ? 'zh_CN' : 'en_US')
+  set('meta[property="og:locale:alternate"]', lang === 'zh' ? 'en_US' : 'zh_CN')
+  set('meta[property="og:title"]', m.title)
+  set('meta[property="og:url"]', curUrl)
+  set('meta[name="twitter:title"]', m.title)
+  if (m.desc) { set('meta[property="og:description"]', m.desc); set('meta[name="twitter:description"]', m.desc) }
+}
 
 let navTicket = 0
 /** The page mounted last (kept across a language switch's remount), and whether a pushed address is waiting for its page. */
@@ -430,6 +460,7 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   root.className = 'view'
   main.appendChild(root)
   let destroy: () => void
+  metaWriter(null); takeMeta()
   try {
     if (!mount) throw new Error(`no code for ${route}`)
     destroy = mount(root, go)
@@ -448,31 +479,12 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   // the title and description search results show (exhibits/seo.ts), in the reader's language
   const seo = SEO[route], cat = CATEGORIES.find((c) => exhibitsOf(c).some((e) => e.route === route))?.title
   const title = seo ? (route === 'home' ? t(seo[0]) : `${t(seo[0])} · Token Trails`) : [t(nameOf(route)), cat && t(cat), 'Token Trails'].filter(Boolean).join(' · ')
-  const desc = seo ? t(seo[1]) : null
-  document.title = title
-  if (desc) document.querySelector('meta[name="description"]')?.setAttribute('content', desc)
+  writeHead(route, takeMeta() ?? { title, desc: seo ? t(seo[1]) : '', qs: '' })
+  metaWriter((m) => writeHead(route, m))
   syncLangLink(route)
-  if (!HASH_ROUTES) {
-    const origin = 'https://tokentrails.org'
-    const enUrl = origin + routeHrefIn(route, false), zhUrl = origin + routeHrefIn(route, true)
-    const curUrl = lang === 'zh' ? zhUrl : enUrl
-    document.querySelector('link[rel="canonical"]')?.setAttribute('href', curUrl)
-    document.querySelector('link[rel="alternate"][hreflang="en"]')?.setAttribute('href', enUrl)
-    document.querySelector('link[rel="alternate"][hreflang="zh-Hans"]')?.setAttribute('href', zhUrl)
-    document.querySelector('link[rel="alternate"][hreflang="x-default"]')?.setAttribute('href', enUrl)
-    document.querySelector('meta[property="og:type"]')?.setAttribute('content', route === 'home' ? 'website' : 'article')
-    document.querySelector('meta[property="og:locale"]')?.setAttribute('content', lang === 'zh' ? 'zh_CN' : 'en_US')
-    document.querySelector('meta[property="og:locale:alternate"]')?.setAttribute('content', lang === 'zh' ? 'en_US' : 'zh_CN')
-    document.querySelector('meta[property="og:title"]')?.setAttribute('content', title)
-    document.querySelector('meta[property="og:url"]')?.setAttribute('content', curUrl)
-    document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', title)
-    if (desc) {
-      document.querySelector('meta[property="og:description"]')?.setAttribute('content', desc)
-      document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', desc)
-    }
-  }
   // the opening animation has the whole window: no rail
   app.classList.toggle('home', route === 'home')
+
   app.classList.remove('menu-open'); syncRailBtn()
   renderRail(route)
   // the next page of the tour is the likeliest next click: fetch its code while the reader reads this one

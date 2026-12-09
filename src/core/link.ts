@@ -16,11 +16,26 @@ let zhPath = false
 /** Whether routeHref() writes Chinese addresses; core/i18n.ts keeps it in step with the language. */
 export const setPathLang = (zh: boolean) => { zhPath = zh }
 
+/*
+ * Every model of the library has an address of its own on the site, so it can be found by its name: the model page
+ * (route lineage/compare) with ?a=kimi-k3 lives at /models/kimi-k3/, its other keys (b, phase) stay in the query.
+ * The preview keeps #/lineage/compare?a=kimi-k3.
+ */
+const MODEL_ROUTE = 'lineage/compare', MODEL_PATH = /^models\/([a-z0-9][a-z0-9.-]*)$/
+/** The route's path segment and the query left once a model's id has moved into the path. */
+function pathParts(route: string, qs: string): [string, string] {
+  if (route !== MODEL_ROUTE) return [route, qs]
+  const q = new URLSearchParams(qs), a = q.get('a')
+  if (!a || !MODEL_PATH.test(`models/${a}`)) return [route, qs]
+  q.delete('a')
+  return [`models/${a}`, q.toString()]
+}
+
 /** The address of a route in a specific language: /anatomy/unembed/ or /zh/anatomy/unembed/ (#/… in the preview). */
 export function routeHrefIn(route: string, zh: boolean, qs = ''): string {
-  const q = qs ? '?' + qs : ''
-  if (HASH_ROUTES) return `#/${route}${q}`
-  return (zh ? '/zh' : '') + (route === 'home' ? '/' : `/${route}/`) + q
+  if (HASH_ROUTES) return `#/${route}${qs ? '?' + qs : ''}`
+  const [seg, rest] = pathParts(route, qs)
+  return (zh ? '/zh' : '') + (seg === 'home' ? '/' : `/${seg}/`) + (rest ? '?' + rest : '')
 }
 
 /** The address of a route in the current language. */
@@ -39,8 +54,19 @@ export function readAddress(): { route: string; qs: string } {
     const [route, qs] = h.replace(/^#\/?/, '').split('?')
     if (route || HASH_ROUTES) return { route, qs: qs ?? '' }
   }
-  return { route: location.pathname.replace(/^\/zh(?=\/|$)/, '').replace(/^\/+|\/+$/g, ''), qs: location.search.slice(1) }
+  const route = location.pathname.replace(/^\/zh(?=\/|$)/, '').replace(/^\/+|\/+$/g, ''), qs = location.search.slice(1)
+  // /models/kimi-k3/?b=kimi-k2 is the model page with a=kimi-k3 first in its query
+  const m = MODEL_PATH.exec(route)
+  if (m) {
+    const q = new URLSearchParams(qs)
+    q.delete('a')
+    return { route: MODEL_ROUTE, qs: `a=${m[1]}${q.size ? '&' + q.toString() : ''}` }
+  }
+  return { route, qs }
 }
+
+/** Whether the address spells a page the old way (the model page with its model in the query, not the path). */
+export const oldModelAddress = () => !HASH_ROUTES && /^(\/zh)?\/lineage\/compare\/?$/.test(location.pathname) && new URLSearchParams(location.search).has('a')
 
 /** The query of the current route. */
 export const getParams = () => new URLSearchParams(readAddress().qs)

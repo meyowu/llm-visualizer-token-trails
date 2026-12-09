@@ -36,6 +36,9 @@ if (unnamed.length) throw new Error(`no title and description in src/exhibits/se
   const ids = listed.map((v) => new URLSearchParams(v.query).get('a'))
   const wrong = [...listed.filter((v, i) => lib.get(ids[i]) !== v.name).map((v) => `${v.name} (${v.query})`), ...[...lib.keys()].filter((id) => ids.filter((x) => x === id).length !== 1)]
   if (wrong.length) throw new Error(`src/exhibits/registry.ts and src/data/models.json disagree on: ${wrong.join(', ')}`)
+  // and every model has a page of its own, /models/<id>/: the model page with that model, titled after it by the page
+  const lineage = pages.find((e) => e.route === 'lineage/compare')
+  pages.push(...[...lib.keys()].map((id) => ({ route: `models/${id}`, load: lineage.load })))
 }
 /** A page's path in a language: /anatomy/ or /zh/anatomy/ (the home page is / or /zh/). */
 const pathOf = (route, lang) => (lang === 'zh' ? '/zh' : '') + (route === 'home' ? '/' : `/${route}/`)
@@ -84,11 +87,15 @@ async function readView() {
   const text = (el) => el?.textContent.trim() ?? ''
   // the rail's list of pages with every group open, and where this page sits in it (for the breadcrumbs)
   const nav = document.querySelector('.nav')
+  // every list in the rail opened (a page's steps, a family's models), so each model's page is linked from every page
+  for (let i = 0, shut; i < 60 && (shut = nav.querySelector('a.ex[aria-expanded="false"] .tog, button.ex.fam[aria-expanded="false"]')); i++) shut.click()
   const link = (a) => `<a class="ex" href="${esc(a.getAttribute('href'))}"${a.hasAttribute('aria-current') ? ' aria-current="page"' : ''}><span>${esc(text(a.querySelector('span')))}</span></a>`
   const items = (ul) => [...ul.children].map((li) => {
     if (li.classList.contains('subh')) return `<li class="subh">${esc(text(li))}</li>`
-    const a = li.querySelector(':scope > a.ex'), kids = li.querySelector(':scope > ul.kids')
-    return a ? `<li>${link(a)}${kids ? `<ul class="kids">${items(kids)}</ul>` : ''}</li>` : ''
+    const a = li.querySelector(':scope > a.ex'), fam = li.querySelector(':scope > button.ex.fam'), kids = li.querySelector(':scope > ul.kids')
+    const sub = kids ? `<ul class="kids">${items(kids)}</ul>` : ''
+    // a family without a page of its own is a name over its models
+    return a ? `<li>${link(a)}${sub}</li>` : fam ? `<li><span class="ex"><span>${esc(text(fam.querySelector('span')))}</span></span>${sub}</li>` : ''
   }).join('')
   const groups = [...nav.querySelectorAll(':scope > section.group')].map((g) => `<section class="group"><p class="cat"><span class="t">${esc(text(g.querySelector('.cat .t')))}</span></p><ul>${items(g.querySelector(':scope > ul'))}</ul></section>`)
   const here = nav.querySelector('a[aria-current="page"]'), parent = here?.closest('ul.kids')?.closest('li')?.querySelector(':scope > a.ex')
@@ -120,8 +127,9 @@ async function readPages() {
   const server = http.createServer((req, res) => {
     const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname))
     const ext = path.extname(file)
-    // a page's address is the shell (the app draws the page from the path); anything else is a file
-    if (!ext) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(shell); return }
+    // a page's address is the shell (the app draws the page from the path); anything else is a file. A page's path ends
+    // in a slash, which also covers a model's (/models/qwen3.5-397b-a17b/, whose dot is not an extension)
+    if (!ext || req.url.split('?')[0].endsWith('/')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(shell); return }
     if (!file.startsWith(root) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) { res.writeHead(404); res.end(); return }
     res.writeHead(200, { 'content-type': TYPES[ext] ?? 'application/octet-stream' })
     fs.createReadStream(file).pipe(res)

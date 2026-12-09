@@ -1153,4 +1153,10 @@ export const lineage: Record<string, string> = {
   'A masked diffusion model is trained like BERT at every masking rate, and generates by starting from all masks.': '掩码扩散模型的训练和 BERT 相似，只是掩码比例从低到高都有；生成时从全是掩码开始。',
   'It has no causal mask: every position reads both sides, so there is no KV cache to reuse and each pass recomputes the whole sequence.': '它没有因果掩码：每个位置两边都读，所以没有可复用的 KV 缓存，每次计算都要重算整个序列。',
   'Too few steps cost quality: tokens unmasked together cannot agree with each other.': '步数太少会损害质量：同时揭开的词元没法互相配合。',
+  /* ---------- a model's own page: its title and description ---------- */
+  '{} architecture explained': '{0} 架构详解',
+  '{} vs {}: architecture compared': '{0} 与 {1}：架构对比',
+  '{} and {} side by side, each read from its own checkpoint: layers, attention kinds, heads, experts, parameters and KV cache.': '{0} 与 {1} 并排对比，各自从自己的检查点读出：层、注意力类型、头、专家、参数量和 KV 缓存。',
+  '{} ({}, {}) from its own checkpoint: {} parameters, {} per token; {} layers ({}); {}; a {} KV cache at {} tokens.': '{0}（{1}，{2}），从自己的检查点读出：{3} 参数，每个词元经过 {4}；{5} 层（{6}）；{7}；{9} 词元时 KV 缓存 {8}。',
+  '{} experts': '{0} 个专家',
 }
