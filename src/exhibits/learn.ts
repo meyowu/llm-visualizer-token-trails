@@ -868,6 +868,33 @@ const LEARN: Record<string, Learn> = {
       'Retrieval can miss, by wording or because no passage holds the answer, and the answer is only as good as what was retrieved.',
     ],
   },
+  mcp: {
+    refs: [["Model Context Protocol, Specification (tools)", "https://modelcontextprotocol.io/specification/2025-06-18/server/tools"], ["Anthropic 2024, Introducing the Model Context Protocol", "https://www.anthropic.com/news/model-context-protocol"], ["Anthropic 2025, Equipping agents for the real world with Agent Skills", "https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills"], ["Anthropic 2025, Code execution with MCP", "https://www.anthropic.com/engineering/code-execution-with-mcp"]],
+    code: {
+      lines: [
+        'tools = []',
+        'for server in connected_servers:                 # each a separate program',
+        "    tools += server.request('tools/list')        # name, description, inputSchema",
+        'prompt = chat_template(messages, tools=tools)    # every schema, on every call',
+        'reply = model.generate(prompt)',
+        'for call in parse_tool_calls(reply):',
+        "    result = server_of(call.name).request('tools/call', call)",
+        '',
+        'skills = [f"- {s.name}: {s.description}" for s in skill_folders]   # one line each',
+        "# load_skill(name) returns the folder's SKILL.md as a tool result",
+      ],
+      at: { protocol: [1, 2, 6], schema: [2, 3], cost: [3], choice: [4, 5], skills: [8, 9], follow: [9] },
+    },
+    checks: [
+      { phase: 'schema', q: 'Who sends tools/call to the MCP server?', options: ['The host, after it reads the model’s tool call', 'The model, directly', 'The server, on its own', 'The user'], answer: 0, why: 'The model only writes text in its own tool-call format. The host parses it and speaks MCP to the server.' },
+      { phase: 'skills', q: 'What does a skill cost in the context before it is used?', options: ['Its name and one line of description', 'Its whole instructions', 'Nothing at all', 'Its scripts and reference files'], answer: 0, why: 'Only the list of names and descriptions is in the prompt; the body is loaded with a tool call when a task needs it.' },
+    ],
+    recap: [
+      'MCP is one protocol for tools: a host connects to servers, lists their tools and calls them for the model.',
+      'Every listed tool becomes a schema in the prompt, so each one costs tokens on every call.',
+      'Skills keep a line per skill in the context and load the full instructions only when a task needs them.',
+    ],
+  },
   multiagent: {
     refs: [["Anthropic 2025, How we built our multi-agent research system", "https://www.anthropic.com/engineering/multi-agent-research-system"], ["Anthropic 2024, Building effective agents (orchestrator-workers)", "https://www.anthropic.com/engineering/building-effective-agents"], ["OpenAI Agents SDK, Handoffs", "https://openai.github.io/openai-agents-python/handoffs/"], ["Wu et al. 2023, AutoGen", "https://arxiv.org/abs/2308.08155"]],
     code: {

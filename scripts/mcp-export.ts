@@ -11,7 +11,7 @@
  *
  * Needs ~/.cache/token-trails/qwen3/ (see scripts/qwen-model.ts). Writes src/data/mcp.json.
  */
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { chatPrompt, type Message, type ToolSpec } from './qwen-model.ts'
 import { Session, tool } from './qwen-agent.ts'
 
@@ -72,12 +72,14 @@ function choicePoint(top: { text: string; p: number }[][]) {
 }
 
 const s = await Session.load()
-const sets = [
+/** `--skills-only` reruns only the Skills part and keeps the rest of an existing src/data/mcp.json. */
+const OLD = process.argv.includes('--skills-only') ? JSON.parse(readFileSync(new URL('../src/data/mcp.json', import.meta.url), 'utf8')) : null
+const sets = OLD ? [] : [
   { name: 'one server', servers: (r: { server: string }) => [r.server] },
   { name: 'two servers', servers: (r: { server: string }) => (r.server === 'calendar' ? ['calendar', 'web'] : ['files', 'git']) },
   { name: 'four servers', servers: () => ['files', 'git', 'calendar', 'web'] },
 ]
-const selection = sets.map((set) => ({
+const selection = OLD ? OLD.selection : sets.map((set) => ({
   name: set.name,
   runs: REQUESTS.map((r) => {
     const tools = SERVERS.filter((sv) => set.servers(r).includes(sv.name)).flatMap((sv) => sv.tools.map(asSpec))
@@ -99,6 +101,7 @@ const SKILLS = [
     '3. A body of one to three lines saying why the change was made, not what the diff shows.',
     '4. A last line "Refs: #<issue>" when the request names an issue.',
     'Never write "This commit". Never use emoji.',
+    'Reply with the commit message itself as plain text; it is not a tool to call.',
   ].join('\n') },
   { name: 'release-notes', description: 'Turn merged pull requests into release notes grouped by Added, Fixed and Changed.', body: '' },
   { name: 'sql-review', description: 'Review a SQL query for correctness and performance before it runs on production.', body: '' },
