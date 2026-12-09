@@ -45,9 +45,7 @@ const [ON_LINES] = splitPrompt(ON.prompt)
 const OFF_TOP: [string, number] = OFF.first[0] ?? [OFF.answer, 0]
 /** The first answer token's top 5, plus the right answer's row when it is not among them. */
 const OFF_ROWS: Bar[] = OFF.first.some(([s]) => s === R) ? bars(OFF.first) : [...bars(OFF.first), { text: R, p: OFF.rightP }]
-/** Tool Calling's run without tools: the question had no instruction to reply with the number alone. */
-const PLAIN_ANSWER = TC.plain.answer.match(/(\d+)\D*$/)?.[1] ?? '?'
-const EXTRA = (D.question.startsWith(TC.question) ? D.question.slice(TC.question.length).trim() : D.question).replace(/\.$/, '')
+/** Tool Calling's run without tools, where the question had no instruction to reply with the number alone. */
 const PLAIN_LINES = TC.plain.answer.replace(/\*\*/g, '').replace(/^#+ */gm, '').split('\n').map((l) => l.replace(/[^\x20-\x7e’“”→…]/g, '').trim()).filter(Boolean)
 const PLAIN_SHOW = [PLAIN_LINES.find((l) => /\b(?:[a-z] ){4,}[a-z]\b/i.test(l)), PLAIN_LINES[PLAIN_LINES.length - 1]].filter((l, i, a): l is string => !!l && a.indexOf(l) === i)
 
@@ -93,16 +91,12 @@ function withPicked(top: Top, i: number): Bar[] {
 type Cut = (typeof D.budget.cuts)[number]
 const CUTS: Cut[] = [...D.budget.cuts].sort((a, b) => a.n - b.n)
 const NMAX = Math.max(THOUGHT, 1, ...CUTS.map((c) => c.n))
-const FIRST_CUT: Cut | undefined = CUTS[0], LAST_CUT: Cut | undefined = CUTS[CUTS.length - 1]
+const LAST_CUT: Cut | undefined = CUTS[CUTS.length - 1]
 const isRight = (c: Cut) => c.argmax.trim() === R
 /** Among the cuts tried: the first whose first answer token is the right answer, and the first where that token has over 99%. */
 const C_ARG = CUTS.find(isRight), C99 = CUTS.find((c) => c.rightP > 0.99)
 /** Cut early, the model may start a sentence instead of a number: its greedy text, when the first token is not a number. */
 const sentence = (c: Cut) => (!/^\s*\d+\s*$/.test(c.argmax) && c.text ? c.text.replace(/\s+/g, ' ').trim() : '')
-const EARLY = CUTS.filter((c) => (!C_ARG || c.n < C_ARG.n) && sentence(c))
-/** The last such sentence, and the cut where its run of identical sentences starts. */
-const LATE_SAY = EARLY[EARLY.length - 1]
-const LATE_FROM = LATE_SAY && (() => { let i = CUTS.indexOf(LATE_SAY); while (i > 0 && sentence(CUTS[i - 1]) === sentence(LATE_SAY)) i--; return CUTS[i] })()
 const COUNT_RX = /\b(?:once|twice|thrice|\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/i
 /** A cut's label on the chart: its answer token, or the sentence's last two words up to the count it states (“…appears once”); null when it states none. */
 function says(c: Cut): string | null {
@@ -139,10 +133,8 @@ const kib = (b: number) => `${+(b / 1024).toFixed(1)} KiB`
 const bytes = (b: number) => (b < 1024 ** 2 ? kib(b) : `${(b / 1024 ** 2).toFixed(1)} MiB`)
 /** The seeded runs; with none in the file yet, the run above is the one. */
 const SAMPLES = D.samples.length ? D.samples : [{ seed: ON.seed, tokens: N, thought: THOUGHT, answer: ON.answer, capped: false }]
-const LENS = SAMPLES.flatMap((s) => (s.thought === null ? [] : [s.thought]))
 /** A run's bar: its thought, or the cap when it was cut off, or all it wrote. */
 const barOf = (s: (typeof SAMPLES)[number]) => s.thought ?? (s.capped ? D.cap : s.tokens)
-const LEN_MIN = LENS.length ? Math.min(...LENS) : 0, LEN_MAX = LENS.length ? Math.max(...LENS) : 0
 const RIGHTS = SAMPLES.filter((s) => s.answer?.trim() === R).length
 const ALL_TOKENS = SAMPLES.reduce((a, s) => a + s.tokens, 0)
 /** The vote over the runs' answers (self-consistency): the most common answer, a tie, or none when no run answered. */
@@ -164,37 +156,17 @@ const COMPARE: Record<string, [string, string]> = {
   origin: ['fine-tuning on answers, as off-policy distillation does', 'training/sft?phase=grade'],
 }
 
-const BF = 'Budget forcing keeps the first n tokens of the thought, appends a stop-thinking instruction adapted from Qwen3’s technical report and reads the first answer token.'
+const BF = 'Budget forcing cuts the thought after n tokens, appends a stop-thinking instruction and reads the first answer token.'
 const budgetCap = (): [string, string] => {
-  if (!FIRST_CUT || !LAST_CUT || !BEST) return [`${BF} There are no cuts in this data file yet.`, 'no cuts yet']
-  const s0 = sentence(FIRST_CUT)
-  const early = !s0
-    ? ` At n = ${FIRST_CUT.n} the answer is “${show(FIRST_CUT.argmax)}”, with P(${R}) = ${pp(FIRST_CUT.rightP)}.`
-    : LATE_SAY && LATE_FROM && sentence(LATE_SAY) !== s0
-      ? ` Cut at n = ${FIRST_CUT.n}, it does not give the number but starts a sentence: “${s0}…”; from the cut at n = ${LATE_FROM.n} on, it starts “${sentence(LATE_SAY)}…”.`
-      : ` Cut at n = ${FIRST_CUT.n}, it does not give the number but starts a sentence: “${s0}…”.`
-  const drop = DROP > 0 ? ` P(${R}) does not only rise: ${pp(CUTS[DROP - 1].rightP)} at n = ${CUTS[DROP - 1].n}, ${pp(CUTS[DROP].rightP)} at n = ${CUTS[DROP].n}.` : ''
-  if (!C_ARG) return [`${BF}${early}${drop} At none of the cuts tried does it answer “${R}” first; P(${R}) is highest at n = ${BEST.n}, with ${pp(BEST.rightP)}.`, `“${R}” never first · max P(${R}) = ${pp(BEST.rightP)} at n = ${BEST.n}`]
+  if (!LAST_CUT || !BEST) return [`${BF} There are no cuts in this data file yet.`, 'no cuts yet']
+  const drop = DROP > 0 ? ` P(${R}) does not only rise on the way: ${pp(CUTS[DROP - 1].rightP)} at n = ${CUTS[DROP - 1].n}, ${pp(CUTS[DROP].rightP)} at n = ${CUTS[DROP].n}.` : ''
+  if (!C_ARG) return [`${BF} At none of the cuts tried does it answer “${R}” first; P(${R}) is highest at n = ${BEST.n}, with ${pp(BEST.rightP)}.${drop}`, `“${R}” never first · max P(${R}) = ${pp(BEST.rightP)} at n = ${BEST.n}`]
   const late = C99
-    ? ` Among the cuts tried, it first answers “${R}” at n = ${C_ARG.n}, after “${before(C_ARG.n)}”, and P(${R}) first goes above 99% at n = ${C99.n}, after “${before(C99.n)}”.`
-    : ` Among the cuts tried, it first answers “${R}” at n = ${C_ARG.n}, after “${before(C_ARG.n)}”; with the whole thought P(${R}) is ${pp(LAST_CUT.rightP)}.`
-  return [`${BF}${early}${drop}${late}`, C99 ? `first “${R}” at n = ${C_ARG.n} · P(${R}) > 99% at n = ${C99.n}` : `first “${R}” at n = ${C_ARG.n} · P(${R}) = ${pp(LAST_CUT.rightP)} at n = ${LAST_CUT.n}`]
+    ? ` Among the cuts tried, it first answers “${R}” at n = ${C_ARG.n}, and P(${R}) first goes above 99% at n = ${C99.n}.`
+    : ` Among the cuts tried, it first answers “${R}” at n = ${C_ARG.n}; with the whole thought P(${R}) is ${pp(LAST_CUT.rightP)}.`
+  return [`${BF}${late}${drop}`, C99 ? `first “${R}” at n = ${C_ARG.n} · P(${R}) > 99% at n = ${C99.n}` : `first “${R}” at n = ${C_ARG.n} · P(${R}) = ${pp(LAST_CUT.rightP)} at n = ${LAST_CUT.n}`]
 }
 
-const WIDER = 'test-time compute spent wider instead of longer.'
-function seedLens() {
-  const n = SAMPLES.length
-  if (!LENS.length) return ` Over ${n} seeds no thought finished within ${D.cap} tokens`
-  if (LENS.length === 1) return ` Over ${n} seeds one thought finished, in ${LENS[0]} tokens`
-  return LEN_MIN < LEN_MAX ? ` Over ${n} seeds the finished thoughts took ${LEN_MIN} to ${LEN_MAX} tokens` : ` Over ${n} seeds the finished thoughts took ${LEN_MIN} tokens each`
-}
-function voteSay() {
-  const all = ALL_TOKENS.toLocaleString('en-US')
-  if (!VOTE.k) return ` No run gave an answer to vote on, for ${all} tokens in all.`
-  if (VOTE.tie) return VOTE.k === 1 ? ` A vote over all of them (self-consistency) is a tie, one run each, for ${all} tokens in all: ${WIDER}` : ` A vote over all of them (self-consistency) is a tie, ${VOTE.k} runs each, for ${all} tokens in all: ${WIDER}`
-  if (VOTE.majority) return ` A majority vote over all of them (self-consistency) says “${VOTE.answer}” for ${all} tokens in all: ${WIDER}`
-  return ` A vote over all of them (self-consistency) picks the most common answer, “${VOTE.answer}”, from ${VOTE.k} of ${SAMPLES.length} runs, for ${all} tokens in all: ${WIDER}`
-}
 /** The vote, as one line under the seeds' chart. */
 function voteLine() {
   const all = ALL_TOKENS.toLocaleString('en-US'), n = SAMPLES.length
@@ -203,25 +175,24 @@ function voteLine() {
   return VOTE.majority ? `majority vote: “${VOTE.answer}”, ${VOTE.k} of ${n} runs · ${all} tokens in all` : `most common: “${VOTE.answer}”, ${VOTE.k} of ${n} runs · ${all} tokens in all`
 }
 
-const COST = `Tokens written: ${OFF.tokens} with thinking off, ${N} with thinking on. Thinking tokens are generated and billed like any output tokens, one decode step each, and each keeps ${kib(KV)} of keys and values in the KV cache: ${bytes(CTX_OFF * KV)} against ${bytes(CTX_ON * KV)} by the end.`
+const COST = `Tokens written: ${OFF.tokens} with thinking off, ${N} with thinking on. Each is one decode step, billed as output, and keeps ${kib(KV)} of keys and values in the KV cache.`
 
 const CAPS: Record<string, [string, string]> = {
   direct: [
     `With thinking off, the chat template ends with an empty think block, so the first token ${MODEL} writes is its answer: “${OFF.answer}”, at ${pct(OFF_TOP[1])}. The right answer, “${R}”, is at rank ${OFF.rightRank} with ${pp(OFF.rightP)}. ` +
       (OFF.rightSampled === 0
-        ? `With the checkpoint’s own sampling settings its probability is ${OFF.rightSampled}: it is filtered out, so sampling more often would not help.`
-        : `With the checkpoint’s own sampling settings its probability is ${pp(OFF.rightSampled)}, about 1 sample in ${Math.round(1 / OFF.rightSampled).toLocaleString('en-US')}.`) +
-      ` On the Tool Calling page, without “${EXTRA}”, the same model spelled the word out and still answered ${PLAIN_ANSWER}; here it has to commit in one token.`,
+        ? 'The checkpoint’s own sampling settings filter it out, so sampling again would not help.'
+        : `With the checkpoint’s own sampling settings it comes up about once in ${Math.round(1 / OFF.rightSampled).toLocaleString('en-US')} samples.`),
     `greedy: ${OFF.answer} (${pct(OFF_TOP[1])}) · P(${R}) = ${pp(OFF.rightP)}`,
   ],
-  think: [`With thinking on, the template stops at <|im_start|>assistant: the empty block is not prefilled, and nothing else changes. So the model opens <think> itself and writes a chain of thought, ${THOUGHT} tokens, each sampled at temperature ${SM.temperature}, top-k ${SM.topK} and top-p ${SM.topP} (seed ${ON.seed}). Then it writes </think> and answers “${ON.answer}”, at ${pct(ON.answerP)}.`, `${THOUGHT} thought tokens, then “${ON.answer}” at ${pct(ON.answerP)}`],
-  trace: [`The whole thought, each token shaded by the probability the model gave it: the stronger the shading, the less likely. It spells the word out (“${SPELL}”), numbers the letters and re-checks ${WAITS.length} times with “Wait”${ALWAYS_RIGHT ? ', though it never wrote a wrong count' : ''}. ${FORKS.size ? `At ${FORKS.size} tokens (outlined) the sampler did not take the top choice.` : 'The sampler took the top choice at every token.'} Every token is still one next-token sample: a reasoning model’s thinking is text it reads back.`, `${THOUGHT} tokens · ${WAITS.length} re-checks · ${FORKS.size} forks`],
+  think: [`With thinking on, the template stops at <|im_start|>assistant, without the empty block. The model opens <think> itself, writes ${THOUGHT} sampled tokens of thought, closes it and answers “${ON.answer}”, at ${pct(ON.answerP)}.`, `${THOUGHT} thought tokens, then “${ON.answer}” at ${pct(ON.answerP)}`],
+  trace: [`Each token is shaded by the probability the model gave it: the stronger the shading, the less likely. It spells the word out (“${SPELL}”), numbers the letters and re-checks ${WAITS.length} times with “Wait”${ALWAYS_RIGHT ? ', though it never wrote a wrong count' : ''}. A thought is ordinary sampled text that the model reads back.`, `${THOUGHT} tokens · ${WAITS.length} re-checks · ${FORKS.size} forks`],
   budget: budgetCap(),
   cost: [
-    COST + (SAMPLES.length > 1 ? `${seedLens()}, and ${RIGHTS} of ${SAMPLES.length} runs answered “${R}”.${voteSay()}` : ' Another seed would think for longer or shorter, and sampling several runs to take a majority vote (self-consistency) multiplies the cost again: test-time compute spent wider instead of longer.'),
+    COST + (SAMPLES.length > 1 ? ` Over ${SAMPLES.length} seeds, ${RIGHTS} runs answered “${R}”; a vote over them (self-consistency) costs ${ALL_TOKENS.toLocaleString('en-US')} tokens in all.` : ' A majority vote over several seeds (self-consistency) multiplies the cost again.'),
     `${OFF.tokens} vs ${N} tokens · ${kib(KV)} of KV cache each`,
   ],
-  origin: ['Qwen3’s flagship models learned to think in four post-training stages: Long-CoT Cold Start, Reasoning RL (GRPO on 3,995 query–verifier pairs), Thinking Mode Fusion and General RL. Fusion trains one model for both modes, switched by a flag in the prompt; its non-thinking samples “retain an empty thinking block”, which is why the prefilled empty block turns thinking off. Qwen3-1.7B was not trained this way: it was distilled from the larger models, off-policy and then on-policy, for 1/10 of the GPU hours.', 'flagships: 4 stages · 1.7B: distilled'],
+  origin: ['Qwen3’s flagship models learned to think in four post-training stages, two of them reinforcement learning. One stage trains both modes into one model; its non-thinking samples “retain an empty thinking block”, which is why prefilling an empty block turns thinking off. Qwen3-1.7B was distilled from the larger models instead.', 'flagships: 4 stages · 1.7B: distilled'],
 }
 
 const HINT = `Real runs of ${MODEL}: every token, probability and cut shown comes from them.`

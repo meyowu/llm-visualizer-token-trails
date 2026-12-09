@@ -52,7 +52,7 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['Mamba-130m is GPT-2 small’s size, but it has no attention. Each of its 24 blocks is one mixer: a widening projection, a short causal convolution, a selective state-space scan and a gate. Tokens exchange information only through a state carried from left to right. Click a label to jump.', '24 × 768 · 130M · no attention'],
+  blocks: ['Mamba-130m is GPT-2 small’s size, but it has no attention. Each of its 24 blocks is one mixer: a widening projection, a short causal convolution, a selective state-space scan and a gate. Tokens exchange information only through a state carried from left to right.', '24 × 768 · 130M · no attention'],
   cost: ['To predict the next token, attention compares it with every earlier token and keeps all their keys and values, so the KV cache grows with every token. Mamba carries a fixed-size state instead: each new token costs the same, and past about 38 tokens its state is smaller than GPT-2’s cache.', 'KV cache n × 36 KiB · state 1.3 MiB'],
   scan: ['The state is a small vector per channel (16 numbers in Mamba). At each token it is decayed by Ā and the input is written in through B̄; C reads the output. Here one toy channel with a 4-number state and the same step size Δ for every token, as in the earlier S4 models.', 'h_t = Ā h_t−1 + B̄ x_t · y_t = C h_t'],
   select: ['Mamba makes the step size Δ, and B and C, depend on the current token. A large Δ writes the token in strongly and forgets more of the past; a small one lets it pass and keeps the memory. Right: real Δ from Mamba-130m; in its middle layers the names get the largest steps.', 'Δ_t = softplus(W x_t) · Ā_t = exp(Δ_t A)'],

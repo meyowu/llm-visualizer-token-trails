@@ -32,7 +32,7 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['LLaMA keeps GPT-2\'s block: pre-norm, residual adds, causal attention. Four parts change, marked in the lower row; click one to jump to it. Also different: no bias terms anywhere, an untied output matrix (not W_Eᵀ), RMSNorm as the final norm, and a 128K-token vocabulary.', '4 changes · same block'],
+  blocks: ['LLaMA keeps GPT-2\'s block: pre-norm, residual adds, causal attention. Four parts change, marked in the lower row. Also different: no bias terms anywhere, an untied output matrix (not W_Eᵀ), RMSNorm as the final norm, and a 128K-token vocabulary.', '4 changes · same block'],
   rope: ['GPT-2 adds a learned position vector once at the input. LLaMA instead rotates each pair of query and key numbers by an angle that grows with position, inside every attention layer. Use the q, k and shift controls below to test it.', 'θⱼ = base^(−2j / d_head)'],
   rms: ['LayerNorm centres each token and scales it to unit spread. RMSNorm only rescales by the root mean square: simpler, slightly faster, and just as stable.', 'x / √(mean(x²) + ε)'],
   swiglu: ['GPT-2\'s MLP widens, applies GELU and narrows. LLaMA\'s runs two projections side by side and lets one gate the other, a pattern called SwiGLU.', '(SiLU(x·W_gate) ⊙ x·W_up) · W_down'],

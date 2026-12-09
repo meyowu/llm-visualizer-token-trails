@@ -62,7 +62,7 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['DiT keeps the Transformer block but changes what flows through it: noisy image patches instead of tokens, no mask, and the noise in each patch as the output. The timestep and class label are not tokens; they set each LayerNorm’s scale and shift and gate each sub-layer (adaLN-Zero). Click a label to jump.', '28 × 1,152 · 675M · 256 patches'],
+  blocks: ['DiT keeps the Transformer block but changes what flows through it: noisy image patches instead of tokens, no mask, and the noise in each patch as the output. The timestep and class label are not tokens; they set each LayerNorm’s scale and shift and gate each sub-layer (adaLN-Zero).', '28 × 1,152 · 675M · 256 patches'],
   noise: ['Diffusion trains a model to undo noise. A clean image is mixed with Gaussian noise, a little at t = 1 and completely by t = 1,000; the model sees the noisy image and t and predicts the noise that was added. This is the exact mix on a toy image, with DiT’s schedule.', 'x_t = √ᾱ_t · x_0 + √(1 − ᾱ_t) · ε'],
   latent: ['DiT works on a compressed image: a pretrained autoencoder turns 256 × 256 × 3 pixels into a 32 × 32 × 4 latent, and 2 × 2 patches of it make 256 tokens of 16 numbers. Smaller patches mean more tokens, more compute and better images.', '256² × 3 → 32² × 4 → 256 tokens'],
   adaln: ['In GPT-2, LayerNorm’s γ and β are fixed after training. In DiT a small network computes them, and a gate on each sub-layer’s output, from the timestep and the class, separately for every block. These are real DiT-XL/2 values; some sub-layers are almost switched off.', 'x + α · f(LN(x) · (1 + γ) + β)'],

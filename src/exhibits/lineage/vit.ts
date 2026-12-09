@@ -61,7 +61,7 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['ViT-B/16 has GPT-2 small’s width and depth, arranged like BERT (no mask), but its tokens are image patches: the vocabulary lookup becomes one matrix product on raw pixels, and the output is one class for the whole image, read from a [CLS] token. Click a label to jump.', '12 × 768 · 86M · 197 tokens'],
+  blocks: ['ViT-B/16 has GPT-2 small’s width and depth, arranged like BERT (no mask), but its tokens are image patches: the vocabulary lookup becomes one matrix product on raw pixels, and the output is one class for the whole image, read from a [CLS] token.', '12 × 768 · 86M · 197 tokens'],
   patches: ['A 224 × 224 image is cut into a 14 × 14 grid of 16 × 16 patches. Read row by row, the 196 patches become the token sequence; each one is 16 × 16 × 3 = 768 numbers of red, green and blue. (A toy grey image here.)', '224² → 14 × 14 patches → 196 tokens'],
   embed: ['Each flattened patch is multiplied by one learned matrix, the same for every patch. This replaces GPT-2’s vocabulary lookup and equals a 16 × 16 convolution with stride 16. On the right, the top principal components of ViT-B/16’s real 768 filters.', 'x = patches · W_patch (768 × 768)'],
   positions: ['A learned [CLS] token goes in front, and each of the 197 slots gets a learned position vector, a plain 1D list. Yet in the real model each patch position’s vector is most like its neighbours’ and its own row’s and column’s: training rediscovered the 2D grid. Hover a small map.', 'x = [CLS; patches] + P (197 × 768)'],

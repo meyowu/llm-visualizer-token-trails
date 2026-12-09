@@ -53,7 +53,7 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['Mixtral’s block is LLaMA’s (RMSNorm, RoPE, grouped-query attention) except for the MLP: each layer has 8 expert MLPs and a small router that sends each token to 2 of them. Click a label to jump to that part.', '8 experts per layer · top 2 · 32 layers'],
+  blocks: ['Mixtral’s block is LLaMA’s (RMSNorm, RoPE, grouped-query attention) except for the MLP: each layer has 8 expert MLPs and a small router that sends each token to 2 of them.', '8 experts per layer · top 2 · 32 layers'],
   route: ['The router is one small matrix: a token’s vector times W_g gives one score per expert. The two highest scores win, and a softmax over just those two sets how much each winner counts. Hover the cells.', 'g = softmax(top-2(x · W_g))'],
   dispatch: ['Each token runs through its two experts only, and the two outputs are added with the router’s weights. Different tokens pick different experts, so some experts get more of the batch than others, and some get none.', 'y = g_a · E_a(x) + g_b · E_b(x)'],
   params: ['All 8 experts must sit in memory: 46.7B parameters. But each token runs only 2 of them, 12.9B parameters, so it costs about as much compute as a 13B dense model.', '46.7B stored · 12.9B used per token'],

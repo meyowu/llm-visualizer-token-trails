@@ -83,7 +83,7 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['DeepSeek-V3 changes both halves of GPT-2’s block. Attention becomes multi-head latent attention (MLA), which caches one small latent per token instead of every head’s keys and values. The MLP becomes DeepSeekMoE: one shared expert plus 256 small routed experts, 8 per token. Click a label to jump there.', '61 layers · 671B total · 37B per token'],
+  blocks: ['DeepSeek-V3 changes both halves of GPT-2’s block. Attention becomes multi-head latent attention (MLA), which caches one small latent per token instead of every head’s keys and values. The MLP becomes DeepSeekMoE: one shared expert plus 256 small routed experts, 8 per token.', '61 layers · 671B total · 37B per token'],
   mla: ['MLA squeezes each token’s vector into a latent c of 512 numbers (2 here) and caches only that. Every head’s keys and values are rebuilt from c by up-projections. Position goes into a separate 64-number RoPE key shared by all heads, which is cached too. Hover the cells.', 'c = h · W_DKV · K = c · W_UK · V = c · W_UV'],
   cache: ['Per token and layer, full multi-head attention would cache 2 × 128 heads × 128 numbers; MLA caches 512 + 64. Over 61 layers that is 3.8 MiB against 69 KiB per token, 57 times less, which is what makes a 128K-token context affordable.', '(512 + 64) × 61 layers × 2 bytes'],
   moe: ['DeepSeekMoE splits the experts into many small ones: 256 routed experts, 8 chosen per token, plus one shared expert every token uses. Scores are sigmoids, normalised over the chosen 8. More, smaller experts give far more combinations to specialise.', '1 shared + top 8 of 256 routed'],
