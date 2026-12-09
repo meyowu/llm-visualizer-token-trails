@@ -27,18 +27,22 @@ const base = (p: string) => p.replace(/^scripts\//, '')
 const CALL = X.calls[X.calls.length - 1]
 const CTX = sum(CALL.parts), TOOLTOK = sum(CALL.parts.filter((p) => p.kind === 'tool'))
 const toolShare = Math.round((TOOLTOK / CTX) * 100)
-/** Files whose header names the model the question asks about, as the model read them. */
-const truth = X.steps.filter((s) => s.result.includes('Qwen3-1.7B')).map((s) => base(s.arg))
+/** Files whose whole header names the model the question asks about. */
+const truth = X.files.filter((f) => f.mentions).map((f) => base(f.path))
+/** Each tool result's tokens as fed in the context (the header plus the template around it). */
+const TOOLPARTS = CALL.parts.filter((p) => p.kind === 'tool').map((p) => p.tokens)
 const named = X.files.map((f) => base(f.path)).filter((f) => X.answer.includes(f))
 const wrongNamed = named.filter((f) => !truth.includes(f))
-/** The follow-up's answer is right when it gives the embedding model's 6 layers and its name (the RAG header: a 6-layer BERT, all-MiniLM-L6-v2). */
 /** The summary repeats the wrong conclusion when the answer named a file wrongly and the summary claims all of them. */
 const KEPT_WRONG = wrongNamed.length > 0 && /\ball (of them|six)\b/i.test(X.summary.text)
+/** The follow-up's answer is right when it gives the embedding model's 6 layers and its name (the RAG header: a 6-layer BERT, all-MiniLM-L6-v2). */
 const right = (f: Follow) => /\b6\b|\bsix\b/i.test(f.answer) && /MiniLM/i.test(f.answer)
 /** Right, wrong, or no answer at all: a reply that only says it will look something up, with no tool call. */
 const verdict = (f: Follow) => right(f) ? '✓ ' + t('right') : !f.reads.length && /^(I will|I'll|Let me)\b/.test(f.answer) ? '× ' + t('no answer: it stopped') : '× ' + t('wrong')
 const FOL: [string, string, Follow][] = [['full context', 'everything kept', X.full], ['cleared', 'old tool results cleared', X.cleared], ['compacted', 'a summary only', X.compact]]
 const total = (f: Follow) => sum(f.parts)
+/** The full context's follow-up found its prefix in the KV cache (a --follow-only rerun starts cold). */
+const CACHED = X.full.fed < total(X.full) / 2
 
 const COMPARE: Record<string, [string, string]> = {
   fill: ['a context that grows every step', 'agents/react?phase=context'],
@@ -52,8 +56,8 @@ const CAPS: Record<string, [string, string]> = {
   fill: [`Everything a model knows during a call is its context: the system prompt, the tool schemas, the question, its own earlier replies and every tool result. Here the agent read the headers of six export scripts; ${toolShare}% of the context at its second call is tool results.`, `${nf(CTX)} tokens · ${nf(TOOLTOK)} of them tool results`],
   read: [`The model asked for all six files in its first reply and answered from them in its second. ${wrongNamed.length ? `It named ${wrongNamed.join(', ')} too, whose header never mentions Qwen3-1.7B: a wrong conclusion that now sits in the context like any other text.` : 'Its answer matched the headers.'}`, `${X.steps.length} reads · ${named.length} named`],
   clear: [`Clearing swaps every tool result but the last for a short marker, and the context drops from ${nf(total(X.full))} to ${nf(total(X.cleared))} tokens. Asked about rag-export.ts, whose header was cleared, the model ${X.cleared.reads.length ? 'read it again before answering.' : 'did not read it again, though read_file was still offered: it said the header does not give the answer, which is false.'}`, `${nf(total(X.full))} → ${nf(total(X.cleared))} tokens · ${X.cleared.reads.length} reads again`],
-  compact: [`Compaction has the model summarize the run and starts a new context from the summary: ${nf(total(X.compact))} tokens instead of ${nf(total(X.full))}. ${KEPT_WRONG ? 'The summary kept the wrong claim that all six files run Qwen3-1.7B and left out what rag-export.ts said. ' : 'The summary left out what rag-export.ts said. '}${X.compact.reads.length ? 'Asked the follow-up, the model read the file again.' : 'Asked the follow-up, the model wrote that it would check the file, then stopped without calling read_file.'}`, `${nf(X.summary.output)}-token summary · ${nf(total(X.compact))} tokens in all`],
-  cost: [`Only the full context gave the right answer, and it fed the fewest new tokens: everything before the follow-up was already in the KV cache, so the call read ${nf(X.full.fed)}. Clearing changed text early in the context, so ${nf(X.cleared.fed)} tokens were read anew. Making room helps once a context would overflow, but only if the agent reads back what it threw away.`, `fed ${nf(X.full.fed)} · ${nf(X.cleared.fed)} · ${nf(X.compact.fed)} tokens`],
+  compact: [`Compaction has the model summarize the run and starts a new context from the summary: ${nf(total(X.compact))} tokens instead of ${nf(total(X.full))}. ${KEPT_WRONG ? 'The summary kept the wrong claim that all six files run Qwen3-1.7B and dropped what rag-export.ts said; ' : 'The summary dropped what rag-export.ts said; '}${X.compact.reads.length ? 'asked the follow-up, the model read the file again.' : 'asked the follow-up, the model said it would check the file and stopped without calling read_file.'}`, `${nf(X.summary.output)}-token summary · ${nf(total(X.compact))} tokens in all`],
+  cost: [CACHED ? `Only the full context gave the right answer, and it fed the fewest tokens: everything up to its last reply was already in the KV cache, so the call fed that reply and the follow-up, ${nf(X.full.fed)} tokens. Clearing changed text early in the context, so ${nf(X.cleared.fed)} tokens were fed again.` : `Only the full context gave the right answer. Clearing and compaction made the context shorter: ${nf(total(X.cleared))} and ${nf(total(X.compact))} tokens instead of ${nf(total(X.full))}.`, `tokens fed: ${nf(X.full.fed)} · ${nf(X.cleared.fed)} · ${nf(X.compact.fed)}`],
 }
 
 export function mountContext(root: HTMLElement, nav: Nav): () => void {
@@ -69,7 +73,7 @@ export function mountContext(root: HTMLElement, nav: Nav): () => void {
         { label: 'context', value: `${nf(CTX)} tokens` },
       ],
     },
-    size: [1040, 480],
+    size: [1040, 420],
     aria: 'Context engineering on a real Qwen3-1.7B run: the context by part, six file headers read in one reply, a follow-up answered from the full context, from one with old tool results cleared and from a compacted summary, and the tokens each used.',
     phases: PHASES, learn: 'context', tokens: words(['system', 'tools', 'question', 'results']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['clear', 9],
@@ -117,7 +121,9 @@ function scenes({ stage, mk, k }: Env) {
   const fileLabels = (parts: Part[]) => { let j = 0; return parts.map((p) => (p.kind === 'tool' ? base(X.steps[j++]?.arg ?? '') : null)) }
   function text(s: string, x: number, y: number, w: number, a: number, col: RGB = C.ink2, max = 6, font = f105) {
     const y0 = y
-    for (const l of raw(() => wrap(s, w - 16, font)).slice(0, max)) { runs([[l, col]], x + 12, y + rowH / 2, a, font); y += rowH }
+    const all = raw(() => wrap(s, w - 16, font)), ls = all.slice(0, max)
+    if (all.length > max) ls[max - 1] += ' …'
+    for (const l of ls) { raw(() => runs([[l, col]], x + 12, y + rowH / 2, a, font)); y += rowH }
     return [y0, y] as const
   }
 
@@ -128,22 +134,22 @@ function scenes({ stage, mk, k }: Env) {
     bar(CALL.parts, x0, y0, 34, scale, 1, eout(clamp(p / 0.5)), fileLabels(CALL.parts))
     legend(x0, y0 + 52, eout(clamp((p - 0.3) / 0.12)))
     // the parts as a table
-    const a2 = eout(clamp((p - 0.45) / 0.12)), y1 = y0 + 96
+    const a2 = eout(clamp((p - 0.45) / 0.12)), y1 = y0 + 96, bs = 360 / TOOLTOK
     const rows: [string, number][] = [['system prompt', CALL.parts.find((q) => q.kind === 'system')?.tokens ?? 0], ['tool schemas', CALL.parts.find((q) => q.kind === 'tools')?.tokens ?? 0], ['question', sum(CALL.parts.filter((q) => q.kind === 'user'))], ['model', sum(CALL.parts.filter((q) => q.kind === 'assistant'))], ['tool results', TOOLTOK]]
     rows.forEach(([name, n], i) => {
       const y = y1 + i * 26, ai = a2 * eout(clamp((p - 0.45 - i * 0.04) / 0.1))
       runs([[t(name), name === 'tool results' ? C.ink : C.ink2]], x0, y, ai, F.mono(11, name === 'tool results' ? 600 : 400))
       runs([[nf(n), C.ink]], x0 + 150, y, ai, F.mono(11, 600))
-      ctx.fillStyle = rgba(name === 'tool results' ? C.ink : C.mute, 0.5 * ai); ctx.fillRect(x0 + 210, y - 4, n * scale * 0.6, 8)
+      ctx.fillStyle = rgba(name === 'tool results' ? C.ink : C.mute, 0.5 * ai); ctx.fillRect(x0 + 210, y - 4, n * bs, 8)
     })
     const a3 = eout(clamp((p - 0.65) / 0.12)), x2 = x0 + 620
     title('tool results', x2, y1 - 14, a3)
     X.files.forEach((f, i) => {
       const y = y1 + 6 + i * 22
       runs([['read_file', C.ink], [`(${f.path})`, C.ink2]], x2, y, a3, f105)
-      runs([[nf(f.tokens), C.ink]], x2 + 330, y, a3, F.mono(10.5, 600))
+      runs([[nf(TOOLPARTS[i] ?? f.tokens), C.ink]], x2 + 330, y, a3, F.mono(10.5, 600))
     })
-    mk.formula = { segs: [['context', C.ink], ['  =  ', C.mute], ['system prompt + tool schemas + question + model turns + tool results', C.ink2]], note: 'Every call reads all of it again; nothing is remembered between calls except what is in this text.' }
+    mk.formula = { segs: [['context', C.ink], ['  =  ', C.mute], ['system prompt + tool schemas + question + model turns + tool results', C.ink2]], note: 'The model attends to all of it at every call; nothing carries over between calls except this text.' }
   }
 
   /* ---------- 2: the read and the answer ---------- */
@@ -154,12 +160,12 @@ function scenes({ stage, mk, k }: Env) {
     X.steps.forEach((st, i) => {
       const a = eout(clamp((p - i * 0.05) / 0.08))
       runs([[st.name, C.ink], [`(${st.arg})`, C.ink2]], x0 + 12, y + rowH / 2, a, f105)
-      runs([[tf('→ {} tokens', nf(st.tokens)), C.mute]], x0 + 330, y + rowH / 2, a, F.small)
+      runs([[tf('→ {} tokens', nf(TOOLPARTS[i] ?? st.tokens)), C.mute]], x0 + 330, y + rowH / 2, a, F.small)
       y += rowH + 8
     })
     whoBar('model', x0, y0 + 3, y - 11, 1)
     const a1 = eout(clamp((p - 0.35) / 0.12))
-    title('a header, as the tool returned it', x0, y + 18, a1)
+    title('the start of a header, as the tool returned it', x0, y + 18, a1)
     const rag = X.steps.find((s) => s.arg.includes('rag')) ?? X.steps[0]
     const [ya, yb] = text(rag.result.replace(/^\/\*\n?/, '').replace(/\n \* ?/g, ' ').replace(/^ \* ?/, ''), x0, y + 32, w0, a1, C.ink2, 5)
     whoBar('tool', x0, ya + 3, yb - 3, a1)
@@ -172,7 +178,7 @@ function scenes({ stage, mk, k }: Env) {
     X.files.forEach((f, i) => {
       const b = base(f.path), has = truth.includes(b), said = named.includes(b), yy = y2b + 46 + i * 22
       runs([[b, C.ink2]], x1 + 12, yy, a3, f105)
-      runs([[has ? t('names Qwen3-1.7B') : t('does not'), has ? C.ink : C.mute]], x1 + 190, yy, a3, F.small)
+      runs([[has ? t('names Qwen3-1.7B') : t('does not name it'), has ? C.ink : C.mute]], x1 + 190, yy, a3, F.small)
       runs([[has === said ? '✓' : '×', has === said ? C.ink : C.neg]], x1 + w1 - 20, yy, a3, F.mono(11, 600))
     })
     mk.formula = { segs: [['reply 1', C.ink], [`  ${X.steps.length} × read_file  `, C.ink2], ['→', C.mute], ['  reply 2', C.ink], ['  the answer', C.ink2]], note: 'The ✓ and × are this page’s reading of the headers, not part of the run.' }
@@ -180,8 +186,9 @@ function scenes({ stage, mk, k }: Env) {
 
   /* ---------- 3: clearing ---------- */
   function sceneClear(p: number) {
-    const x0 = pad + 120, w = stage.W - pad - x0 - 120, max = Math.max(total(X.full), total(X.cleared)), scale = w / max, y0 = top + 40
-    title(tf('the follow-up: “{}”', X.follow), pad, y0 - 18, 1)
+    const x0 = pad + 120, w = stage.W - pad - x0 - 120, max = Math.max(total(X.full), total(X.cleared)), scale = w / max, y0 = top + 54
+    title('the follow-up', pad, y0 - 34, 1)
+    raw(() => runs([[X.follow, C.ink2]], pad, y0 - 16, 1, f105))
     const row = (f: Follow, name: string, y: number, a: number, rv: number) => {
       if (a <= 0) return
       ctx.font = F.mono(11.5, 600); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, a); ctx.fillText(t(name), x0 - 14, y + 15)
@@ -225,13 +232,13 @@ function scenes({ stage, mk, k }: Env) {
     const [y3a, y3b] = text(X.compact.answer, x1, yy, w1, a2, right(X.compact) ? C.ink : C.neg, 6)
     whoBar('model', x1, y3a + 3, y3b - 3, a2)
     runs([[verdict(X.compact), right(X.compact) ? C.ink : C.neg]], x1 + 12, y3b + 12, a2, F.mono(11, 600))
-    mk.formula = { segs: [['compacted', C.ink], ['  =  ', C.mute], ['system prompt + tool schemas + summary + the follow-up', C.ink2]], note: 'What the summary leaves out is gone unless the agent reads it again.' }
+    mk.formula = { segs: [['compacted', C.ink], ['  =  ', C.mute], ['system prompt + tool schemas + summary + an acknowledgement + the follow-up', C.ink2]], note: 'What the summary leaves out is gone unless the agent reads it again.' }
   }
 
   /* ---------- 5: three contexts ---------- */
   function sceneCost(p: number) {
     const y0 = top + 50, cols = [pad, pad + 190, pad + 360, pad + 530, pad + 720]
-    const heads = ['context', 'tokens at the follow-up', 'files read again', 'tokens read in all', 'answer']
+    const heads = ['context', 'tokens at the follow-up', 'files read again', 'tokens fed', 'answer']
     heads.forEach((h, i) => runs([[t(h), C.mute]], cols[i], y0, 1, F.small))
     ctx.strokeStyle = rgba(C.faint, 1); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad, y0 + 14.5); ctx.lineTo(stage.W - pad, y0 + 14.5); ctx.stroke()
     FOL.forEach(([name, sub, f], i) => {
@@ -243,7 +250,7 @@ function scenes({ stage, mk, k }: Env) {
       runs([[nf(f.fed), C.ink]], cols[3], y, a, F.mono(12, 600))
       runs([[verdict(f), right(f) ? C.ink : C.neg]], cols[4], y, a, F.mono(12, 600))
     })
-    mk.formula = { segs: [['tokens read in all', C.ink], ['  =  ', C.mute], ['every token fed to the model while answering the follow-up, re-reads included', C.ink2]], note: 'A cache keeps a prefix that did not change; clearing and compaction change the prefix, so the next call reads it anew.' }
+    mk.formula = { segs: [['tokens fed', C.ink], ['  =  ', C.mute], ['every token fed to the model while answering the follow-up, re-reads included', C.ink2]], note: 'A cache keeps a prefix that did not change; clearing and compaction change the prefix, so the next call reads it anew.' }
   }
 
   return { fill: sceneFill, read: sceneRead, clear: sceneClear, compact: sceneCompact, cost: sceneCost }

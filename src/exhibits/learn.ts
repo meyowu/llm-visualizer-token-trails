@@ -933,13 +933,13 @@ const LEARN: Record<string, Learn> = {
     },
     checks: [
       { phase: 'fill', q: 'What does the model see at its next call?', options: ['Only what is in its context: prompt, tools, its turns and the tool results', 'Everything it has read in this session, stored in its weights', 'Only the last message', 'The files themselves, on disk'], answer: 0, why: 'A model keeps nothing between calls. Whatever the harness puts in the context is all it has.' },
-      { phase: 'compact', q: 'After compaction, how can the agent get back a detail the summary left out?', options: ['Read the file again with a tool', 'It is still in the model’s memory', 'The summary keeps every detail', 'It cannot ever'], answer: 0, why: 'The summary replaces the old context. What it dropped can only come back through another tool call.' },
+      { phase: 'compact', q: 'After compaction, how can the agent get back a detail the summary left out?', options: ['Read the file again with a tool', 'It is still in the model’s memory', 'The summary keeps every detail', 'It cannot'], answer: 0, why: 'The summary replaces the old context. What it dropped can only come back through another tool call.' },
     ],
     recap: [
-      'A model’s context is all it knows during a call; in an agent most of it is usually tool results.',
+      'A model’s context is all it knows during a call; here 77% of it was tool results.',
       'Clearing old tool results keeps the model’s own turns but drops what the tools said.',
       'Compaction replaces the context with the model’s summary; whatever the summary leaves out has to be read again.',
-      'Here the model did not read it again: after clearing it answered wrong, and after compaction it stopped without an answer.',
+      'Making room only helps if the agent reads back what it threw away; here it did not: after clearing it answered wrong, and after compaction it stopped without an answer.',
     ],
   },
   harness: {

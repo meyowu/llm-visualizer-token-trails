@@ -23,7 +23,7 @@ export const context = raw as unknown as {
   follow: string
   compactPrompt: string
   tools: { name: string; description: string }[]
-  files: { path: string; tokens: number }[]
+  files: { path: string; tokens: number; mentions: boolean }[]
   steps: { name: string; arg: string; tokens: number; result: string }[]
   answer: string
   calls: { context: number; fed: number; output: number; parts: Part[]; text: string }[]

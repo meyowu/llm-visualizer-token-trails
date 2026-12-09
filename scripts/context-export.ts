@@ -6,7 +6,7 @@
  * model summarizes the run, and a fresh context starts from that summary). A follow-up question is answered from
  * the full context, the cleared one and the compacted one, each as an agent loop again (the model may re-read files). The browser never runs a model.
  *
- *   node scripts/context-export.ts            (Node 23+, which runs TypeScript directly; about 30 minutes on 4 cores)
+ *   node scripts/context-export.ts            (Node 23+, which runs TypeScript directly; about 2–3 hours on 4 slow cores)
  *
  * Needs ~/.cache/token-trails/qwen3/ (see scripts/qwen-model.ts). Writes src/data/context.json.
  */
@@ -85,7 +85,7 @@ const sum3 = (ps: { tokens: number }[]) => ps.reduce((a, p) => a + p.tokens, 0)
 writeFileSync(new URL('../src/data/context.json', import.meta.url), JSON.stringify({
   model: 'Qwen3-1.7B', system: SYSTEM, question: QUESTION, follow: FOLLOW, compactPrompt: COMPACT,
   tools: TOOLS.map((t) => ({ name: t.function.name, description: t.function.description })),
-  files: FILES.map((f) => ({ path: `scripts/${f}`, tokens: s.tokens(header(f)) })),
+  files: FILES.map((f) => ({ path: `scripts/${f}`, tokens: s.tokens(header(f)), mentions: header(f).includes('Qwen3-1.7B') })),
   steps: loop.steps.map((st) => ({ name: st.call.name, arg: Object.values(st.call.arguments)[0] ?? '', tokens: s.tokens(st.result), result: st.result.slice(0, 400) })),
   answer: loop.answer, calls,
   full, cleared: clearedAns, summary: { text: sum.content, output: sum.output }, compact,
