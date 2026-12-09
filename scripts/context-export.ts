@@ -31,7 +31,7 @@ const run = (c: { name: string; arguments: Record<string, string> }) => {
 }
 
 const SYSTEM = 'You are a coding agent working in the Token Trails repository. A file\'s header comment says what it does and which models it runs. Read every file you need with the tools before you answer. Answer in one or two sentences.'
-const QUESTION = 'Which of the export scripts in scripts/ run Qwen3-1.7B?'
+const QUESTION = 'Read the header of every export script in scripts/ and tell me which of them run Qwen3-1.7B.'
 const FOLLOW = 'Which of those scripts also uses a second model, and which model is it?'
 const COMPACT = 'Your context is nearly full. Write a short summary of this conversation so far for yourself to continue from: the question, what you looked at, and what you found. Keep only what is needed.'
 
