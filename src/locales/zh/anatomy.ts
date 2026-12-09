@@ -259,7 +259,7 @@ export const anatomy: Record<string, string> = {
   'GPT-2 [N×{}]·[{}×{}] + b · {} MFLOPs / token': 'GPT-2 [N×{0}]·[{1}×{2}] + b · 每词元 {3} MFLOPs',
   ...perToken('$a\'s query vector, dim {}: row {} of X times column {} of W_Q, term by term, summed.', '$a 的查询向量，第 {0} 维：X 的第 {1} 行与 W_Q 的第 {2} 列逐项相乘再求和。'),
   '{} × {} · used later': '{0} × {1} · 稍后使用',
-  'Q times K transposed. Row i, column j is the dot product of token i\'s query with token j\'s key: how much i should attend to j. Each head works in its own slice of d_model / heads numbers ({} in GPT-2, {} here). The grid is N × N: {} cells here, over a million per head at {} tokens, so doubling the context quadruples this step.': 'Q 乘以 K 的转置。第 i 行第 j 列是词元 i 的查询与词元 j 的键的点积：i 应该多关注 j。每个头只在自己那一段 d_model / heads 个数上工作（GPT-2 中是 {0} 个，这里是 {1} 个）。这张表是 N × N 的：这里有 {2} 格，在 {3} 个词元时每个头超过一百万格，所以上下文翻倍，这一步的计算量就翻四倍。',
+  'Q times K transposed. Row i, column j is the dot product of token i\'s query with token j\'s key: how much i should attend to j. Each head works in its own slice of d_model / heads numbers ({} in GPT-2, {} here). The grid is N × N: {} cells here, over a million per head at {} tokens, so doubling the context quadruples this step.': 'Q 乘以 K 的转置。第 i 行第 j 列是词元 i 的查询与词元 j 的键的点积：i 应该多关注 j。每个头只在自己那一段 d_model / heads 个数上工作（GPT-2 中是 {0} 个，这里是 {1} 个）。这张表是 N × N 的：这里有 {2} 格，在 {3} 个词元时每个头超过一百万格，所以上下文翻倍，这一步的计算量就变成四倍。',
   'GPT-2 {} × [N×{}]·[{}×N]': 'GPT-2 {0} × [N×{1}]·[{2}×N]',
   'one dot product per cell': '每格一次点积',
   ...perToken('$a\'s query · $b\'s key: the higher the score, the more $a attends to $b.', '$a 的查询 · $b 的键：分数越高，$a 越关注 $b。', true),

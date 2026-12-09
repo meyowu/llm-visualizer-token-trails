@@ -396,7 +396,7 @@ export const lineage: Record<string, string> = {
   'GPT-2  top guess after {}: Ġrole {}': 'GPT-2  {0} 之后的首选：Ġrole {1}',
   'Real outputs of bert-base-uncased and GPT-2 small. In pretraining, of the {} of tokens chosen, {} become [MASK], {} a random token and {} stay as they are, so the model cannot rely on seeing [MASK].': 'bert-base-uncased 和 GPT-2 small 的真实输出。预训练时，被选中的 {0} 词元里，{1} 变成 [MASK]，{2} 换成随机词元，{3} 保持原样，这样模型不能依赖于看到 [MASK]。',
   'GPT-2’s next-token loss': 'GPT-2 的下一词元损失',
-  'In training, {} of the tokens are chosen and hidden (mostly as [MASK]), and BERT predicts them from both sides: masked language modelling. These are real predictions from BERT-base, next to GPT-2’s guesses from only the words before the blank. Use the arrows below to switch sentences.': '训练时，{0} 的词元被选中并隐藏（大多换成 [MASK]），BERT 从两侧预测它们：这就是掩码语言建模。这些是 BERT-base 的真实预测，旁边是 GPT-2 只凭空格之前的词做出的猜测。用下方的箭头切换句子。',
+  'In training, {} of the tokens are chosen and hidden (mostly as [MASK]), and BERT predicts them from both sides: masked language modelling. These are real predictions from BERT-base, next to GPT-2’s guesses from only the words before the blank. Use the arrows below to switch sentences.': '训练时，{0} 的词元被选中并隐藏（大多换成 [MASK]），BERT 从两侧预测它们：这就是掩码语言建模。这些是 BERT-base 的真实预测，旁边是 GPT-2 只凭空缺之前的词做出的猜测。用下方的箭头切换句子。',
   'predict [MASK] from both sides': '从两侧预测 [MASK]',
   'Switch sentences with the arrows below.': '用下方的箭头切换句子。',
   'BERT, {} layers': 'BERT，{0} 层',
