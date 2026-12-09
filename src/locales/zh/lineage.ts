@@ -1059,36 +1059,38 @@ export const lineage: Record<string, string> = {
   'trained at': '训练长度',
   'A masked diffusion language model run for real next to GPT-2: a sampling run from all masks to text, guesses on a real sentence at three masking rates, one sampler step with the model’s distributions, attention without a causal mask, and sample quality against the number of steps.':
     '真实运行的掩码扩散语言模型，与 GPT-2 对照：一次从全掩码到文本的采样，三种掩码比例下对一句真实句子的猜测，采样器的一步及模型给出的分布，没有因果掩码的注意力，以及样本质量随步数的变化。',
-  'Order': '顺序',
+  'Any order': '任意顺序',
+  'One step': '一步',
+  'Step count': '步数',
+  'sampler steps': '采样步数',
   'One token per pass, or many': '一次计算写一个词元，还是多个',
-  'Training: hide tokens, guess them': '训练：遮住词元，再猜出来',
+  'Training: hide and guess': '训练：遮住，再猜出来',
   'One step of the sampler': '采样器的一步',
   'No causal mask': '没有因果掩码',
-  'Fewer passes, at a price': '计算次数更少，但有代价',
-  'GPT-2 writes left to right, one token per pass: {} passes for {} tokens. A masked diffusion model starts from {} [MASK] tokens and fills them in over a few passes, several per pass and in any order. Below is a real run of MDLM in {} steps, at {} tokens where it was trained on {}, so its text is rough.':
-    'GPT-2 从左到右写，每次前向计算写一个词元：{1} 个词元要算 {0} 次。掩码扩散模型从 {2} 个 [MASK] 开始，用几次计算把它们填上，每次填好几个，顺序任意。下面是 MDLM 的一次真实运行，共 {3} 步；这里只有 {4} 个词元，而训练时的长度是 {5}，所以文本比较粗糙。',
+  'Fewer steps, at a price': '步数更少，但有代价',
+  'GPT-2 writes left to right, one token per pass: {} passes for {} tokens. A masked diffusion model starts from {} [MASK] tokens and fills them in over a few steps, a few at a time and in any order. Below is a real run of MDLM in {} steps, at {} tokens where it was trained on {}; its text is rough.':
+    'GPT-2 从左到右写，每次前向计算写一个词元：{1} 个词元要算 {0} 次。掩码扩散模型从 {2} 个 [MASK] 开始，分几步把它们填上，每步填几个，顺序任意。下面是 MDLM 的一次真实运行，共 {3} 步；这里只有 {4} 个词元，而训练时的长度是 {5}；文本比较粗糙。',
   '{} tokens · {} steps': '{0} 个词元 · {1} 步',
   'Training hides a random share of a text’s tokens and asks for all of them at once, from both sides. Here the trained model guesses a real sentence: with {} hidden it gets {} of {} right, with {} hidden {} of {}.':
     '训练时随机遮住文本里一部分词元，让模型借助左右两侧一次全部猜出。这里让训练好的模型猜一句真实的句子：遮住 {0} 时，{2} 个里猜对 {1} 个；遮住 {3} 时，{5} 个里猜对 {4} 个。',
-  'loss: −log p of each hidden token, weighted by {} / t': '损失：每个被遮词元的 −log p，按 {0} / t 加权',
+  'loss: −log p per hidden token, × {} / t': '损失：每个被遮词元的 −log p，× {0} / t',
   'Every pass gives a distribution at every masked position. Going from t = {} to {}, each masked token is unmasked with probability {}: it is sampled from its distribution and never changed again. Step {} of {} of the run is shown.':
     '每次前向计算在每个掩码位置给出一个分布。从 t = {0} 走到 {1}，每个掩码词元以 {2} 的概率被揭开：从自己的分布里采样，之后不再改动。图中是这次运行 {4} 步里的第 {3} 步。',
   'P(unmask) = (t − s) / t': 'P(揭开) = (t − s) / t',
   'GPT-2 masks attention so a token sees only what is to its left. This model has no such mask: every position reads both sides, masked or not. Real attention of layer {} of {}, averaged over its {} heads, on the input of that step.':
-    'GPT-2 给注意力加了掩码，一个词元只能看到左边。这个模型没有这种掩码：每个位置两边都读，不管对方是否还是掩码。图中是 {1} 层里第 {0} 层的真实注意力，对 {2} 个头取平均，输入就是前一页展示的那一步。',
+    'GPT-2 给注意力加了掩码，一个词元只能看到左边。这个模型没有这种掩码：每个位置两边都读，不管对方是否还是掩码。图中是 {1} 层里第 {0} 层的真实注意力，对 {2} 个头取平均，输入取自上一步展示的那一步。',
   '{} × {} weights, every row sums to {}': '{0} × {1} 个权重，每行之和为 {2}',
-  'Fewer steps mean more tokens per pass, each chosen without seeing the others chosen with it. With {} steps the samples score a median perplexity of {} under {}; with {} steps, {}, though at this length some low scores are just repeated words. An autoregressive model needs {} passes for {} tokens, but each reuses a KV cache; a diffusion pass recomputes every position.':
-    '步数越少，每次计算要写的词元越多，而同一次里选出的词元彼此看不见。{0} 步时，样本在 {2} 下的困惑度中位数是 {1}；{3} 步时是 {4}，不过在这么短的长度上，有些低分只是因为词在重复。自回归模型写 {6} 个词元要算 {5} 次，但每次都复用 KV 缓存；扩散模型每次计算都要把所有位置重算一遍。',
-  'tokens per pass ≈ length / steps': '每次计算的词元数 ≈ 长度 / 步数',
+  'Fewer steps mean more tokens per step, each chosen without seeing the others chosen with it. From {} to {} steps the median perplexity under {} falls from {} to {}; at {} steps it is {}, no better. Low is not the same as good: the many-step samples here repeat words, which GPT-2 finds likely. Every pass recomputes all positions; GPT-2’s passes reuse a KV cache.':
+    '步数越少，每步要写的词元越多，而同一步里选出的词元彼此看不见。从 {0} 步到 {1} 步，{2} 给出的困惑度中位数从 {3} 降到 {4}；{5} 步时是 {6}，并没有更好。困惑度低不等于写得好：这里步数多的样本会重复用词，而 GPT-2 认为重复的词很可能出现。每次计算都要重算所有位置；GPT-2 的每次计算则复用 KV 缓存。',
+  'tokens per step ≈ length / steps': '每步的词元数 ≈ 长度 / 步数',
   'left to right': '从左到右',
   'masked diffusion': '掩码扩散',
   'one token per pass · pass {} of {}': '每次计算一个词元 · 第 {0} 次，共 {1} 次',
   'schematic: any autoregressive model': '示意：任意自回归模型',
-  'several tokens per pass · step {} of {}': '每次计算多个词元 · 第 {0} 步，共 {1} 步',
+  'several tokens per step · step {} of {}': '每步多个词元 · 第 {0} 步，共 {1} 步',
   'done after {} steps': '{0} 步后完成',
   'a real run of MDLM, seed {}': 'MDLM 的一次真实运行，种子 {0}',
   'unmasked per step': '每步揭开的词元数',
-  'pass {}': '第 {0} 次计算',
   'this step: {} unmasked': '这一步：揭开 {0} 个',
   'The lower text is the model’s own sample, token by token as it was unmasked. The upper strip only counts passes: it stands for any left-to-right model and shows none of its text.':
     '下面的文本是模型自己采样出来的，按揭开的先后逐个出现。上面那一条只用来数计算次数：代表任意从左到右的模型，不显示任何文本。',
@@ -1098,8 +1100,8 @@ export const lineage: Record<string, string> = {
   '{} hidden': '遮住 {0}',
   '{} of {} guessed right': '{1} 个里猜对 {0} 个',
   'mean p of the true token {}': '真实词元的平均概率 {0}',
-  'One forward pass per rate. Under each hidden token: the model’s likeliest token and its probability, underlined when it is the hidden one. The sentence was written for this page; the model never saw it.':
-    '每种比例各做一次前向计算。每个被遮词元下方是模型认为最可能的词元及其概率，猜中时加一条线。这句话是为本页写的，模型从没见过。',
+  'One forward pass per rate. Under each hidden token: the model’s likeliest token and its probability, underlined when it is the hidden one. The sentence was written for this page, not taken from the training set.':
+    '每种比例各做一次前向计算。每个被遮词元下方是模型认为最可能的词元及其概率，猜中时加一条线。这句话是为本页写的，不是从训练集里取的。',
   'position {}': '位置 {0}',
   'unmasked in this step': '在这一步揭开',
   'stays masked': '仍是掩码',
@@ -1118,7 +1120,7 @@ export const lineage: Record<string, string> = {
   'a row reads only columns to its left': '每一行只读它左边的列',
   'position {} reads position {}': '位置 {0} 读位置 {1}',
   'to its right: GPT-2 could not': '在它右边：GPT-2 读不到',
-  'itself': '自身',
+  'reads itself': '读自身',
   'to its left': '在它左边',
   'Cells are coloured by the column they read; brightness is the square root of the weight.': '格子按所读的列上色；亮度是权重的平方根。',
   '{} of the attention goes to positions on the right': '{0} 的注意力落在右边的位置上',
@@ -1127,7 +1129,7 @@ export const lineage: Record<string, string> = {
   'Hover a cell to read it.': '悬停或轻点一个格子查看数值。',
   'perplexity of the sample (log)': '样本的困惑度（对数）',
   'dots: one seed each · line: their median': '点：每个种子一个 · 线：中位数',
-  '{} tokens per pass': '每次计算 {0} 个词元',
+  '{} tokens per step': '每步 {0} 个词元',
   'this sample: perplexity {} · median {}': '这个样本：困惑度 {0} · 中位数 {1}',
   'forward passes: {} on average': '前向计算：平均 {0} 次',
   'Steps → median perplexity under {} over {} seeds, {} tokens each: lower reads more like text to that model, and repeated words score low too. A step that unmasks nothing reuses the last pass, so passes can be fewer than steps.':
@@ -1150,5 +1152,5 @@ export const lineage: Record<string, string> = {
     '每个位置都根据那次计算的输入，从自己的分布里采样；同时选出的两个词元各自都说得通，放在一起却可能不对。',
   'A masked diffusion model is trained like BERT at every masking rate, and generates by starting from all masks.': '掩码扩散模型的训练和 BERT 相似，只是掩码比例从低到高都有；生成时从全是掩码开始。',
   'It has no causal mask: every position reads both sides, so there is no KV cache to reuse and each pass recomputes the whole sequence.': '它没有因果掩码：每个位置两边都读，所以没有可复用的 KV 缓存，每次计算都要重算整个序列。',
-  'The number of steps trades passes for quality: tokens unmasked together cannot agree with each other.': '步数是在计算次数和质量之间取舍：同时揭开的词元没法互相配合。',
+  'Too few steps cost quality: tokens unmasked together cannot agree with each other.': '步数太少会损害质量：同时揭开的词元没法互相配合。',
 }

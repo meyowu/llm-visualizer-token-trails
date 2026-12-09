@@ -504,7 +504,7 @@ const LEARN: Record<string, Learn> = {
     recap: [
       'A masked diffusion model is trained like BERT at every masking rate, and generates by starting from all masks.',
       'It has no causal mask: every position reads both sides, so there is no KV cache to reuse and each pass recomputes the whole sequence.',
-      'The number of steps trades passes for quality: tokens unmasked together cannot agree with each other.',
+      'Too few steps cost quality: tokens unmasked together cannot agree with each other.',
     ],
   },
   hybrid: {

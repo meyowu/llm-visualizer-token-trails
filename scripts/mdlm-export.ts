@@ -4,7 +4,7 @@
  * sentence at three masking rates, one layer's attention, and samples at several step counts scored by
  * GPT-2 small. The browser never runs the model.
  *
- *   node scripts/mdlm-export.ts            (Node 22.18+, which runs TypeScript directly; about 15 minutes on 4 cores)
+ *   node scripts/mdlm-export.ts            (Node 22.18+, which runs TypeScript directly; about 30 minutes on 4 cores)
  *   node scripts/mdlm-export.ts --seeds 0,1,2   prints the run's sample for those seeds and writes nothing
  *
  * Needs, in ~/.cache/token-trails/mdlm/: config.json and model.safetensors from
@@ -21,6 +21,8 @@
  * s each masked position is revealed with probability (t − s) / t (log-linear schedule) by drawing from the
  * model's distribution; anything still masked after the last step takes the model's top token. Sampling draws
  * from float64 probabilities with a seeded generator instead of torch's Gumbel noise.
+ * A step that unmasks nothing reuses the last pass's output, and no final pass runs when nothing is left masked,
+ * so the pass counts written are the forward passes this script ran.
  *
  * Perplexity under GPT-2 small: the sample's L tokens alone as the context (no <|endoftext|> in front), the
  * negative log-likelihood of tokens 2…L each given the tokens before it, averaged and exponentiated.

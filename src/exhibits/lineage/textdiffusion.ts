@@ -16,11 +16,11 @@ import { mountExhibit, words, type Env } from '../kit'
  */
 
 const PHASES = [
-  { id: 'order', name: 'One token per pass, or many', short: 'Order', dur: 11 },
-  { id: 'train', name: 'Training: hide tokens, guess them', short: 'Train', dur: 12 },
-  { id: 'step', name: 'One step of the sampler', short: 'Step', dur: 10 },
+  { id: 'order', name: 'One token per pass, or many', short: 'Any order', dur: 11 },
+  { id: 'train', name: 'Training: hide and guess', short: 'Train', dur: 12 },
+  { id: 'step', name: 'One step of the sampler', short: 'One step', dur: 10 },
   { id: 'attn', name: 'No causal mask', short: 'Mask', dur: 8 },
-  { id: 'steps', name: 'Fewer passes, at a price', short: 'Steps', dur: 9 },
+  { id: 'steps', name: 'Fewer steps, at a price', short: 'Step count', dur: 9 },
 ]
 
 const COMPARE: Record<string, [string, string]> = {
@@ -46,14 +46,14 @@ function shown(f: number): Map<number, { text: string; at: number }> {
 }
 
 export function mountTextDiffusion(root: HTMLElement, nav: Nav): () => void {
-  const lo = D.curve[0], hi = D.curve[D.curve.length - 1], c25 = D.guess.cases[0], c85 = D.guess.cases[D.guess.cases.length - 1]
+  const lo = D.curve[0], hi = D.curve[D.curve.length - 1], best = D.curve.reduce((b, c) => (median(c.ppl) < median(b.ppl) ? c : b)), c25 = D.guess.cases[0], c85 = D.guess.cases[D.guess.cases.length - 1]
   const right = (c: typeof c25) => c.out.filter((o) => o.right).length
   const CAPS: Record<string, [string, string]> = {
-    order: [tf('GPT-2 writes left to right, one token per pass: {} passes for {} tokens. A masked diffusion model starts from {} [MASK] tokens and fills them in over a few passes, several per pass and in any order. Below is a real run of MDLM in {} steps, at {} tokens where it was trained on {}, so its text is rough.', L, L, L, T, L, D.model.trainedLength.toLocaleString('en-US')), tf('{} tokens · {} steps', L, T)],
-    train: [tf('Training hides a random share of a text’s tokens and asks for all of them at once, from both sides. Here the trained model guesses a real sentence: with {} hidden it gets {} of {} right, with {} hidden {} of {}.', pct(c25.rate), right(c25), c25.out.length, pct(c85.rate), right(c85), c85.out.length), 'loss: −log p of each hidden token, weighted by 1 / t'],
+    order: [tf('GPT-2 writes left to right, one token per pass: {} passes for {} tokens. A masked diffusion model starts from {} [MASK] tokens and fills them in over a few steps, a few at a time and in any order. Below is a real run of MDLM in {} steps, at {} tokens where it was trained on {}; its text is rough.', L, L, L, T, L, D.model.trainedLength.toLocaleString('en-US')), tf('{} tokens · {} steps', L, T)],
+    train: [tf('Training hides a random share of a text’s tokens and asks for all of them at once, from both sides. Here the trained model guesses a real sentence: with {} hidden it gets {} of {} right, with {} hidden {} of {}.', pct(c25.rate), right(c25), c25.out.length, pct(c85.rate), right(c85), c85.out.length), 'loss: −log p per hidden token, × 1 / t'],
     step: [tf('Every pass gives a distribution at every masked position. Going from t = {} to {}, each masked token is unmasked with probability {}: it is sampled from its distribution and never changed again. Step {} of {} of the run is shown.', MID.t.toFixed(2), MID.s.toFixed(2), pct((MID.t - MID.s) / MID.t), D.attn.frame + 1, T), 'P(unmask) = (t − s) / t'],
-    attn: [tf('GPT-2 masks attention so a token sees only what is to its left. This model has no such mask: every position reads both sides, masked or not. Real attention of layer {} of {}, averaged over its {} heads, on the input of that step.', D.attn.layer + 1, D.model.layers, D.model.heads), tf('{} × {} weights, every row sums to 1', L, L)],
-    steps: [tf('Fewer steps mean more tokens per pass, each chosen without seeing the others chosen with it. With {} steps the samples score a median perplexity of {} under {}; with {} steps, {}, though at this length some low scores are just repeated words. An autoregressive model needs {} passes for {} tokens, but each reuses a KV cache; a diffusion pass recomputes every position.', lo.steps, Math.round(median(lo.ppl)).toLocaleString('en-US'), SCORER, hi.steps, Math.round(median(hi.ppl)).toLocaleString('en-US'), L, L), 'tokens per pass ≈ length / steps'],
+    attn: [tf('GPT-2 masks attention so a token sees only what is to its left. This model has no such mask: every position reads both sides, masked or not. Real attention of layer {} of {}, averaged over its {} heads, on the input of that step.', D.attn.layer, D.model.layers, D.model.heads), tf('{} × {} weights, every row sums to 1', L, L)],
+    steps: [tf('Fewer steps mean more tokens per step, each chosen without seeing the others chosen with it. From {} to {} steps the median perplexity under {} falls from {} to {}; at {} steps it is {}, no better. Low is not the same as good: the many-step samples here repeat words, which GPT-2 finds likely. Every pass recomputes all positions; GPT-2’s passes reuse a KV cache.', lo.steps, best.steps, SCORER, Math.round(median(lo.ppl)).toLocaleString('en-US'), Math.round(median(best.ppl)).toLocaleString('en-US'), hi.steps, Math.round(median(hi.ppl)).toLocaleString('en-US')), 'tokens per step ≈ length / steps'],
   }
 
   return mountExhibit(root, nav, {
@@ -140,7 +140,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     // the real run
     const f = Math.min(pass, T) - 1, done = shown(f), y2 = top + 150
     title('masked diffusion', pad, y2 - 28, a0)
-    label(f + 1 < T ? tf('several tokens per pass · step {} of {}', Math.max(0, f + 1), T) : tf('done after {} steps', T), pad + 150, y2 - 28, a0, f + 1 < T ? C.mute : C.ink)
+    label(f + 1 < T ? tf('several tokens per step · step {} of {}', Math.max(0, f + 1), T) : tf('done after {} steps', T), pad + 150, y2 - 28, a0, f + 1 < T ? C.mute : C.ink)
     const bx = slots(finals, pad, y2, W - 2 * pad, 34)
     bx.forEach((b, i) => {
       const d = done.get(i)
@@ -160,7 +160,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     })
     const cur = f >= 0 ? D.run.frames[f] : null
     mk.formula = {
-      segs: [[tf('pass {}', pass), C.ink], ['     ', C.mute], [`${t('left to right')}  ${pass} / ${L}`, C.ink2], ['     ', C.mute], [`${t('masked diffusion')}  ${done.size} / ${L}`, C.ink2], ...(cur && pass <= T ? [['     ', C.mute] as [string, RGB], [tf('this step: {} unmasked', cur.reveal.length), C.ink2] as [string, RGB]] : [])],
+      segs: [[`${t('left to right')}  ${pass} / ${L}`, C.ink2], ['     ', C.mute], [`${t('masked diffusion')}  ${done.size} / ${L}`, C.ink2], ...(cur && pass <= T ? [['     ', C.mute] as [string, RGB], [tf('this step: {} unmasked', cur.reveal.length), C.ink2] as [string, RGB]] : [])],
       note: 'The lower text is the model’s own sample, token by token as it was unmasked. The upper strip only counts passes: it stands for any left-to-right model and shows none of its text.',
     }
   }
@@ -200,7 +200,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const ok = c.out.filter((o) => o.right).length
     mk.formula = {
       segs: [[tf('{} hidden', pct(c.rate)), C.ink], ['     ', C.mute], [tf('{} of {} guessed right', ok, c.out.length), C.ink2], ['     ', C.mute], [tf('mean p of the true token {}', pct(mean(c.out.map((o) => o.pTrue)))), C.ink2]],
-      note: 'One forward pass per rate. Under each hidden token: the model’s likeliest token and its probability, underlined when it is the hidden one. The sentence was written for this page; the model never saw it.',
+      note: 'One forward pass per rate. Under each hidden token: the model’s likeliest token and its probability, underlined when it is the hidden one. The sentence was written for this page, not taken from the training set.',
     }
   }
 
@@ -247,7 +247,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const xa = pad + 150, ya = top + 34, masked = new Set(fr.masked)
     const peak = Math.max(...rows.flat())
     title('this model', xa, top + 6, a0)
-    label(tf('layer {} · mean of {} heads', D.attn.layer + 1, D.model.heads), xa + 100, top + 6, a0)
+    label(tf('layer {} · mean of {} heads', D.attn.layer, D.model.heads), xa + 100, top + 6, a0)
     let hover: [number, number] | null = null
     for (let i = 0; i < L; i++) {
       const ar = eout(clamp((p * 1.3 - (i / L) * 0.5) / 0.2)) * a0
@@ -257,12 +257,12 @@ function scenes({ stage, ctx, mk, k }: Env) {
         if (inside(x, y, cell, cell)) hover = [i, j]
       }
       // which positions are still masked, along both edges
-      ctx.fillStyle = rgba(masked.has(i) ? C.faint : C.ink, 0.8 * a0)
+      ctx.fillStyle = rgba(masked.has(i) ? C.mute : C.ink, (masked.has(i) ? 0.45 : 0.8) * a0)
       ctx.fillRect(xa - 8, ya + i * cell, 4, cell - 1); ctx.fillRect(xa + i * cell, ya + size + 4, cell - 1, 4)
     }
     label('reads →', xa - 14, ya + size / 2, a0, C.mute, 'right')
         ctx.fillStyle = rgba(C.ink, 0.8 * a0); ctx.fillRect(xa, ya + size + 16, 10, 4); label('already unmasked', xa + 16, ya + size + 24, a0)
-    ctx.fillStyle = rgba(C.faint, 0.8 * a0); ctx.fillRect(xa + 160, ya + size + 16, 10, 4); label('still [MASK]', xa + 176, ya + size + 24, a0)
+    ctx.fillStyle = rgba(C.mute, 0.45 * a0); ctx.fillRect(xa + 160, ya + size + 16, 10, 4); label('still [MASK]', xa + 176, ya + size + 24, a0)
     // GPT-2's mask, as a shape: what a row may read
     const xg = xa + size + 110, ag = eout(clamp((p - 0.35) / 0.2))
     title('GPT-2', xg, top + 6, ag)
@@ -277,7 +277,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     if (h) {
       const [i, j] = h, st = (x: number) => (masked.has(x) ? '[MASK]' : shown(D.attn.frame - 1).get(x)?.text ?? '')
       ctx.strokeStyle = rgba(C.ink, a0); ctx.lineWidth = 1.5; ctx.strokeRect(xa + j * cell - 1, ya + i * cell - 1, cell + 1, cell + 1)
-      mk.formula = { segs: [[tf('position {} reads position {}', i + 1, j + 1), C.ink], ['   ', C.mute], [`${st(i).trim() || '␣'} → ${st(j).trim() || '␣'}`, C.ink2], ['   ', C.mute], [pct(rows[i][j]), C.ink], ['   ', C.mute], [j > i ? t('to its right: GPT-2 could not') : j === i ? t('itself') : t('to its left'), C.ink2]], note: 'Cells are coloured by the column they read; brightness is the square root of the weight.' }
+      mk.formula = { segs: [[tf('position {} reads position {}', i + 1, j + 1), C.ink], ['   ', C.mute], [`${st(i).trim() || '␣'} → ${st(j).trim() || '␣'}`, C.ink2], ['   ', C.mute], [pct(rows[i][j]), C.ink], ['   ', C.mute], [j > i ? t('to its right: GPT-2 could not') : j === i ? t('reads itself') : t('to its left'), C.ink2]], note: 'Cells are coloured by the column they read; brightness is the square root of the weight.' }
     } else {
       const rightShare = mean(rows.map((r, i) => r.slice(i + 1).reduce((s, x) => s + x, 0)))
       mk.formula = { segs: [[tf('{} of the attention goes to positions on the right', pct(rightShare)), C.ink], ['     ', C.mute], [tf('{} of {} positions still masked', fr.masked.length, L), C.ink2]], note: 'Mean over rows of the weight above the diagonal. With a causal mask that share is zero.' }
@@ -299,7 +299,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       ctx.textAlign = 'right'; raw(() => ctx.fillText(v.toLocaleString('en-US'), x0 - 8, Y(v) + 4))
     }
     ctx.save(); ctx.translate(pad + 8, (y0 + y1) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('perplexity of the sample (log)', 0, 0); ctx.restore()
-    ctx.textAlign = 'left'; ctx.fillText('steps', x0, y1 + 32)
+    ctx.textAlign = 'left'; ctx.fillText('sampler steps', x0, y1 + 32)
     let hover = -1
     cv.forEach((c, i) => {
       const a = eout(clamp((p - 0.1 - i * 0.08) / 0.15)) * a0, x = X(i)
@@ -314,10 +314,10 @@ function scenes({ stage, ctx, mk, k }: Env) {
     ctx.stroke()
     label('dots: one seed each · line: their median', x0 + 10, y0 - 8, a0)
     // one sample: the hovered step count, else the fewest and the most steps in turn
-    const si = hover >= 0 ? hover : p < 0.55 ? 0 : cv.length - 1, s = cv[si], xs = x1 + 40, as = eout(clamp((p - 0.25) / 0.15))
+    const si = hover >= 0 ? hover : p < 0.55 ? 0 : Math.max(0, cv.findIndex((c) => c.steps === T)), s = cv[si], xs = x1 + 40, as = eout(clamp((p - 0.25) / 0.15))
     ctx.strokeStyle = rgba(C.ink, 0.5 * a0); ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(X(si), y0); ctx.lineTo(X(si), y1); ctx.stroke(); ctx.setLineDash([])
     title(tf('{} steps', s.steps), xs, y0, as)
-    label(tf('{} tokens per pass', (L / s.steps).toFixed(L / s.steps < 10 ? 1 : 0)), xs + 90, y0, as)
+    label(tf('{} tokens per step', (L / s.steps).toFixed(L / s.steps < 10 ? 1 : 0)), xs + 90, y0, as)
     const lines = wrap(s.sample.trim().replace(/\n+/g, ' ↵ '), W - pad - xs, F.mono(11.5))
     ctx.font = F.mono(11.5); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.ink, as)
     raw(() => lines.slice(0, 9).forEach((l, i) => ctx.fillText(l, xs, y0 + 28 + i * 18)))

@@ -27,9 +27,9 @@ export interface Mdlm {
   run: { seed: number; steps: number; final: Tok[]; frames: Frame[] }
   /** A real sentence with some tokens masked: what the model guesses at each masked position. */
   guess: { tokens: Tok[]; source: string; cases: { rate: number; masked: number[]; out: { pos: number; text: string; p: number; pTrue: number; right: boolean }[] }[] }
-  /** Attention averaged over the heads of one layer, on the input of one frame of the run: rows attend to columns. */
+  /** Attention averaged over the heads of one layer, on the input of one frame of the run (frame counts from 0, layer from 1): rows attend to columns. */
   attn: { frame: number; layer: number; rows: number[][] }
-  /** The same sampler at several step counts: per seed, the sample's perplexity under the scorer and the forward passes that changed something. */
+  /** The same sampler at several step counts: per seed, the sample's perplexity under the scorer and the forward passes run. */
   curve: { steps: number; ppl: number[]; passes: number[]; sample: string }[]
   scorer: string
 }
