@@ -189,7 +189,7 @@ const CAPS: Record<string, [string, string]> = {
   trace: [`Each token is shaded by the probability the model gave it: the stronger the shading, the less likely. It spells the word out (“${SPELL}”), numbers the letters and re-checks ${WAITS.length} times with “Wait”${ALWAYS_RIGHT ? ', though it never wrote a wrong count' : ''}. A thought is ordinary sampled text that the model reads back.`, `${THOUGHT} tokens · ${WAITS.length} re-checks · ${FORKS.size} forks`],
   budget: budgetCap(),
   cost: [
-    COST + (SAMPLES.length > 1 ? ` Over ${SAMPLES.length} seeds, ${RIGHTS} runs answered “${R}”; a vote over them (self-consistency) costs ${ALL_TOKENS.toLocaleString('en-US')} tokens in all.` : ' A majority vote over several seeds (self-consistency) multiplies the cost again.'),
+    COST + (SAMPLES.length > 1 ? ` Over ${SAMPLES.length} seeds, ${RIGHTS} of ${SAMPLES.length} runs answered “${R}”; a vote over all of them (self-consistency) costs ${ALL_TOKENS.toLocaleString('en-US')} tokens in all.` : ' A majority vote over several seeds (self-consistency) multiplies the cost again.'),
     `${OFF.tokens} vs ${N} tokens · ${kib(KV)} of KV cache each`,
   ],
   origin: ['Qwen3’s flagship models learned to think in four post-training stages, two of them reinforcement learning. One stage trains both modes into one model; its non-thinking samples “retain an empty thinking block”, which is why prefilling an empty block turns thinking off. Qwen3-1.7B was distilled from the larger models instead.', 'flagships: 4 stages · 1.7B: distilled'],

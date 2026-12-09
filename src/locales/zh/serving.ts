@@ -104,7 +104,7 @@ export const serving: Record<string, string> = {
   'BANDWIDTH': '带宽',
   'bars on a log scale · numbers for an A100 {} GB, from the FlashAttention paper': '条形为对数刻度 · 数字为 A100 {0} GB，来自 FlashAttention 论文',
   'SRAM ≈ {} × faster than HBM, but about {} × smaller': 'SRAM 比 HBM 快约 {0} 倍，但容量只有约 1/{1}',
-  'The A100 has {} KB of SRAM on each of its {} streaming multiprocessors. A kernel that keeps its intermediate results there, instead of writing them to HBM between steps, can run several times faster doing the same arithmetic.': 'A100 有 {1} 个流式多处理器，每个带 {0} KB 的 SRAM。内核如果把中间结果留在芯片上，不在各步之间写回 HBM，同样的算术能快好几倍。',
+  'The A100 has {} KB of SRAM on each of its {} streaming multiprocessors. A kernel that keeps its intermediate results there, instead of writing them to HBM between steps, can run several times faster doing the same arithmetic.': 'A100 有 {1} 个流式多处理器，每个带 {0} KB 的 SRAM。内核如果把中间结果留在 SRAM 里，不在各步之间写回 HBM，同样的算术能快好几倍。',
   'A GPU has a little very fast memory on the chip (SRAM, next to the arithmetic units) and a lot of slower memory beside it (HBM). Moving data between them often takes longer than the arithmetic, so fast kernels keep work in SRAM.': 'GPU 芯片上有少量极快的内存（SRAM，紧挨着运算单元），芯片旁边是大量较慢的内存（HBM）。在两者之间搬运数据往往比算术本身更耗时，所以快的内核把计算留在 SRAM 里。',
   'on the chip, beside the arithmetic': '在芯片上，紧挨着运算单元',
   'the GPU’s main memory': 'GPU 的主内存',

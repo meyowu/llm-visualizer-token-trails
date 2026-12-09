@@ -410,7 +410,7 @@ export const training: Record<string, string> = {
   '·   on the base model’s': '·   对基座模型的回答',
   'A sharper distribution is what makes tuned models consistent, and also why they repeat stock phrases: probability has moved from many acceptable wordings onto a few.': '分布更尖锐，微调模型才前后一致，也因此反复使用套话：概率从许多可接受的措辞集中到了少数几种上。',
   'temperature and sharp distributions': '温度与尖锐的分布',
-  'Training on its answers makes a model very sure of its own phrasing. Each model scored both answers: the tuned model finds its own nearly certain and the base model’s unlikely. On the answer written for this page it does worse than the base, {} against {}.': '在自己的回答上训练，让模型对自己的措辞非常笃定。两个模型都给两个回答打了分：微调模型认为自己的回答几乎确定无疑，基座模型的回答则不太可能。对本页撰写的回答，微调模型比基座模型还差，{0} 对 {1}。',
+  'Training on its answers makes a model very sure of its own phrasing. Each model scored both answers: the tuned model finds its own nearly certain and the base model’s unlikely. On the answer written for this page it does worse than the base, {} against {}.': '在自己的回答上训练，让模型对自己的措辞非常笃定。两个模型都给两个回答打了分：微调模型认为自己的回答几乎确定无疑，基座模型的回答则不太可能。对于为本页撰写的回答，微调模型比基座模型还差，{0} 对 {1}。',
   'post-training sharpens the distribution': '后训练让分布变尖锐',
   'MASKED TOKENS WHERE THE TUNED MODEL GOT MUCH WORSE · −LOG P': '微调模型明显变差的被掩码词元 · −log p',
   'after <|im_start|>': '在 <|im_start|> 之后',
@@ -576,7 +576,7 @@ export const training: Record<string, string> = {
   ': zero extra latency  ·': '：零额外延迟  ·',
   'separate': '分开',
   ': a few MB per adapter': '：每个适配器几 MB',
-  'Serving systems such as S-LoRA and vLLM keep thousands of adapters beside one base model. QLoRA trains the adapters against a {}-bit quantized base to save more memory.': 'S-LoRA 和 vLLM 等推理系统可以在一个基座模型旁放上千个适配器。QLoRA 在 {0} 位量化的基座模型上训练适配器，进一步节省内存。',
+  'Serving systems such as S-LoRA and vLLM keep thousands of adapters beside one base model. QLoRA trains the adapters against a {}-bit quantized base to save more memory.': 'S-LoRA 和 vLLM 等推理服务系统可以在一个基座模型旁放上千个适配器。QLoRA 在 {0} 位量化的基座模型上训练适配器，进一步节省内存。',
   'batching many requests': '批处理大量请求',
   'After training, A · B can be added into W once, so the model runs exactly as fast as before. Or the adapters stay separate: one frozen base can serve many small adapters, one per customer or task, swapped per request.': '训练结束后，可以把 A · B 一次性加进 W，模型运行速度和以前完全一样。也可以让适配器保持独立：一个冻结的基座模型可以搭配许多小适配器提供服务，每个客户或任务一个，按请求切换。',
   'W′ = W + A·B, or many A·B on one W': 'W′ = W + A·B，或一个 W 上挂多个 A·B',
@@ -644,7 +644,7 @@ export const training: Record<string, string> = {
   'on the base model’s': '基座模型的回答',
   'on this page’s': '本页的回答',
   'Training on answers also makes a model very sure of its own phrasing. On the answer written for this page, the tuned model gives most tokens a probability near {}, but where the page’s wording leaves its own it drops to nearly {}. Per token it pays {} nats on its own answer and {} on this one.':
-    '在回答上训练，也让模型对自己的措辞非常笃定。对本页写的回答，微调后的模型给大多数词元的概率接近 {0}，但本页的措辞一偏离模型自己的说法，概率就跌到接近 {1}。每个词元的代价，自己的回答是 {2} nats，这个回答是 {3}。',
+    '在回答上训练，也让模型对自己的措辞非常笃定。对于为本页写的回答，微调后的模型给大多数词元的概率接近 {0}，但本页的措辞一偏离模型自己的说法，概率就跌到接近 {1}。每个词元的代价，自己的回答是 {2} nats，这个回答是 {3}。',
   'the prompt and template · masked, so never trained': '提示词与模板 · 被掩码，所以从未训练',
   'Masked tokens get no gradient, so nothing holds the model’s guesses there in place. After post-training most of these tokens became more likely, but a few fell off a cliff: Qwen3 now gives {} after <|im_start|> a probability below {}⁻¹⁵. It never has to predict it: the program writes the template.':
     '被掩码的词元得不到梯度，所以模型在这些位置的猜测没有什么来稳住。后训练之后，这些词元大多变得更可能了，但有几个断崖式下跌：Qwen3 现在给 <|im_start|> 后面的 {0} 的概率低于 {1}⁻¹⁵。模型永远不用预测这个词元，模板由程序写出。',

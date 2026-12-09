@@ -289,7 +289,7 @@ export const lineage: Record<string, string> = {
   'AT 128K TOKENS': '128K 词元时',
   '{} key and {} value heads': '{0} 个键头和 {1} 个值头',
   'MLA caches {}× less than MHA and about twice MQA, and the DeepSeek-V2 paper reports better quality than MHA': 'MLA 的缓存只有 MHA 的 1/{0}，约为 MQA 的两倍，而 DeepSeek-V2 论文报告的质量优于 MHA',
-  'The cache grows with every token of every sequence being served, so its size per token sets how long a context and how large a batch fit in GPU memory.': '每条正在服务的序列每多一个词元，缓存就变大一些，所以每个词元占多少，决定了 GPU 内存能放下多长的上下文、多大的批次。',
+  'The cache grows with every token of every sequence being served, so its size per token sets how long a context and how large a batch fit in GPU memory.': '正在处理的每条序列每多一个词元，缓存就变大一些，所以每个词元占多少，决定了 GPU 内存能放下多长的上下文、多大的批次。',
   'LLaMA’s GQA': 'LLaMA 的 GQA',
   'Per token and layer, full multi-head attention would cache {} × {} heads × {} numbers; MLA caches {} + {}. Over {} layers that is {} MiB against {} KiB per token, {} times less, which is what makes a 128K-token context affordable.': '每个词元、每一层，完整的多头注意力要缓存 {0} × {1} 个头 × {2} 个数；MLA 只缓存 {3} + {4} 个。{5} 层下来，每个词元是 {6} MiB 对 {7} KiB，只有原来的 1/{8}，128K 词元的上下文因此才用得起。',
   '({} + {}) × {} layers × {} bytes': '({0} + {1}) × {2} 层 × {3} 字节',
