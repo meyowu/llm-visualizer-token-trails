@@ -377,6 +377,8 @@ function parse(): string {
     // the path names the language: a reader who chose Chinese is taken to /zh/…, and ?lang= has done its work
     const q = new URLSearchParams(qs)
     if (q.has('lang')) { q.delete('lang'); qs = q.toString(); fix = true }
+    // reloadOnce()'s cache-busting mark has done its work
+    if (q.has('_r')) { q.delete('_r'); qs = q.toString(); fix = true }
     if (pathIsZh() !== (lang === 'zh')) fix = true
   }
   for (const [from, to] of ALIASES) {
@@ -470,7 +472,11 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   } catch (err) {
     // a page that fails to start says so instead of leaving a blank screen
     console.error(err)
-    root.innerHTML = `<header class="head"><div><p class="eyebrow">${t('Something went wrong')}</p><div class="titlebar"><h1>${t('This page did not load')}</h1></div><p class="start-body">${t('Try reloading the page; the error is in the browser console.')}</p></div></header>`
+    root.innerHTML = `<header class="head"><div><p class="eyebrow">${t('Something went wrong')}</p><div class="titlebar"><h1>${t('This page did not load')}</h1></div><p class="start-body">${t('Try reloading the page; the error is in the browser console.')}</p><p class="err-line"><button class="theme-btn err-reload" type="button">${t('Reload')}</button> <code></code></p></div></header>`
+    // the error itself, so a screenshot says what failed
+    const code = root.querySelector('.err-line code')!
+    code.textContent = String((err as Error)?.message ?? err).slice(0, 300)
+    root.querySelector('.err-reload')!.addEventListener('click', () => freshLoad())
     destroy = () => {}
   }
   openAtPhase(null)
@@ -530,14 +536,25 @@ function remount() {
   go(target, undefined, false)
 }
 
-/** Reload the page once (per tab session) when a page's code fails to load, as after a deploy renamed the chunks. */
+/**
+ * Reload the page when a page's code fails to load, as after a deploy renamed the chunks: once a minute at most, so a
+ * page that fails for another reason shows its error instead of reloading for ever.
+ */
 function reloadOnce(): boolean {
   try {
-    if (sessionStorage.getItem('tt-reloaded')) return false
-    sessionStorage.setItem('tt-reloaded', '1')
+    const at = Number(sessionStorage.getItem('tt-reloaded') ?? 0)
+    if (Date.now() - at < 60_000) return false
+    sessionStorage.setItem('tt-reloaded', String(Date.now()))
   } catch { return false }
-  location.reload()
+  freshLoad()
   return true
+}
+/** Load this address again past any cached copy of the page file (a plain reload can reuse one that names old chunks). */
+function freshLoad() {
+  if (HASH_ROUTES) { location.reload(); return }
+  const u = new URL(location.href)
+  u.searchParams.set('_r', String(Date.now()))
+  location.replace(u.href)
 }
 window.addEventListener('popstate', () => go(parse(), undefined, false))
 go(parse(), undefined, false)

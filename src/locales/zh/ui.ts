@@ -42,6 +42,7 @@ export const ui: Record<string, string> = {
   'Download the drawing as a PNG': '把当前画面下载为 PNG',
   'Something went wrong': '出了点问题',
   'This page did not load': '这一页没能加载',
+  'Reload': '重新加载',
   'Try reloading the page; the error is in the browser console.': '请刷新页面重试，错误信息见浏览器控制台。',
   'Open a step': '打开一个步骤',
   'Open Tokenizer': '打开分词器',

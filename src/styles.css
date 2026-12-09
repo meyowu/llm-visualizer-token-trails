@@ -220,6 +220,8 @@ h1 { margin: 10px 0 0; font: 400 46px/1 var(--serif); letter-spacing: -.02em; te
 .view.start { display: block; }
 .start-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 48px; padding: 18px 28px 48px; max-width: 1120px; }
 .start-body section { min-width: 0; }
+.err-line { padding: 0 28px; color: var(--mute); font: 12px/1.6 var(--mono); overflow-wrap: anywhere; }
+.err-line code { margin-left: 8px; }
 .start-body h2 { margin: 0 0 10px; font: 500 10.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
 .start-body p { margin: 0 0 10px; color: var(--ink2); max-width: 64ch; }
 .start-body b { color: var(--ink); font-weight: 500; }
