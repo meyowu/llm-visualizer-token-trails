@@ -617,15 +617,16 @@ const LEARN: Record<string, Learn> = {
     code: {
       lines: [
         'key = SEED; keys = []',
-        'for block in chunks(prompt_ids, 16):         # only full blocks are kept',
+        'for block in full_blocks(prompt_ids, 16):    # a block not yet full is not kept',
         '    key = hash(key, block); keys.append(key)',
         'found = 0',
         'for key in keys:                             # stop at the first key not in the cache',
         '    if key not in cache: break',
         '    found += 1',
+        'found = min(found, (len(prompt_ids) - 1) // 16)  # vLLM always computes the last token',
         'prefill(prompt_ids[found * 16:])              # the rest is computed and its blocks are added',
       ],
-      at: { shared: [7], blocks: [0, 1, 2], order: [3, 4, 5, 6], agent: [3, 4, 5, 6, 7], save: [7] },
+      at: { shared: [8], blocks: [0, 1, 2], order: [3, 4, 5, 6], agent: [3, 4, 5, 6, 7, 8], save: [8] },
     },
     checks: [
       { phase: 'order', q: 'Two requests differ only in a timestamp on the first line of the system prompt. How much can the second reuse?', options: ['Almost nothing: every block after the timestamp has a new key', 'Everything but the timestamp', 'Half of the prompt', 'All of it'], answer: 0, why: 'A block’s key covers every token before it, so one changed token makes every later key new.' },
@@ -633,8 +634,33 @@ const LEARN: Record<string, Learn> = {
     ],
     recap: [
       'A server can keep the KV cache of prompts it has seen and skip prefill for any new prompt that starts the same way.',
-      'The cache is kept in blocks, each found by a hash of everything before it; a match must be exact from the first token.',
+      'vLLM keeps the cache in blocks, each found by a hash of everything before it; SGLang matches token by token in a tree. Either way a match must be exact from the first token.',
       'Put what is the same for every request first and what changes last: a timestamp at the top of a prompt defeats the cache.',
+    ],
+  },
+  structured: {
+    refs: [["Willard & Louf 2023, Efficient Guided Generation for Large Language Models (Outlines)", "https://arxiv.org/abs/2307.09702"], ["Dong et al. 2024, XGrammar: Flexible and Efficient Structured Generation Engine for Large Language Models", "https://arxiv.org/abs/2411.15100"], ["Geng et al. 2023, Grammar-Constrained Decoding for Structured NLP Tasks without Finetuning", "https://arxiv.org/abs/2305.13971"]],
+    code: {
+      lines: [
+        'state = automaton(schema).start',
+        'while True:',
+        '    logp = model(prompt + text)                  # one forward pass, as always',
+        '    for tok in vocabulary:                        # the mask: which tokens keep the text valid',
+        '        if not state.accepts(tok.text): logp[tok] = -inf',
+        '    tok = argmax(logp)                            # or sample from the renormalized rest',
+        '    if tok == END: break',
+        '    text += tok.text; state = state.feed(tok.text)',
+      ],
+      at: { ask: [2], grammar: [0, 7], mask: [3, 4, 5], steps: [1, 2, 3, 4, 5, 6, 7], truth: [5] },
+    },
+    checks: [
+      { phase: 'mask', q: 'What does the mask do to a token the schema does not allow at this step?', options: ['Sets its probability to 0 before the pick', 'Lowers its probability a little', 'Asks the model again', 'Lets it through and fixes the text afterwards'], answer: 0, why: 'Its logit becomes −∞, so after the softmax it has probability 0 and the rest are renormalized.' },
+      { phase: 'truth', q: 'GPT-2 small with the mask wrote valid JSON with the wrong values. Why?', options: ['The mask fixes only the format; the values are still the model’s guesses', 'The schema was wrong', 'Masking makes models less accurate', 'JSON cannot hold the right values'], answer: 0, why: 'The mask only removes tokens that would break the format. Among the allowed ones the model still picks what it thinks is likely, and GPT-2 small does not know the answer.' },
+    ],
+    recap: [
+      'Asked for JSON in words, a model can still add a code fence or a sentence, and a program that parses the reply fails.',
+      'Constrained decoding turns a schema into an automaton and, at each step, masks every token that would leave the format.',
+      'The mask guarantees the shape of the output, not that what fills it is right.',
     ],
   },
   pagedattention: {

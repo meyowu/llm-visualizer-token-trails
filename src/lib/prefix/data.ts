@@ -17,6 +17,8 @@ export interface Prefix {
   timestamp: { top: Req[]; end: Req[] }
   /** The Context engineering run's calls: call 1, call 2, then the follow-up on the full, cleared and compacted contexts. */
   agent: Req[]
+  /** Tokens the real Context run fed for its three follow-ups (full, cleared, compacted), from context.json. */
+  fed: number[]
   /** The text of every token id used. */
   pieces: Record<string, string>
 }

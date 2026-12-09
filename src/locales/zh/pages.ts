@@ -72,6 +72,8 @@ export const pages: Record<string, string> = {
   'A real run of distilgpt2 drafting tokens for GPT-2 small to check in one pass: one round, a whole run, the min({}, p/q) acceptance rule, and the speed-up.': '一次真实运行：distilgpt2 起草词元，GPT-2 small 一次前向完成验证。看一轮、整次运行、min({0}, p/q) 接受规则，以及加速比。',
   'Prefix caching (KV cache reuse) explained': '前缀缓存（KV 缓存复用）详解',
   'Prefix caching on real Qwen3-1.7B prompts: the KV cache in hashed blocks of {} tokens, why one early token breaks the match, and an agent’s calls reusing one prompt.': '在真实的 Qwen3-1.7B 提示上演示前缀缓存：按 {0} 个词元一块、用哈希查找的 KV 缓存，为什么一个靠前的词元就会让匹配失效，以及智能体的多次调用怎样复用同一个提示。',
+  'Structured output and constrained decoding explained': '结构化输出与约束解码详解',
+  'JSON from an LLM by constrained decoding, with real GPT-2 and Qwen3-1.7B runs: a schema as an automaton, the vocabulary mask at each step, and valid but wrong.': '用约束解码让大模型输出 JSON，基于 GPT-2 与 Qwen3-1.7B 的真实运行：把 schema 变成自动机、每一步的词表掩码，以及格式合法却内容错误。',
   'LLM quantization explained: int8 and int4': 'LLM 量化详解：int8 与 int4',
   'Quantizing the real GPT-2 to {} and {} bits: number formats, absmax rounding, scales per tensor, channel or group, activation outliers and what it costs.': '把真实的 GPT-2 量化到 {0} 位和 {1} 位：数值格式、absmax 取整、按张量、按通道或按组的缩放因子、激活离群值，以及对模型的影响。',
   'In-context learning explained, with GPT-2': '上下文学习详解：以 GPT-2 为例',

@@ -136,6 +136,7 @@ export const CATEGORIES: Category[] = [
       { name: 'Prefix Caching', tag: 'reuse a prompt’s KV', route: 'serving/prefix-caching', load: () => import('./serving/prefix').then((m) => m.mountPrefixCaching) },
       { name: 'Continuous Batching', tag: 'iteration-level', route: 'serving/continuous-batching', load: () => import('./serving/batching').then((m) => m.mountContinuousBatching) },
       { name: 'Speculative Decoding', tag: 'draft → verify', route: 'serving/speculative-decoding', load: () => import('./serving/speculative').then((m) => m.mountSpeculative) },
+      { name: 'Structured Output', tag: 'JSON schema → mask', route: 'serving/structured-output', load: () => import('./serving/structured').then((m) => m.mountStructuredOutput) },
       { name: 'Quantization', tag: 'int4 · fp8', route: 'serving/quantization', load: () => import('./serving/quantization').then((m) => m.mountQuantization) },
     ],
   },

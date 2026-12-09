@@ -71,6 +71,6 @@ const L = cfg.num_hidden_layers, D = cfg.hidden_size, H = cfg.num_attention_head
 const perLayer = D * H * DH + 2 * D * KV * DH + H * DH * D + 3 * D * FF
 const sizes = { layers: L, kvHeads: KV, headDim: DH, kvBytes: L * 2 * KV * DH * 2, params: L * perLayer, vocab: cfg.vocab_size }
 
-writeFileSync(new URL('../src/data/prefix.json', import.meta.url), JSON.stringify({ model: 'Qwen3-1.7B', sizes, questions: QUESTIONS, times: TIMES, shared, timestamp, agent, pieces }))
+writeFileSync(new URL('../src/data/prefix.json', import.meta.url), JSON.stringify({ model: 'Qwen3-1.7B', sizes, questions: QUESTIONS, times: TIMES, shared, timestamp, agent, fed: [ctxData.full.fed, ctxData.cleared.fed, ctxData.compact.fed], pieces }))
 for (const r of [...shared, ...timestamp.top, ...timestamp.end, ...agent]) console.log(r.label.padEnd(22), r.ids.length)
 console.log('wrote src/data/prefix.json', sizes)

@@ -59,11 +59,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  shared: [`Six people ask the same agent different questions. Every prompt starts with the same ${nf(PREFIX)} tokens of system prompt and tool schemas, so a server that kept the first request’s KV cache computes only the rest of the others.`, `${nf(SH_TOTAL)} tokens · ${nf(SH_COMP)} computed`],
-  blocks: [`The cache is kept in blocks of ${B} tokens, each found by a hash of its tokens and of every block before it, so equal keys mean equal prefixes. Request 2 finds its first ${SH_HIT[1] / B} blocks; the block where the question starts, and a last block that is not full, are computed.`, `${SH_HIT[1] / B} blocks found · ${B} tokens each`],
+  shared: [`Prefix caching: six people ask the same agent different questions. Every prompt starts with the same ${nf(PREFIX)} tokens of system prompt, tool schemas and the user turn’s header, so a server that kept the first request’s KV cache computes only the rest of the others.`, `${nf(SH_TOTAL)} tokens · ${nf(SH_COMP)} computed`],
+  blocks: [`vLLM keeps the cache in blocks of ${B} tokens, each found by a hash of its tokens and of every block before it, so equal keys mean equal prefixes. User 2 finds its first ${SH_HIT[1] / B} blocks; the block where the question starts, and a last block that is not full, are computed.`, `${SH_HIT[1] / B} blocks found · ${B} tokens each`],
   order: [`A match must be exact from the first token. A timestamp at the top of the system prompt changes token ${lcp(TOP[0].ids, TOP[1].ids) + 1}, and the next request finds ${TOP_HIT} tokens; written after the question, the same timestamp leaves ${nf(END_HIT)} to reuse.`, `${TOP_HIT} vs ${nf(END_HIT)} tokens found`],
-  agent: [`An agent’s calls grow one prompt: each call repeats the last and adds to it, so call 2 and the follow-up find almost all of theirs. Clearing old tool results rewrites the context at token ${nf(lcp(AG[1].ids, AG[3].ids) + 1)}, and everything after that is computed again; the compacted context keeps only the system prompt and tool schemas.`, `${nf(AG.reduce((a, r) => a + r.ids.length, 0))} tokens · ${nf(AG.reduce((a, r, i) => a + r.ids.length - AG_HIT[i], 0))} computed`],
-  save: [`For the six requests, prefill drops from ${nf(SH_TOTAL)} tokens to ${nf(SH_COMP)}: about ${tflop(SH_TOTAL).toFixed(1)} TFLOP down to ${tflop(SH_COMP).toFixed(1)} on Qwen3-1.7B. Run together, they can also share the cached blocks, and their KV cache takes ${KV_SHARED.toFixed(0)} MiB instead of ${KV_OWN.toFixed(0)}.`, `${Math.round((1 - SH_COMP / SH_TOTAL) * 100)}% less prefill`],
+  agent: [`An agent’s calls grow one prompt, so each call finds the whole of the one before: the follow-up computes only ${nf(AG[2].ids.length - AG_HIT[2])} of ${nf(AG[2].ids.length)} tokens. Clearing old tool results rewrites the context at token ${nf(lcp(AG[1].ids, AG[3].ids) + 1)}, and everything after it is computed again; the compacted context keeps only the system prompt and tool schemas.`, `${nf(AG.reduce((a, r) => a + r.ids.length, 0))} tokens · ${nf(AG.reduce((a, r, i) => a + r.ids.length - AG_HIT[i], 0))} computed`],
+  save: [`For the six requests, prefill drops from ${nf(SH_TOTAL)} tokens to ${nf(SH_COMP)}: about ${tflop(SH_TOTAL).toFixed(1)} TFLOP down to ${tflop(SH_COMP).toFixed(1)} on Qwen3-1.7B. Run together, they can also share the cached blocks, and their KV cache takes about ${KV_SHARED.toFixed(0)} MiB instead of ${KV_OWN.toFixed(0)}.`, `${Math.round((1 - SH_COMP / SH_TOTAL) * 100)}% less prefill`],
 }
 
 export function mountPrefixCaching(root: HTMLElement, nav: Nav): () => void {
@@ -173,7 +173,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const a3 = eout(clamp((p - 0.5) / 0.12)), y3 = y0 + 44 + 2 * (rh + 26) + 10
     legend(x0, y3, a3)
     caption(t('dashed: a block that is not full yet is not kept'), x0, y3 + 26, a3, C.mute, 'left')
-    mk.formula = { segs: [['key(block k)', C.ink], ['  =  ', C.mute], ['hash(key(block k−1), its 16 token ids)', C.ink2]], note: 'Equal keys mean every token up to the end of that block is equal, so a lookup needs no token-by-token compare.' }
+    mk.formula = { segs: [['key(block k)', C.ink], ['  =  ', C.mute], ['hash(key(block k−1), its 16 token ids)', C.ink2]], note: tf('SGLang matches token by token in a radix tree instead, and would reuse {} tokens here, not {}.', nf(PREFIX), nf(SH_HIT[1])) }
   }
 
   /* ---------- 3: where the timestamp goes ---------- */
@@ -208,7 +208,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const a2 = eout(clamp((p - 0.6) / 0.12)), y2 = y0 + AG.length * (rh + gap) + 46
     title(tf('where the cleared context parts from call 2 · token {}', nf(lcp(AG[1].ids, AG[3].ids) + 1)), x0, y2, a2)
     parting(AG[3], lcp(AG[1].ids, AG[3].ids), x0, y2 + 22, a2, 4, 3, 8)
-    mk.formula = { segs: [['computed', C.ink], ['  =  ', C.mute], ['the call’s tokens', C.ink2], ['  −  ', C.mute], ['whole blocks shared with an earlier call', C.ink2]], note: 'The run itself kept one conversation’s cache and fed 87, 764 and 104 tokens for the three follow-ups; a block cache comes out close.' }
+    mk.formula = { segs: [['computed', C.ink], ['  =  ', C.mute], ['the call’s tokens', C.ink2], ['  −  ', C.mute], ['whole blocks shared with an earlier call', C.ink2]], note: tf('The run itself kept the last prompt’s cache, cut back to the last shared message, and fed {}, {} and {} tokens for the three follow-ups; a block cache comes out close.', X.fed[0], X.fed[1], X.fed[2]) }
   }
 
   /* ---------- 5: what it saves ---------- */
@@ -231,7 +231,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
         caption(fmt(v), x0 + bw + 10, yy + 14, a, j ? C.ink : C.ink2, 'left')
       })
     })
-    mk.formula = { segs: [['prefill', C.ink], ['  ≈  ', C.mute], [`2 × ${(X.sizes.params / 1e9).toFixed(2)}B weights × tokens`, C.ink2], ['   KV', C.ink], ['  =  ', C.mute], [`${nf(X.sizes.kvBytes / 1024)} KiB × tokens`, C.ink2]], note: 'Weights here leave out the embedding table; attention’s own cost, which grows with length, is left out too.' }
+    mk.formula = { segs: [['prefill', C.ink], ['  ≈  ', C.mute], [`2 × ${(X.sizes.params / 1e9).toFixed(2)}B weights × tokens`, C.ink2], ['   KV', C.ink], ['  =  ', C.mute], [`${nf(X.sizes.kvBytes / 1024)} KiB × tokens`, C.ink2]], note: 'Weights leave out the embedding table (prefill needs the output layer only for the last token) and attention’s own cost, which grows with length.' }
   }
 
   return { shared: sceneShared, blocks: sceneBlocks, order: sceneOrder, agent: sceneAgent, save: sceneSave }

@@ -48,6 +48,7 @@ export const SEO: Record<string, [title: string, description: string]> = {
   'serving/continuous-batching': ['Continuous batching for LLM serving explained', 'Why LLM servers batch, and how continuous batching beats static batching: a toy scheduler’s timelines, waiting time, latency, throughput and chunked prefill.'],
   'serving/speculative-decoding': ['Speculative decoding explained: a real run', 'A real run of distilgpt2 drafting tokens for GPT-2 small to check in one pass: one round, a whole run, the min(1, p/q) acceptance rule, and the speed-up.'],
   'serving/prefix-caching': ['Prefix caching (KV cache reuse) explained', 'Prefix caching on real Qwen3-1.7B prompts: the KV cache in hashed blocks of 16 tokens, why one early token breaks the match, and an agent’s calls reusing one prompt.'],
+  'serving/structured-output': ['Structured output and constrained decoding explained', 'JSON from an LLM by constrained decoding, with real GPT-2 and Qwen3-1.7B runs: a schema as an automaton, the vocabulary mask at each step, and valid but wrong.'],
   'serving/quantization': ['LLM quantization explained: int8 and int4', 'Quantizing the real GPT-2 to 8 and 4 bits: number formats, absmax rounding, scales per tensor, channel or group, activation outliers and what it costs.'],
 
   'agents/in-context': ['In-context learning explained, with GPT-2', 'How a prompt programs a model whose weights stay fixed: GPT-2 small with 0 to 3 examples, one question read as three tasks, and the copying head.'],
