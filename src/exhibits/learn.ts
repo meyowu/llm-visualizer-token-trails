@@ -481,6 +481,30 @@ const LEARN: Record<string, Learn> = {
       'Its work grows linearly with the length of the text and its memory stays constant.',
     ],
   },
+  hybrid: {
+    refs: [["DeepSeek-AI 2026, DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence", "https://arxiv.org/abs/2606.19348"], ["Google 2026, Gemma 4 model card", "https://ai.google.dev/gemma/docs/core/model_card_4"], ["Moonshot AI 2026, Kimi K3", "https://github.com/MoonshotAI/Kimi-K3"], ["Jiang et al. 2023, Mistral 7B (sliding-window attention)", "https://arxiv.org/abs/2310.06825"]],
+    code: {
+      lines: [
+        '# what one layer caches for a sequence of n tokens, by its kind',
+        'full       = n * per_token                          # every key and value',
+        'sliding    = min(n, window) * per_token             # only the last `window` tokens',
+        'compressed = min(n, window) * per_token + (n // ratio) * per_entry',
+        'linear     = state_size                             # the same, whatever n',
+        'kv(n) = sum(cache(layer, n) for layer in layers)    # a hybrid: the kinds differ by layer',
+        'reach = k * (window - 1) + 1                        # tokens the last one has heard of after k window layers',
+      ],
+      at: { wall: [1, 5], kinds: [1, 2, 3, 4], mix: [5], reach: [6], cache: [5] },
+    },
+    checks: [
+      { phase: 'kinds', q: 'A sliding-window layer has a window of 1,024 tokens. How many keys and values does it hold at 100,000 tokens?', options: ['1,024 tokens’ worth: it stops growing at its window', '100,000 tokens’ worth', 'None', '100,000 ÷ 1,024 tokens’ worth'], answer: 0, why: 'The layer only attends to the last 1,024 tokens, so older keys and values can be dropped; its cache is flat from then on.' },
+      { phase: 'reach', q: 'If most layers only see a window, how can the last token use something written 100,000 tokens earlier?', options: ['Through the layers that still reach everything: full, compressed or linear ones', 'It cannot', 'The window grows during generation', 'The tokenizer repeats old tokens'], answer: 0, why: 'Window layers handle what is nearby; the few full layers, or a compressed or linear layer’s summary of the past, carry what is far away.' },
+    ],
+    recap: [
+      'A KV cache grows with layers × tokens when every layer keeps every token; at a million tokens that is tens to hundreds of GiB for one sequence.',
+      'Hybrids keep every token in a few layers only: the rest hold a window, pooled entries, or a fixed state.',
+      'Stacked windows widen what a token has heard of layer by layer; a full layer, or a summary of the past, covers the rest.',
+    ],
+  },
   compare: {
     refs: [["Ainslie et al. 2023, GQA: Training Generalized Multi-Query Transformer Models", "https://arxiv.org/abs/2305.13245"], ["DeepSeek-AI 2024, DeepSeek-V2 (multi-head latent attention)", "https://arxiv.org/abs/2405.04434"], ["Jiang et al. 2023, Mistral 7B (sliding-window attention)", "https://arxiv.org/abs/2310.06825"], ["DeepSeek-AI 2026, DeepSeek-V4 (compressed attention)", "https://arxiv.org/abs/2606.19348"], ["OpenAI 2025, gpt-oss-120b & gpt-oss-20b model card", "https://arxiv.org/abs/2508.10925"], ["Hugging Face, reading a safetensors header (how these checkpoints were read)", "https://huggingface.co/docs/safetensors/metadata_parsing"]],
     code: {

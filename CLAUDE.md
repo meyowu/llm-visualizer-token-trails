@@ -207,6 +207,10 @@ src/exhibits/lineage/
                             DeepSeekMoE (1 shared + top 8 of 256), bias balancing simulated on 16 toy experts
   mixtral.ts                Mixtral 8x7B vs GPT-2: MoE block, router GEMM + top-2, dispatch/combine, stored vs
                             active params, balancing loss (toy routing, d_model 4, ROUTE_SEED)
+  hybrid.ts                 hybrid attention in Gemma 4, Qwen3.5, DeepSeek-V4 and Kimi K3 (src/data/models.json): the cache if every layer kept
+                            every token (arithmetic on the real shapes) vs as built, what a full, sliding-window, compressed and linear layer keep
+                            (toy), the four layer maps, reach through stacked windows (toy, with Gemma 4's real numbers), cache against context
+  layers.ts                 a model's layers in words and as cells (patternText, layerWord, drawAttnCell, kindLine): shared by hybrid.ts and compare.ts
   compare.ts                the model page (route lineage/compare, not listed in the rail itself): one model of src/data/models.json (?a=,
                             opened from its family's list in the rail), alone or diffed with another picked under Diff with (&b=): its rows,
                             a layer map (attention kind, MLP or experts, no-RoPE layers), heads and KV per token, experts, where the

@@ -84,4 +84,6 @@ export const pages: Record<string, string> = {
   'Retrieval-augmented generation over this site’s glossary: MiniLM embeddings, a 2D map, ranking by cosine similarity, the assembled prompt, and answers with and without retrieval.': '在本站术语表上做检索增强生成：MiniLM 嵌入、二维地图、按余弦相似度排序、拼好的提示词，以及有无检索时的回答对比。',
   'Multi-agent handoffs explained: a real run': '多智能体交接详解：一次真实运行',
   'A real Qwen3-1.7B multi-agent run: one agent alone, an orchestrator handing work to workers that start with empty contexts, the reports, a parallel timeline and the token cost.': '一次真实的 Qwen3-1.7B 多智能体运行：单个智能体独自完成、编排者把工作交给从空白上下文开始的工作者、汇报、并行时间线，以及 token 开销。',
+  'Hybrid attention: how LLMs fit a 1M-token context': '混合注意力：LLM 怎样装下 1M 词元的上下文',
+  'Why long-context models mix full attention with sliding-window, compressed and linear layers: what each kind keeps, the layer maps of Gemma {}, Qwen3.5, DeepSeek-V4 and Kimi K3, and their real KV cache sizes.': '长上下文模型为什么把全注意力与滑动窗口层、压缩层、线性层混用：每种层保留什么，Gemma {0}、Qwen3.5、DeepSeek-V4 和 Kimi K3 的逐层图，以及它们真实的 KV 缓存大小。',
 }

@@ -28,6 +28,7 @@ export const SEO: Record<string, [title: string, description: string]> = {
   'lineage/vit': ['How Vision Transformers work: images as patches', 'ViT-B/16 next to GPT-2: an image cut into 16 × 16 patches, the patch embedding and its real filters, learned 2D positions, and one label read from the [CLS] token.'],
   'lineage/clip': ['CLIP explained: images and text in one space', 'CLIP ViT-B/32 with real embeddings: two encoders, one shared space and its modality gap, the contrastive image–text matrix and loss, and zero-shot classification.'],
   'lineage/dit': ['Diffusion Transformer (DiT) explained', 'DiT-XL/2 next to GPT-2: noise added on DiT’s real schedule, latent patches as tokens, adaLN-Zero conditioning with real gates and scales, and a 250-step sampling run.'],
+  'lineage/hybrid': ['Hybrid attention: how LLMs fit a 1M-token context', 'Why long-context models mix full attention with sliding-window, compressed and linear layers: what each kind keeps, the layer maps of Gemma 4, Qwen3.5, DeepSeek-V4 and Kimi K3, and their real KV cache sizes.'],
   'lineage/mamba': ['Mamba vs Transformer: selective state spaces', 'Mamba-130m next to GPT-2 small: one mixer per block, a fixed-size state instead of a KV cache, the selective scan, the real Δ of every layer and real next-token guesses.'],
 
   'training/loss': ['Next-token loss: cross-entropy, visualized', 'How a language model is scored in training, on a real GPT-2 run: every position predicts the next token, −log p is the loss, and p − y is the gradient on the logits.'],
