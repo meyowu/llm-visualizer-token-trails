@@ -10,7 +10,8 @@
  *
  * Needs ~/.cache/token-trails/qwen3/ (see scripts/qwen-model.ts). Writes src/data/context.json.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import type { Message } from './qwen-model.ts'
 import { Session, tool, type CallResult } from './qwen-agent.ts'
 
@@ -32,15 +33,27 @@ const run = (c: { name: string; arguments: Record<string, string> }) => {
 
 const SYSTEM = 'You are a coding agent working in the Token Trails repository. A file\'s header comment says what it does and which models it runs. Read every file you need with the tools before you answer. Answer in one or two sentences.'
 const QUESTION = `The export scripts are ${FILES.map((f) => `scripts/${f}`).join(', ')}. Read the header of each one and tell me which of them run Qwen3-1.7B.`
-const FOLLOW = 'Which of those scripts embeds text with a second model, and what is that model?'
+const FOLLOW = 'In rag-export.ts, how many layers does the embedding model have, and what is it called?'
 const COMPACT = 'Your context is nearly full. Write a short summary of this conversation so far for yourself to continue from: the question, what you looked at, and what you found. Keep only what is needed.'
 
 const s = await Session.load()
 const calls: { context: number; fed: number; output: number; parts: { kind: string; tokens: number }[]; text: string }[] = []
 const record = (r: CallResult, m: Message[]) => calls.push({ context: r.context, fed: r.fed, output: r.output, parts: s.parts(m, TOOLS), text: r.text })
 const messages: Message[] = [{ role: 'system', content: SYSTEM }, { role: 'user', content: QUESTION }]
-const loop = s.loop(messages, TOOLS, run, { turns: 10, requireFirst: true, onCall: record })
-messages.push({ role: 'assistant', content: loop.answer })
+// the first question is greedy and slow: kept in the cache, so a rerun of the follow-ups starts from it
+const MAIN = `${homedir()}/.cache/token-trails/context-main.json`
+type Main = { messages: Message[]; calls: typeof calls; steps: ReturnType<typeof s.loop>['steps']; answer: string }
+let loop: Main
+if (existsSync(MAIN) && process.argv.includes('--follow-only')) {
+  loop = JSON.parse(readFileSync(MAIN, 'utf8')) as Main
+  messages.splice(0, messages.length, ...loop.messages)
+  calls.push(...loop.calls)
+} else {
+  const r = s.loop(messages, TOOLS, run, { turns: 10, requireFirst: true, onCall: record })
+  messages.push({ role: 'assistant', content: r.answer })
+  loop = { messages, calls, steps: r.steps, answer: r.answer }
+  writeFileSync(MAIN, JSON.stringify(loop))
+}
 
 // the follow-up on three contexts; each is an agent loop again, so the model may re-read what is gone
 type Follow = { parts: { kind: string; tokens: number }[]; reads: string[]; readTokens: number; calls: number; fed: number; answer: string }
