@@ -59,7 +59,8 @@ src/exhibits/kit.ts         mountExhibit(): the shared frame of a scene-per-phas
 src/exhibits/seo.ts         per route: the title search results show (in the words people search for; the site's name is added) and a
                             one-sentence description; no imports, so Node can read it (scripts/pages.mjs)
 src/exhibits/registry.ts    categories (Inside the model, Architectures, Training, Serving, Agents; routes anatomy/*, lineage/*, …) → entries: exhibits or sub-headings;
-                            an exhibit may have `children` (its steps); live when it has `route` and `load` (a dynamic import of its
+                            an exhibit may have `children` (its steps) and `views` (rail links that open its page with a query, e.g. a pair
+                            of models on the Architecture diff; the page takes the query from the `tt-restart` event when it is already open); live when it has `route` and `load` (a dynamic import of its
                             mount, so every page is its own chunk); no static imports of pages, so Node can read it (scripts/pages.mjs)
 src/lib/bert/data.ts        types for src/data/bert.json (masked-word examples, a look-ahead head, a sentence pair)
 src/lib/t5/data.ts          types for src/data/t5.json, and T5's relative-position bucket()

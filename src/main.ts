@@ -10,7 +10,7 @@ import { poke } from './core/stage'
 import { watchTheme } from './core/theme'
 import { reducedMotion } from './core/util'
 import { SEO } from './exhibits/seo'
-import { ALIASES, CATEGORIES, DEFAULT_ROUTE, FOUNDATIONS, GLOSSARY, ROUTES, START, exhibitsOf, isHeading, type Exhibit, type Mount } from './exhibits/registry'
+import { ALIASES, CATEGORIES, DEFAULT_ROUTE, FOUNDATIONS, GLOSSARY, ROUTES, START, exhibitsOf, isHeading, type Exhibit, type Mount, type View } from './exhibits/registry'
 
 // a Chinese reader's text arrives before anything is drawn. If it cannot be fetched (a deploy renamed its chunk, or the
 // network failed), reload once for the new names as go() does for a page's code, then carry on in English
@@ -163,12 +163,27 @@ function exhibitLink(ex: Exhibit, active: string): HTMLElement {
     a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); go(ex.route!) } })
   }
   li.appendChild(el)
-  if (ex.children?.length) {
+  if (ex.children?.length || (ex.route && ex.views?.length)) {
     const kids = document.createElement('ul')
     kids.className = 'kids'
-    ex.children.forEach((c) => kids.appendChild(exhibitLink(c, active)))
+    ex.children?.forEach((c) => kids.appendChild(exhibitLink(c, active)))
+    if (ex.route) ex.views?.forEach((v) => kids.appendChild(viewLink(ex.route!, v)))
     li.appendChild(kids)
   }
+  return li
+}
+/** A link that opens a page in a given state (its query). It is never the current page: the page's state moves on. */
+function viewLink(route: string, v: View): HTMLElement {
+  const li = document.createElement('li')
+  const a = document.createElement('a')
+  a.className = 'ex'
+  a.innerHTML = '<span></span>'
+  a.querySelector('span')!.textContent = t(v.name)
+  a.title = t(v.tag)
+  a.href = routeHref(route, v.query)
+  a.addEventListener('pointerenter', () => { ROUTES[route]?.().catch(() => {}) }, { once: true })
+  a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); go(`${route}?${v.query}`) } })
+  li.appendChild(a)
   return li
 }
 
@@ -323,7 +338,8 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
     ++navTicket
     if (pendingPush) { pendingPush = false; try { history.back(); return } catch { /* fall through */ } }
     if ((readAddress().route || 'home') !== route) try { history.replaceState(history.state, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
-    current.root.dispatchEvent(new Event('tt-restart')); return
+    // the page starts over; a query is the state to start in (a rail link to one of the page's views)
+    current.root.dispatchEvent(new CustomEvent('tt-restart', { detail: qs ?? '' })); return
   }
   if (push) {
     // "← Forward pass" and the like: if that is where we came from, go back instead of stacking history

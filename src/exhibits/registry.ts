@@ -12,7 +12,11 @@ export interface Exhibit {
   load?: () => Promise<Mount>
   /** Steps or parts of this exhibit, shown indented under it. */
   children?: Exhibit[]
+  /** Views of this exhibit's page, shown indented under it: the same route opened with a query. They are links, not pages. */
+  views?: View[]
 }
+/** A rail link that opens its exhibit's page in a given state. */
+export interface View { name: string; tag: string; query: string }
 /** A small sub-heading inside a category. */
 export interface Heading { heading: string }
 export type Entry = Exhibit | Heading
@@ -52,7 +56,17 @@ export const CATEGORIES: Category[] = [
     title: 'Architectures',
     entries: [
       { heading: 'Compare' },
-      { name: 'Architecture diff', tag: 'any two of 38 models, 2019–2026', route: 'lineage/compare', load: () => import('./lineage/compare').then((m) => m.mountCompare) },
+      {
+        name: 'Architecture diff', tag: 'any two of 38 models, 2019–2026', route: 'lineage/compare', load: () => import('./lineage/compare').then((m) => m.mountCompare),
+        // the 2026 models, each against the one before it
+        views: [
+          { name: 'DeepSeek-V4', tag: 'against DeepSeek-V3: compressed attention, a 1M context', query: 'a=deepseek-v3&b=deepseek-v4-flash' },
+          { name: 'Kimi K3', tag: 'against Kimi K2: linear attention in 3 of 4 layers', query: 'a=kimi-k2&b=kimi-k3' },
+          { name: 'GLM-5.3', tag: 'against GLM-4.6: latent attention with an indexer', query: 'a=glm-4.6&b=glm-5.3' },
+          { name: 'Qwen3.5', tag: 'against Qwen3: linear attention in 3 of 4 layers', query: 'a=qwen3-235b-a22b&b=qwen3.5-397b-a17b' },
+          { name: 'Gemma 4', tag: 'against Gemma 3: key = value in the global layers', query: 'a=gemma-3-27b&b=gemma-4-31b' },
+        ],
+      },
       { heading: 'Origin' },
       { name: 'Transformer (2017)', tag: 'encoder–decoder · post-LN · sinusoids', route: 'lineage/transformer-2017', load: () => import('./lineage/transformer2017').then((m) => m.mountTransformer2017) },
       { heading: 'Decoder-only' },

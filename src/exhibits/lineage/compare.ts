@@ -113,7 +113,8 @@ function tokenWidth(m: Model): number {
 
 export function mountCompare(root: HTMLElement, nav: Nav): () => void {
   const q = getParams()
-  const sel = { a: modelById(q.get('a') ?? 'gpt2').id, b: modelById(q.get('b') ?? 'deepseek-v3').id }
+  // the default pair: one model and its successor, where the newest changes are
+  const sel = { a: modelById(q.get('a') ?? 'deepseek-v3').id, b: modelById(q.get('b') ?? 'deepseek-v4-flash').id }
   const A = () => modelById(sel.a), B = () => modelById(sel.b)
 
   const specs = (): Spec[] => {
@@ -199,6 +200,13 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   swap.addEventListener('click', () => { [c.sel.a, c.sel.b] = [c.sel.b, c.sel.a]; pickA.set(c.sel.a); pickB.set(c.sel.b); refresh() })
   player.meta.prepend(swap)
   const pickA = select(player.meta, 'A', groups, c.sel.a, (v) => { c.sel.a = v; refresh() })
+  // a rail link to another pair while this page is open: the router restarts the page with that query
+  stage.canvas.closest('.view')?.addEventListener('tt-restart', (e) => {
+    const q = new URLSearchParams((e as CustomEvent<string>).detail ?? ''), a = q.get('a'), b = q.get('b')
+    if (!a || !b) return
+    c.sel.a = modelById(a).id; c.sel.b = modelById(b).id
+    pickA.set(c.sel.a); pickB.set(c.sel.b); refresh()
+  })
   // the letters in front of the dropdowns take the models' colours
   player.meta.querySelectorAll<HTMLElement>('.pick span').forEach((lab, i) => { lab.style.color = `rgb(${HUE[i].join(',')})` })
 
