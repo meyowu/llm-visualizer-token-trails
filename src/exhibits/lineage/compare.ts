@@ -113,8 +113,8 @@ function tokenWidth(m: Model): number {
 
 export function mountCompare(root: HTMLElement, nav: Nav): () => void {
   const q = getParams()
-  // the default pair: one model and its successor, where the newest changes are
-  const sel = { a: modelById(q.get('a') ?? 'deepseek-v3').id, b: modelById(q.get('b') ?? 'deepseek-v4-flash').id }
+  // a is the model the page is about, b the one it is diffed with; by default a recent model and the one before it
+  const sel = { a: modelById(q.get('a') ?? 'deepseek-v4-flash').id, b: modelById(q.get('b') ?? 'deepseek-v3').id }
   const A = () => modelById(sel.a), B = () => modelById(sel.b)
 
   const specs = (): Spec[] => {
@@ -160,8 +160,8 @@ export function mountCompare(root: HTMLElement, nav: Nav): () => void {
     frame: {
       formulaHint: '',
       eyebrow: 'Architectures · Compare',
-      title: 'Architecture diff',
-      subtitle: 'any two models, read from their own checkpoints',
+      title: 'Architecture',
+      subtitle: 'a model, diffed with any other; both read from their own checkpoints',
       specs: specs(),
     },
     size: [1040, 500],
@@ -193,13 +193,13 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   const groups = families()
   const here = readAddress().route
   const refresh = () => { setParams({ a: c.sel.a, b: c.sel.b }, here); frame.setSpecs(c.specs()); c.captions() }
-  const pickB = select(player.meta, 'B', groups, c.sel.b, (v) => { c.sel.b = v; refresh() })
+  const pickB = select(player.meta, 'Diff with', groups, c.sel.b, (v) => { c.sel.b = v; refresh() })
   const swap = document.createElement('button')
   swap.type = 'button'; swap.className = 'cycle'; swap.textContent = '⇄'
   swap.setAttribute('aria-label', t('Swap the two models'))
   swap.addEventListener('click', () => { [c.sel.a, c.sel.b] = [c.sel.b, c.sel.a]; pickA.set(c.sel.a); pickB.set(c.sel.b); refresh() })
   player.meta.prepend(swap)
-  const pickA = select(player.meta, 'A', groups, c.sel.a, (v) => { c.sel.a = v; refresh() })
+  const pickA = select(player.meta, 'Model', groups, c.sel.a, (v) => { c.sel.a = v; refresh() })
   // a rail link to another pair while this page is open: the router restarts the page with that query
   stage.canvas.closest('.view')?.addEventListener('tt-restart', (e) => {
     const q = new URLSearchParams((e as CustomEvent<string>).detail ?? ''), a = q.get('a'), b = q.get('b')

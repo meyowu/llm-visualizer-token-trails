@@ -793,7 +793,11 @@ export const lineage: Record<string, string> = {
   'Its work grows linearly with the length of the text and its memory stays constant.': '计算量随文本长度线性增长，内存保持不变。',
 
   /* ---------- Architecture diff ---------- */
-  'Architecture diff': '架构对比',
+  'Architecture': '架构',
+  'Model': '模型',
+  'Diff with': '对比',
+  'a model, diffed with any other; both read from their own checkpoints': '一个模型与任意另一个模型的差异；两者都读自各自的检查点',
+  'any of {} models, {}–{}, diffed with another': '{0} 个模型任选一个（{1}–{2}），与另一个对比',
   'any two of {} models, {}–{}': '{0} 个模型任选两个，{1}–{2}',
   'Architectures · Compare': '架构演进 · 对比',
   'any two models, read from their own checkpoints': '任意两个模型，读自各自的检查点',

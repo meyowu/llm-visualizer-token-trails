@@ -55,16 +55,16 @@ export const CATEGORIES: Category[] = [
     id: 'lineage',
     title: 'Architectures',
     entries: [
-      { heading: 'Compare' },
+      { heading: 'Models' },
       {
-        name: 'Architecture diff', tag: 'any two of 38 models, 2019–2026', route: 'lineage/compare', load: () => import('./lineage/compare').then((m) => m.mountCompare),
-        // the 2026 models, each against the one before it
+        name: 'Architecture', tag: 'any of 38 models, 2019–2026, diffed with another', route: 'lineage/compare', load: () => import('./lineage/compare').then((m) => m.mountCompare),
+        // the 2026 models, each opened as a diff with the one before it (the reader can pick another)
         views: [
-          { name: 'DeepSeek-V4', tag: 'against DeepSeek-V3: compressed attention, a 1M context', query: 'a=deepseek-v3&b=deepseek-v4-flash' },
-          { name: 'Kimi K3', tag: 'against Kimi K2: linear attention in 3 of 4 layers', query: 'a=kimi-k2&b=kimi-k3' },
-          { name: 'GLM-5.3', tag: 'against GLM-4.6: latent attention with an indexer', query: 'a=glm-4.6&b=glm-5.3' },
-          { name: 'Qwen3.5', tag: 'against Qwen3: linear attention in 3 of 4 layers', query: 'a=qwen3-235b-a22b&b=qwen3.5-397b-a17b' },
-          { name: 'Gemma 4', tag: 'against Gemma 3: key = value in the global layers', query: 'a=gemma-3-27b&b=gemma-4-31b' },
+          { name: 'DeepSeek-V4', tag: 'against DeepSeek-V3: compressed attention, a 1M context', query: 'a=deepseek-v4-flash&b=deepseek-v3' },
+          { name: 'Kimi K3', tag: 'against Kimi K2: linear attention in 3 of 4 layers', query: 'a=kimi-k3&b=kimi-k2' },
+          { name: 'GLM-5.3', tag: 'against GLM-4.6: latent attention with an indexer', query: 'a=glm-5.3&b=glm-4.6' },
+          { name: 'Qwen3.5', tag: 'against Qwen3: linear attention in 3 of 4 layers', query: 'a=qwen3.5-397b-a17b&b=qwen3-235b-a22b' },
+          { name: 'Gemma 4', tag: 'against Gemma 3: key = value in the global layers', query: 'a=gemma-4-31b&b=gemma-3-27b' },
         ],
       },
       { heading: 'Origin' },
