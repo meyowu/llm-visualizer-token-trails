@@ -1,12 +1,12 @@
 /*
  * Context engineering for real, offline, with Qwen3-1.7B (thinking off): an agent answers a question about this
  * site's own export scripts with two tools, list_files and read_file (which returns a script's header comment, as
- * written in this repository). Records every call's context by part (system prompt, tool schemas, the question,
+ * written in this repository); the question needs every header read. Records every call's context by part (system prompt, tool schemas, the question,
  * the model's turns, tool results), then two ways to make room: clearing old tool results, and compaction (the
  * model summarizes the run, and a fresh context starts from that summary). A follow-up question is answered from
  * the full context and from the compacted one. The browser never runs a model.
  *
- *   node scripts/context-export.ts            (Node 23+, which runs TypeScript directly; about an hour on 4 cores)
+ *   node scripts/context-export.ts            (Node 23+, which runs TypeScript directly; about 30 minutes on 4 cores)
  *
  * Needs ~/.cache/token-trails/qwen3/ (see scripts/qwen-model.ts). Writes src/data/context.json.
  */
@@ -30,9 +30,9 @@ const run = (c: { name: string; arguments: Record<string, string> }) => {
   return `Unknown tool: ${c.name}`
 }
 
-const SYSTEM = 'You are a coding agent working in the Token Trails repository. Use the tools to read files before you answer. Answer in one or two sentences.'
-const QUESTION = 'Which export script in scripts/ takes the longest to run, and about how long does it take?'
-const FOLLOW = 'Which model does that script run?'
+const SYSTEM = 'You are a coding agent working in the Token Trails repository. A file\'s header comment says what it does and which models it runs. Read every file you need with the tools before you answer. Answer in one or two sentences.'
+const QUESTION = 'Which of the export scripts in scripts/ run Qwen3-1.7B?'
+const FOLLOW = 'Which of those scripts also uses a second model, and which model is it?'
 const COMPACT = 'Your context is nearly full. Write a short summary of this conversation so far for yourself to continue from: the question, what you looked at, and what you found. Keep only what is needed.'
 
 const s = await Session.load()
@@ -51,6 +51,10 @@ console.log('--- follow-up, full context\n' + full.text)
 const lastTool = messages.map((m) => m.role).lastIndexOf('tool')
 const cleared: Message[] = messages.map((m, i) => (m.role === 'tool' && i !== lastTool ? { role: 'tool', content: '[cleared: an old tool result]' } : m))
 
+const clearedMsgs: Message[] = [...cleared, { role: 'user', content: FOLLOW }]
+const clearedAns = s.call(clearedMsgs, TOOLS)
+console.log('--- follow-up, cleared\n' + clearedAns.text)
+
 // compaction: the model writes a summary, and a fresh context starts from it
 const sum = s.call([...messages, { role: 'user', content: COMPACT }], TOOLS, { max: 200 })
 console.log('--- summary\n' + sum.text)
@@ -67,7 +71,7 @@ writeFileSync(new URL('../src/data/context.json', import.meta.url), JSON.stringi
   steps: loop.steps.map((st) => ({ name: st.call.name, arg: Object.values(st.call.arguments)[0] ?? '', tokens: s.tokens(st.result), result: st.result.slice(0, 400) })),
   answer: loop.answer, calls,
   full: { parts: s.parts(fullMsgs, TOOLS), answer: full.content },
-  cleared: { parts: s.parts(cleared, TOOLS), total: sum3(s.parts(cleared, TOOLS)) },
+  cleared: { parts: s.parts(clearedMsgs, TOOLS), total: sum3(s.parts(clearedMsgs, TOOLS)), answer: clearedAns.content },
   summary: { text: sum.content, output: sum.output },
   compact: { parts: s.parts(compactMsgs, TOOLS), answer: compact.content },
   totals: { full: sum3(s.parts(fullMsgs, TOOLS)), compact: sum3(s.parts(compactMsgs, TOOLS)), fedAll: calls.reduce((a, c) => a + c.fed, 0), contextAll: calls.reduce((a, c) => a + c.context, 0) },
