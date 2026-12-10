@@ -88,6 +88,7 @@ src/lib/backprop/data.ts    types for src/data/backprop.json
 src/lib/scaling/data.ts     types for src/data/scaling.json
 src/lib/finetune/data.ts    types for src/data/finetune.json and src/data/lora.json
 src/lib/sft/data.ts         types for src/data/sft.json
+src/lib/distill/data.ts     types for src/data/distill.json
 src/lib/models/data.ts      the model library (src/data/models.json): types, families() for the dropdowns, kvBytes(m, n), fmtParams/Bytes/Tokens
 src/lib/gpt2/
   bpe.ts                    GPT-2 byte-level BPE (pre-split, merges by rank, ids), symbolText(); no imports, so Node can load it
@@ -171,6 +172,9 @@ scripts/lora-export.ts      Qwen3-1.7B minus Qwen3-1.7B-Base for four matrices o
 scripts/gpt2-grad.ts        GPT-2 small's forward and backward pass in float64, weighted losses, gradients only where asked
                             (backprop-export, finetune-export)
 scripts/svd.ts              randomized SVD (Halko et al.) for the rank exports
+scripts/distill-export.ts   knowledge distillation for real: GPT-2 small (teacher) and distilgpt2 (student) on the Training sentence at
+                            T = 1, 1.5, 2 (top 10, entropy, KL) and over the Scaling page's glossary text (loss, KL, top-1 agreement per
+                            token); writes src/data/distill.json; weights in ~/.cache/token-trails/gpt2 and distilgpt2
 scripts/sft-export.ts       Qwen3-1.7B-Base and Qwen3-1.7B, each in a child process: per-token loss on one chat example, their answers,
                             each scored on both; writes src/data/sft.json
 scripts/models-lib.ts       Hub access for the model library: config.json, the shard index and each shard's safetensors header by HTTP
@@ -204,6 +208,9 @@ src/exhibits/training/
   sft.ts                    SFT on Qwen3-1.7B-Base vs Qwen3-1.7B (scripts/sft-export.ts), drawn as token chips with probability bars:
                             chat bubbles unrolling into the template's tokens, a cursor predicting every token while only the answer's
                             −log p fills the loss bar, both models' replies, the tuned model's odds on another wording and on the template
+  distill.ts                knowledge distillation (scripts/distill-export.ts): the one-hot label vs GPT-2 small's real distribution,
+                            temperature, distilgpt2 against its teacher with the KL loss, KL per position on unseen text, logits vs text
+                            distillation in current models (schematic, cited)
   dpo.ts                    RLHF & DPO: preference pairs with GPT-2's own split between the answers, a reward model scoring six next
                             tokens (toy scores), the RL loop on GPT-2's real next-token probabilities computed in the page (converges to
                             π_ref·exp(r/β); β toggle), toy DPO on the same bars, the real GPT-2 DPO run (scripts/finetune-export.ts) as

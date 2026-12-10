@@ -124,6 +124,7 @@ export const CATEGORIES: Category[] = [
       { name: 'SFT', tag: 'instruction tuning', route: 'training/sft', load: () => import('./training/sft').then((m) => m.mountSft) },
       { name: 'RLHF & DPO', tag: 'learning from preferences', route: 'training/dpo', load: () => import('./training/dpo').then((m) => m.mountDpo) },
       { name: 'LoRA', tag: 'low-rank adapters', route: 'training/lora', load: () => import('./training/lora').then((m) => m.mountLora) },
+      { name: 'Distillation', tag: 'a small model learns from a big one', route: 'training/distill', load: () => import('./training/distill').then((m) => m.mountDistill) },
     ],
   },
   {

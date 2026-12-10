@@ -9,7 +9,7 @@ import type { Kit } from '../kit'
 export interface Bar { text: string; p: number }
 export const bars = (top: [string, number][]): Bar[] => top.map(([text, p]) => ({ text, p }))
 /** A probability as a percentage, as the overview writes it. */
-export const pct = (p: number) => (p < 0.001 ? '<0.1%' : (p * 100).toFixed(p < 0.1 ? 1 : 0) + '%')
+export const pct = (p: number) => (p === 0 ? '0%' : p < 0.001 ? '<0.1%' : (p * 100).toFixed(p < 0.1 ? 1 : 0) + '%')
 
 /**
  * A next-token distribution in the overview's style: token, bar, percentage. `grow` (0–1) scales the bars in;

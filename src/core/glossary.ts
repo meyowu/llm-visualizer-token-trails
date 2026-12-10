@@ -65,6 +65,7 @@ export const TERMS: Term[] = [
   { term: 'BatchNorm', match: [], def: 'Normalises each feature across the examples in a batch (common in vision). Transformers use LayerNorm instead, which normalises each token on its own.' },
   { term: 'Learning rate', match: ['learning rate', 'step size'], def: 'How far each training step moves the weights against the gradient (η). It is usually warmed up from zero, then decayed.' },
   { term: 'LoRA', match: ['lora'], def: 'Low-rank adaptation: fine-tuning by keeping the weights frozen and learning a small change to them as the product of two thin matrices.' },
+  { term: 'KL divergence', match: ['kl divergence'], def: 'A measure of how far one probability distribution is from another, Σ p log (p / q); zero only when the two are equal.' },
   { term: 'Momentum', match: ['momentum'], def: 'Stepping along a running sum of past gradients instead of the latest one alone, so oscillations cancel and consistent directions build up speed.' },
   { term: 'Orchestrator', match: ['orchestrator'], def: 'In a multi-agent system, the agent that splits a task, hands the pieces to worker agents and combines what they report.' },
   { term: 'Patch embedding', match: ['patch embedding'], def: 'ViT’s replacement for a vocabulary lookup: each 16 × 16 image patch is flattened and multiplied by one shared matrix, the same as a convolution with a 16 × 16 kernel and stride 16.' },

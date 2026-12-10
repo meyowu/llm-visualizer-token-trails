@@ -1147,6 +1147,30 @@ const LEARN: Record<string, Learn> = {
       'Narrow fine-tunes change weights in few directions, so a low rank suffices; broad post-training does not.',
     ],
   },
+  distill: {
+    refs: [["Hinton et al. 2015, Distilling the Knowledge in a Neural Network", "https://arxiv.org/abs/1503.02531"], ["Sanh et al. 2019, DistilBERT (and distilgpt2)", "https://arxiv.org/abs/1910.01108"], ["Gemma Team 2024, Gemma 2: Improving Open Language Models at a Practical Size", "https://arxiv.org/abs/2408.00118"], ["Qwen Team 2025, Qwen3 Technical Report", "https://arxiv.org/abs/2505.09388"], ["DeepSeek-AI 2025, DeepSeek-R1", "https://arxiv.org/abs/2501.12948"]],
+    code: {
+      lines: [
+        'with torch.no_grad():',
+        '    p = F.softmax(teacher(x) / T, dim=-1)           # the teacher’s distribution',
+        'log_q = F.log_softmax(student(x) / T, dim=-1)',
+        'kl = F.kl_div(log_q, p, reduction="batchmean")      # KL(p ‖ q)',
+        'ce = F.cross_entropy(student(x), y)                 # the one-hot label',
+        'loss = alpha * ce + (1 - alpha) * T * T * kl',
+        'loss.backward(); opt.step()                         # only the student learns',
+      ],
+      at: { hard: [1, 4], temp: [1, 2], match: [2, 3, 5, 6], text: [3], today: [0, 1] },
+    },
+    checks: [
+      { phase: 'hard', q: 'What does the teacher’s distribution give the student that the label does not?', options: ['How plausible every other word is, not only which one was right', 'The right word, more reliably', 'A shorter training run, since the label is skipped', 'The teacher’s weights'], answer: 0, why: 'The label says only that floor came next. The teacher also says that bed, couch and ground were nearly as likely, and that most words were not: a ranking the student can learn from at every position.' },
+      { phase: 'today', q: 'A lab wants to distill a model behind an API that returns only text. Which route is open?', options: ['Fine-tune the student on text the teacher writes', 'Match the teacher’s logits with a KL loss', 'Neither: distillation needs the teacher’s weights', 'Copy the teacher’s attention layers'], answer: 0, why: 'Matching logits needs the teacher’s probabilities over a shared vocabulary. Text is all a student needs for sequence-level distillation, which is how DeepSeek’s R1-Distill models were made.' },
+    ],
+    recap: [
+      'Distillation trains a small student on a big teacher’s whole next-token distribution, not only the one-hot label.',
+      'A temperature T above 1 flattens the teacher’s distribution; the loss is a KL divergence scaled by T², often mixed with the label loss.',
+      'Students that share the teacher’s tokenizer can match its logits; any student can train on the teacher’s text.',
+    ],
+  },
   dpo: {
     refs: [["Ouyang et al. 2022, Training language models to follow instructions with human feedback (InstructGPT)", "https://arxiv.org/abs/2203.02155"], ["Rafailov et al. 2023, Direct Preference Optimization", "https://arxiv.org/abs/2305.18290"], ["Schulman et al. 2017, Proximal Policy Optimization", "https://arxiv.org/abs/1707.06347"]],
     code: {

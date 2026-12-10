@@ -109,6 +109,8 @@ export const ui: Record<string, string> = {
   'RLHF & DPO': 'RLHF 与 DPO',
   'learning from preferences': '从偏好中学习',
   'low-rank adapters': '低秩适配器',
+  'Distillation': '蒸馏',
+  'a small model learns from a big one': '小模型向大模型学习',
   'KV Cache': 'KV 缓存',
   'prefill / decode': '预填充 / 解码',
   'tiled · on-chip': '分块 · 片上计算',

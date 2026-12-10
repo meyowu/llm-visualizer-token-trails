@@ -29,6 +29,7 @@ No model weights are included. Each model is under its own license:
 | `gpt2.json`, `backprop.json`, `quant.json`, `finetune.json` | [GPT-2 small](https://huggingface.co/openai-community/gpt2) | MIT |
 | `scaling.json` | GPT-2 small, [medium](https://huggingface.co/openai-community/gpt2-medium), [large](https://huggingface.co/openai-community/gpt2-large) | MIT |
 | `spec.json` | GPT-2 small and [distilgpt2](https://huggingface.co/distilbert/distilgpt2) | MIT, Apache-2.0 |
+| `distill.json` | GPT-2 small and [distilgpt2](https://huggingface.co/distilbert/distilgpt2) | MIT, Apache-2.0 |
 | `bert.json` | [bert-base-uncased](https://huggingface.co/google-bert/bert-base-uncased) | Apache-2.0 |
 | `t5.json` | [t5-small](https://huggingface.co/google-t5/t5-small) | Apache-2.0 |
 | `vit.json` | [ViT-B/16](https://huggingface.co/google/vit-base-patch16-224) | Apache-2.0 |
