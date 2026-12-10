@@ -18,6 +18,9 @@ export class Stage {
   private zoomBtn: HTMLButtonElement
   /** On narrow screens: true shows the drawing at full size (scrolls), false scales it to fit. */
   private full = false
+  /** Under the drawing on narrow screens: the full-size toggle and, on a phone held upright, a tip to turn it. */
+  private zoomRow: HTMLDivElement
+  private tip: HTMLSpanElement
   private life = new AbortController()
   /** Aborted by destroy(): listeners outside the page's own elements (document, matchMedia) pass it, so a left page is let go. */
   readonly signal = this.life.signal
@@ -32,39 +35,83 @@ export class Stage {
     this.zoomBtn = document.createElement('button')
     this.zoomBtn.type = 'button'
     this.zoomBtn.className = 'stage-zoom'
-    this.zoomBtn.hidden = true
     this.zoomBtn.addEventListener('click', () => { this.full = !this.full; this.resize() })
-    host.append(this.scroll, this.zoomBtn)
+    this.tip = document.createElement('span')
+    this.tip.className = 'stage-tip'
+    this.zoomRow = document.createElement('div')
+    this.zoomRow.className = 'stage-zoom-row'
+    this.zoomRow.hidden = true
+    this.zoomRow.append(this.tip, this.zoomBtn)
+    host.append(this.scroll, this.zoomRow)
     this.scroll.addEventListener('scroll', () => this.edges(), { passive: true })
     this.ctx = this.canvas.getContext('2d')!
     localizeCanvas(this.ctx)
     this.ro = new ResizeObserver(() => this.resize())
     this.ro.observe(host)
     this.watchDpr()
+    // a taller or shorter window changes the room for the drawing without resizing its host
+    addEventListener('resize', () => this.resize(), { signal: this.signal })
     this.resize()
   }
 
   resize() {
     // layout size, not getBoundingClientRect: that includes the transforms of the page transition
     const r = { width: this.host.clientWidth, height: this.host.clientHeight }
-    // narrower than the drawing: scale it down to fit; on phones (under 3/4 size) offer a full-size view that scrolls
+    const wide = !matchMedia('(max-width: 860px)').matches
+    // narrower than the drawing: scale it down to fit; under 0.85 offer a full-size view that scrolls
     const k = r.width > 0 && r.width < this.minW ? r.width / this.minW : 1
-    const small = k < 0.75, s = small && this.full ? 1 : k
-    this.W = s < 1 ? this.minW : Math.max(this.minW, Math.floor(r.width))
-    this.H = Math.max(this.minH, Math.floor(r.height / s))
-    // the page scrolls instead of clipping the bottom of the drawing
-    const mh = Math.ceil(this.minH * s) + 'px'
+    const small = k < 0.85
+    let s = small && this.full ? 1 : k
+    // on a wide screen a framed stage has a fixed height, its drawing's, so a card appearing lower down (the
+    // recap) never resizes it; in a short window (a 1366 × 768 laptop) it takes only the room left above the
+    // caption and the player, shrinking the drawing a little (down to 0.8 of its size) to keep them in view
+    const room = wide ? this.room() : Infinity
+    const fit = Math.max(0.8, Math.min(1, room / this.minH))
+    if (fit < 1) s = Math.min(s, fit)
+    const row = small ? 40 : 0
+    const fixed = Number.isFinite(room) ? Math.max(Math.ceil(this.minH * s), Math.floor(Math.min(room, this.minH))) + row : 0
+    const hostH = fixed || r.height
+    this.W = s < 1 && (small || !wide) ? this.minW : Math.max(this.minW, Math.floor(r.width / s))
+    this.H = Math.max(this.minH, Math.floor((hostH - row) / s))
+    // elsewhere the page scrolls instead of clipping the bottom of the drawing
+    const h = fixed ? fixed + 'px' : '', mh = fixed ? '' : Math.ceil(this.minH * s) + row + 'px'
+    if (this.host.style.height !== h) this.host.style.height = h
+    // its grid row then fits it instead of stretching to the window, which would open a gap under it
+    this.host.closest('.view')?.classList.toggle('stage-fixed', !!fixed)
     if (this.host.style.minHeight !== mh) this.host.style.minHeight = mh
-    this.dpr = Math.min(2, window.devicePixelRatio || 1)
-    this.canvas.width = this.W * this.dpr
-    this.canvas.height = this.H * this.dpr
+    this.scroll.style.bottom = row ? row + 'px' : ''
+    const dpr = Math.min(2, window.devicePixelRatio || 1), cw = this.W * dpr, ch = this.H * dpr
+    if (cw !== this.canvas.width || ch !== this.canvas.height) {
+      // resizing clears the canvas until the next frame draws: keep the old picture for that frame
+      const old = this.canvas.width && this.canvas.height ? document.createElement('canvas') : null
+      if (old) { old.width = this.canvas.width; old.height = this.canvas.height; old.getContext('2d')!.drawImage(this.canvas, 0, 0) }
+      this.canvas.width = cw
+      this.canvas.height = ch
+      if (old) {
+        this.ctx.fillStyle = rgba(C.bg)
+        this.ctx.fillRect(0, 0, cw, ch)
+        this.ctx.drawImage(old, 0, 0)
+      }
+    }
+    this.dpr = dpr
     this.canvas.style.width = this.W * s + 'px'
     this.canvas.style.height = this.H * s + 'px'
-    this.zoomBtn.hidden = !small
+    this.zoomRow.hidden = !small
     this.zoomBtn.textContent = t(this.full ? 'Fit to screen' : 'Full size ⤢')
+    this.tip.textContent = !this.full && innerHeight > innerWidth ? t('Turn the screen sideways for a larger drawing.') : ''
     this.edges()
     poke()
     this.onResize?.()
+  }
+
+  /** Height a framed stage can take on a wide screen with the caption and player still in view. */
+  private room(): number {
+    const host = this.host, view = host.closest<HTMLElement>('.view')
+    if (!view || !host.classList.contains('stage')) return Infinity
+    const cap = view.querySelector<HTMLElement>('.caption'), dock = view.querySelector<HTMLElement>('.dock')
+    const end = host.offsetTop + host.offsetHeight
+    const below = (cap && cap.offsetTop > end ? cap.offsetTop + cap.offsetHeight - end : 0) + (dock?.offsetHeight ?? 0)
+    return view.clientHeight - (host.offsetTop - view.offsetTop) - below
   }
 
   /** Re-render at the new resolution when the window moves to a screen with another pixel ratio. */

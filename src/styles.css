@@ -103,6 +103,7 @@ a.ex:hover, button.ex:hover { background: color-mix(in srgb, var(--panel) 60%, t
 /* ---------- views ---------- */
 .main { position: relative; min-width: 0; height: 100%; overflow: hidden; }
 .view { display: grid; grid-template-rows: auto minmax(auto, 1fr); grid-auto-rows: auto; height: 100%; overflow-y: auto; }
+.view.stage-fixed { grid-template-rows: auto auto; }
 .view.leaving { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
 
 .head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px 40px; padding: 24px 28px 6px; }
@@ -123,6 +124,7 @@ h1 { margin: 10px 0 0; font: 400 46px/1 var(--serif); letter-spacing: -.02em; te
 /* the focused cell's formula and a short note, under the stage of a detail view */
 .formula { padding: 6px 28px 12px; } /* no min-height here: a grid item's min-height would cap its row */
 .f-line { min-height: 20px; font: 400 12.5px/1.6 var(--mono); color: var(--ink2); white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.f-line .nw { white-space: pre; }
 .f-note { font-size: 13px; line-height: 1.45; color: var(--mute); max-width: 96ch; min-height: 1.45em; }
 .f-ink { color: var(--ink); } .f-ink2 { color: var(--ink2); } .f-mute { color: var(--mute); }
 .stage-scroll { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; }
@@ -131,7 +133,10 @@ h1 { margin: 10px 0 0; font: 400 46px/1 var(--serif); letter-spacing: -.02em; te
 .stage-scroll.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 /* the page still scrolls and pinch-zooms over the drawing */
 .stage canvas { display: block; touch-action: manipulation; }
-.stage-zoom { position: absolute; bottom: 8px; right: 12px; z-index: 2; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); padding: 5px 10px; cursor: pointer; color: var(--ink2); font: 500 11px var(--mono); }
+.stage-zoom-row { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 12px; }
+.stage-zoom-row[hidden] { display: none; }
+.stage-tip { font-size: 12px; color: var(--mute); }
+.stage-zoom { flex: none; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); padding: 5px 10px; cursor: pointer; color: var(--ink2); font: 500 11px var(--mono); }
 
 .caption { display: grid; grid-template-columns: minmax(150px, auto) minmax(0, 1fr) auto; align-items: baseline; gap: 6px 28px; padding: 14px 28px; border-top: 1px solid var(--line); }
 .cap-title { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
@@ -322,9 +327,17 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--mute
 .pipeline a { border: 0; background: none; padding: 2px 4px; cursor: pointer; color: var(--mute); font: inherit; border-radius: 4px; text-decoration: none; }
 .pipeline a:hover { color: var(--ink); }
 .pipeline a[aria-current] { color: var(--bg); background: var(--ink); }
-.pipeline .sep { color: var(--faint); }
+.pipeline .sep { color: var(--mute); opacity: .75; }
 .compare { display: inline-block; border: 1px solid var(--line2); border-radius: 6px; background: none; padding: 5px 10px; cursor: pointer; color: var(--ink2); font: 500 11px var(--mono); text-decoration: none; }
 .compare:hover { border-color: var(--mute); color: var(--ink); }
+
+/* a short window on a wide screen (a 1280 × 800 or 1366 × 768 laptop): a tighter header leaves the caption in view */
+@media (min-width: 861px) and (max-height: 860px) {
+  .head { padding-top: 14px; }
+  .back { margin-bottom: 6px; }
+  h1 { font-size: 36px; margin-top: 6px; }
+  .pipeline { margin-top: 8px; }
+}
 
 /* ---------- platform: skip link, theme switch, touch, notches ---------- */
 .skip { position: absolute; left: 12px; top: -48px; z-index: 50; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
@@ -332,7 +345,10 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--mute
 .theme-btn { border: 1px solid var(--line2); border-radius: 6px; background: none; padding: 4px 9px; cursor: pointer; color: var(--mute); font: 500 12px var(--mono); justify-self: start; }
 .theme-btn:hover { color: var(--ink); border-color: var(--mute); }
 @media (pointer: coarse) {
-  .back, .chap, .cat, .toggle button, .cycle, .resample, .compare, .stepper button, .step, .theme-btn, .rail-btn, .steps summary, .legend-d summary { min-height: 40px; }
+  .back, .chap, .cat, .toggle button, .cycle, .resample, .compare, .stepper button, .step, .theme-btn, .rail-btn, .steps summary, .legend-d summary, .stage-zoom, .dock .seg { min-height: 40px; }
+  .steps li button { min-height: 36px; }
+  .legend-opts input { width: 20px; height: 20px; }
+  .legend-opts { min-height: 40px; }
   .chap, .compare { display: inline-flex; align-items: center; }
   /* the pipeline's items keep their size (a tall highlighted item reads as a block); their tap area grows instead */
   .pipeline a { position: relative; }

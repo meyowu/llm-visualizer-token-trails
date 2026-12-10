@@ -139,6 +139,7 @@ export const ui: Record<string, string> = {
   'Hover a result cell to see how it is computed; click or tap it to pin it.': '悬停在结果格上，查看计算过程；点击或轻点可固定。',
   'Click a dark label on the drawing to jump to that part.': '点击图上的深色标签，可跳到对应的部分。',
   'Full size ⤢': '原尺寸 ⤢',
+  'Turn the screen sideways for a larger drawing.': '把屏幕横过来，图会更大。',
   'Fit to screen': '适应屏幕',
   'Replay this step (←)': '重播本步（←）',
   'Next step (→)': '下一步（→）',

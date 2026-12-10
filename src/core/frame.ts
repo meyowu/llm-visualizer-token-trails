@@ -135,9 +135,11 @@ export function createFrame(root: HTMLElement, o: FrameOptions): Frame {
       if (announce && segs) live.textContent = segs.map((g) => g[0]).join('') + '. ' + note
       if (!fLine || !fNote) return
       const line = (segs ?? []).map(([t, c, a]) => {
+        // a short part (a value with its unit, a name) never breaks across lines; the line breaks between parts
         const role = ROLE(c), op = a !== undefined && a < 1 ? `opacity:${a.toFixed(2)};` : ''
-        return `<span${role ? ` class="${role}"` : ''}${role && !op ? '' : ` style="${role ? '' : `color:rgb(${c.map((v) => v | 0).join(',')});`}${op}"`}>${rich(t)}</span>`
-      }).join('')
+        const cls = [role, t.trim().length <= 40 ? 'nw' : ''].filter(Boolean).join(' ')
+        return `<span${cls ? ` class="${cls}"` : ''}${role && !op ? '' : ` style="${role ? '' : `color:rgb(${c.map((v) => v | 0).join(',')});`}${op}"`}>${rich(t)}</span>`
+      }).join('<wbr>')
       const key = line + '|' + note
       if (key === lastF) { pendingF = null; return }
       // during fast sweeps the focused cell changes every frame: show at most ~6 formulas a second
