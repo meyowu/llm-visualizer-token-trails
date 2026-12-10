@@ -1045,7 +1045,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   optimizer: {
-    refs: [["Kingma & Ba 2014, Adam: A Method for Stochastic Optimization", "https://arxiv.org/abs/1412.6980"], ["Loshchilov & Hutter 2019, Decoupled Weight Decay Regularization (AdamW)", "https://arxiv.org/abs/1711.05101"], ["Touvron et al. 2023, Llama 2 (training hyperparameters)", "https://arxiv.org/abs/2307.09288"], ["Rajbhandari et al. 2020, ZeRO: Memory Optimizations Toward Training Trillion Parameter Models", "https://arxiv.org/abs/1910.02054"]],
+    refs: [["Kingma & Ba 2014, Adam: A Method for Stochastic Optimization", "https://arxiv.org/abs/1412.6980"], ["Loshchilov & Hutter 2019, Decoupled Weight Decay Regularization (AdamW)", "https://arxiv.org/abs/1711.05101"], ["Touvron et al. 2023, Llama 2 (training hyperparameters)", "https://arxiv.org/abs/2307.09288"], ["Rajbhandari et al. 2020, ZeRO: Memory Optimizations Toward Training Trillion Parameter Models", "https://arxiv.org/abs/1910.02054"], ["Jordan et al. 2024, Muon: An optimizer for hidden layers in neural networks", "https://kellerjordan.github.io/posts/muon/"], ["Liu et al. 2025, Muon is Scalable for LLM Training", "https://arxiv.org/abs/2502.16982"]],
     code: {
       lines: [
         'opt = torch.optim.AdamW(model.parameters(), lr=3e-4, betas=(0.9, 0.95), weight_decay=0.1)',
@@ -1056,8 +1056,9 @@ const LEARN: Record<string, Learn> = {
         '    opt.step(); sched.step(); opt.zero_grad()',
         '# inside opt.step(), per weight: m = β1·m + (1−β1)·g;  v = β2·v + (1−β2)·g²',
         '#   w -= lr · (m̂ / (√v̂ + ε) + weight_decay · w)',
+        '# Muon, for a hidden matrix: m = μ·m + g;  X = m / ‖m‖;  5 × X = a·X + b·(X Xᵀ)X + c·(X Xᵀ)²X;  w -= lr · X',
       ],
-      at: { sgd: [3, 5], momentum: [6], adam: [0, 6, 7], decay: [0, 7], schedule: [1, 5], memory: [0, 6] },
+      at: { sgd: [3, 5], momentum: [6], adam: [0, 6, 7], decay: [0, 7], muon: [8], schedule: [1, 5], memory: [0, 6] },
     },
     checks: [
       { phase: 'adam', q: 'Why does Adam cope with the narrow valley better than plain gradient descent?', options: ['It divides each weight’s step by the size of that weight’s own gradients', 'It uses a larger learning rate', 'It computes the exact minimum', 'It ignores the steep direction'], answer: 0, why: 'Dividing by √v evens out the scales, so a step size that is safe across the valley is not also tiny along it.' },
@@ -1066,6 +1067,7 @@ const LEARN: Record<string, Learn> = {
     recap: [
       'Plain gradient descent zigzags when directions have very different steepness; momentum smooths it.',
       'Adam scales each weight’s step by its own gradient history; AdamW adds weight decay directly to the weights.',
+      'Muon evens out the directions of a whole matrix’s update with a few matrix products; recent large models train most matrices with it.',
       'The learning rate is warmed up, then decayed, and Adam’s state makes training cost about 16 bytes per weight.',
     ],
   },

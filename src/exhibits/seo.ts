@@ -35,7 +35,7 @@ export const SEO: Record<string, [title: string, description: string]> = {
 
   'training/loss': ['Next-token loss: cross-entropy, visualized', 'How a language model is scored in training, on a real GPT-2 run: every position predicts the next token, the loss is −log p, the gradient p − y.'],
   'training/backprop': ['Backpropagation through GPT-2, visualized', 'The chain rule from the loss back to all of GPT-2 small’s weights, with real gradients: dW = Xᵀ · dY, the causal mask backwards, finite-difference checks.'],
-  'training/optimizer': ['SGD, momentum, Adam and AdamW, visualized', 'Optimizers on a toy loss valley with real arithmetic: gradient descent, momentum, Adam, AdamW’s decoupled weight decay, warmup and cosine decay.'],
+  'training/optimizer': ['SGD, Adam, AdamW and Muon, visualized', 'Optimizers with real arithmetic: gradient descent, momentum, Adam and AdamW on a toy valley, Muon on a GPT-2 gradient, warmup and cosine decay.'],
   'training/tokenizer': ['How a BPE tokenizer is trained, step by step', 'Byte-pair encoding trained live on this site’s glossary: start from bytes, count pairs, merge the most frequent, repeat, and compare with GPT-2’s merges.'],
   'training/scaling': ['Scaling laws and Chinchilla, visualized', 'GPT-2 small, medium and large on unseen text with a power-law fit; the Chinchilla fit L(N, D), isoFLOP curves and compute-optimal model sizes.'],
   'training/sft': ['Instruction tuning (SFT), visualized', 'Supervised fine-tuning with Qwen3-1.7B-Base and Qwen3-1.7B: the chat template as tokens, a loss on the answer only, and what the tuned model learns to say.'],

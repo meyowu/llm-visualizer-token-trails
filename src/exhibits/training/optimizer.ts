@@ -1,13 +1,15 @@
 import { F, ctx, rr } from '../../core/draw'
 import { C, rgba, type RGB } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
+import { bp } from '../../lib/backprop/data'
 import { mountExhibit, words, type Env } from '../kit'
 import type { Nav } from '../registry'
 
 /*
  * Optimizers: what to do with a gradient. SGD, momentum and Adam run on the same toy loss surface (two weights, a
  * narrow valley; the arithmetic is real, the surface is made up), then AdamW's decoupled weight decay, the warmup and
- * cosine schedule LLaMA 2 was trained with, and the memory an optimizer's state costs for a real model.
+ * cosine schedule LLaMA 2 was trained with, and the memory an optimizer's state costs for a real model. Muon runs for real
+ * on GPT-2's gradient for an 8 × 8 slice of one weight matrix (src/data/backprop.json).
  */
 
 const PHASES = [
@@ -15,6 +17,7 @@ const PHASES = [
   { id: 'momentum', name: 'Momentum', short: 'Momentum', dur: 9 },
   { id: 'adam', name: 'Adam: a step size per weight', short: 'Adam', dur: 11 },
   { id: 'decay', name: 'AdamW: weight decay, apart', short: 'AdamW', dur: 9 },
+  { id: 'muon', name: 'Muon: a whole matrix at once', short: 'Muon', dur: 12 },
   { id: 'schedule', name: 'Warmup, then decay', short: 'Schedule', dur: 10 },
   { id: 'memory', name: 'What the optimizer keeps', short: 'Memory', dur: 9 },
 ]
@@ -49,6 +52,43 @@ const LR_SGD = 0.9, LR_MOM = 0.3, BETA = 0.8, LR_ADAM = 0.5
 const P_SGD = sgd(LR_SGD), P_MOM = momentum(LR_MOM, BETA), P_ADAM = adam(LR_ADAM)
 const lossAt = (p: Path) => p.map(([x, y]) => loss(x, y))
 
+/* ---------- Muon (Jordan et al. 2024): orthogonalize a matrix's update by Newton–Schulz ---------- */
+type Mat = number[][]
+const mul = (a: Mat, b: Mat): Mat => a.map((r) => b[0].map((_, j) => r.reduce((s, v, k) => s + v * b[k][j], 0)))
+const tr = (a: Mat): Mat => a[0].map((_, j) => a.map((r) => r[j]))
+const add = (a: Mat, b: Mat, x: number, y: number): Mat => a.map((r, i) => r.map((v, j) => x * v + y * b[i][j]))
+/** Muon's quintic iteration and its coefficients, five steps from X₀ = G / ‖G‖. */
+const NS = [3.4445, -4.775, 2.0315], NS_STEPS = 5
+// the slice's gradient, rebuilt exactly as Xᵀ · dY over the sentence's positions (the stored dW is rounded, and
+// rounding noise would show as extra directions that Muon then lifts)
+const POS = bp.linear.x.length
+const G: Mat = mul(tr(bp.linear.x), bp.linear.dy)
+const GN = Math.sqrt(G.flat().reduce((s, v) => s + v * v, 0))
+const XS: Mat[] = [G.map((r) => r.map((v) => v / GN))]
+for (let k = 0; k < NS_STEPS; k++) {
+  const X = XS[k], A = mul(X, tr(X)), Bm = add(A, mul(A, A), NS[1], NS[2])
+  XS.push(add(X, mul(Bm, X), NS[0], 1))
+}
+/** Singular values, largest first: square roots of XᵀX's eigenvalues by Jacobi rotations. */
+function sigma(X: Mat): number[] {
+  const a = mul(tr(X), X).map((r) => r.slice()), n = a.length
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      off += a[p][q] ** 2
+      if (Math.abs(a[p][q]) < 1e-15) continue
+      const th = 0.5 * Math.atan2(2 * a[p][q], a[q][q] - a[p][p]), c = Math.cos(th), s = Math.sin(th)
+      for (let k = 0; k < n; k++) { const kp = a[k][p], kq = a[k][q]; a[k][p] = c * kp - s * kq; a[k][q] = s * kp + c * kq }
+      for (let k = 0; k < n; k++) { const pk = a[p][k], qk = a[q][k]; a[p][k] = c * pk - s * qk; a[q][k] = s * pk + c * qk }
+    }
+    if (off < 1e-24) break
+  }
+  return a.map((r, i) => Math.sqrt(Math.max(0, r[i]))).sort((x, y) => y - x)
+}
+const SIG = XS.map(sigma)
+/** Directions the gradient has: one sentence of N positions gives dW = Xᵀ dY a rank of at most N. */
+const RANK = SIG[0].filter((s) => s > 1e-6 * SIG[0][0]).length
+
 /* ---------- LLaMA 2's schedule (Touvron et al. 2023): peak 3e-4, 2,000 warmup steps, cosine to 10% ---------- */
 const PEAK = 3e-4, WARM = 2000, TOTAL = 500_000
 const lrAt = (s: number) => (s < WARM ? PEAK * (s / WARM) : PEAK * (0.1 + 0.9 * 0.5 * (1 + Math.cos(Math.PI * (s - WARM) / (TOTAL - WARM)))))
@@ -58,6 +98,7 @@ const COMPARE: Record<string, [string, string]> = {
   momentum: ['the gradient of the loss', 'training/loss?phase=grad'],
   adam: ['one step on the logits', 'training/loss?phase=step'],
   decay: ['the weights being decayed', 'anatomy/mlp?phase=up'],
+  muon: ['where this gradient comes from', 'training/backprop?phase=linear'],
   schedule: ['what the loss does over training', 'training/loss?phase=loss'],
   memory: ['memory at inference: the KV cache', 'serving/kv-cache?phase=size'],
 }
@@ -67,6 +108,7 @@ const CAPS: Record<string, [string, string]> = {
   momentum: [`Momentum keeps a running sum of past gradients. The zigzags across the valley cancel out and the steady push along it adds up, so it moves further per step.`, 'v ← β v + g ·  w ← w − η v'],
   adam: [`Adam divides each weight’s step by a running size of its own gradients. Steep and shallow directions then move at a similar pace, set by η, whatever their scale. It is the default for Transformers.`, 'w ← w − η · m̂ / (√v̂ + ε)'],
   decay: [`Weight decay pulls every weight a little toward zero each step, which keeps them from growing without need. AdamW applies it directly to the weight instead of through the gradient, so Adam’s scaling does not weaken it.`, 'w ← w − η (m̂/(√v̂+ε) + λ w)'],
+  muon: [`Adam scales each weight alone; Muon takes a weight matrix’s update as a whole and evens out its directions, so weak ones move about as far as strong ones. On GPT-2’s real gradient, five Newton–Schulz steps lift each direction toward 1. Kimi K2 and DeepSeek-V4 trained most of their matrices this way.`, 'O ≈ U Vᵀ of G = U Σ Vᵀ · 5 matrix steps'],
   schedule: [`The step size changes over training. LLaMA 2 warmed up linearly for ${WARM.toLocaleString('en-US')} steps (Adam’s running averages start noisy), then followed a cosine down to 10% of its peak of 3 × 10⁻⁴ over about half a million steps.`, 'warmup 2,000 · cosine to 10%'],
   memory: [`Adam keeps two numbers per weight, m and v, usually in 32 bits, beside a 32-bit master copy of the weights. Training a model needs several times the memory of running it.`, '≈ 16 bytes per weight vs 2 to serve'],
 }
@@ -77,7 +119,7 @@ export function mountOptimizer(root: HTMLElement, nav: Nav): () => void {
       formulaHint: 'The loss surface is a toy with two weights; the optimizer arithmetic is real. The schedule and memory figures are real models’.',
       eyebrow: 'Training',
       title: 'Optimizer',
-      subtitle: 'SGD, momentum, Adam, AdamW, and the schedule',
+      subtitle: 'SGD, momentum, Adam, AdamW, Muon, and the schedule',
       specs: [
         { label: 'shown', value: 'toy surface', real: '2 weights', realLabel: '' },
         { label: 'AdamW', value: 'β₁ 0.9, β₂ 0.95', real: 'λ 0.1 · LLaMA 2', realLabel: '' },
@@ -180,6 +222,52 @@ function scenes({ stage, mk, k }: Env) {
     mk.formula = { segs: [['w ← w − η', C.ink2], [' (', C.mute], ['m̂/(√v̂+ε)', C.ink], [' + ', C.mute], ['λ w', C.ink], [')', C.mute]], note: 'Loshchilov & Hutter (2019) showed that folding decay into the gradient interacts badly with Adam’s per-weight scaling; decoupling it became the standard for Transformers.' }
   }
 
+  /* ---------- Muon ---------- */
+  /** An 8 × 8 matrix as cells: filled positive, outlined negative, shaded by size against its own largest entry. */
+  function cells(M: Mat, x0: number, y0: number, c: number, hue: RGB, a: number) {
+    const mx = Math.max(...M.flat().map(Math.abs)) || 1
+    M.forEach((r, i) => r.forEach((v, j) => {
+      const s = Math.sqrt(Math.abs(v) / mx), x = x0 + j * c, y = y0 + i * c
+      if (v >= 0) { ctx.fillStyle = rgba(hue, (0.12 + 0.88 * s) * a); ctx.fillRect(x + 1, y + 1, c - 2, c - 2) }
+      else { ctx.strokeStyle = rgba(hue, (0.2 + 0.8 * s) * a); ctx.lineWidth = 1.2; ctx.strokeRect(x + 1.5, y + 1.5, c - 3, c - 3) }
+    }))
+    ctx.strokeStyle = rgba(C.ink, 0.22 * a); ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, 8 * c - 1, 8 * c - 1)
+  }
+  function sceneMuon(p: number) {
+    const { W } = stage, c = 26, y0 = top + 66, gx = pad + 20, xx = gx + 8 * c + 90, bx = xx + 8 * c + 90, bw = W - pad - bx - 20
+    // the iterate: k whole steps done, eased into the next, all a function of time
+    const f = clamp((p - 0.18) / 0.6) * NS_STEPS, k = Math.min(NS_STEPS - 1, Math.floor(f)), u = eout(f - k)
+    const X = XS[k].map((r, i) => r.map((v, j) => lerp(v, XS[k + 1][i][j], u)))
+    const S = SIG[k].map((v, i) => lerp(v, SIG[k + 1][i], u)), done = Math.min(NS_STEPS, f)
+    title('gradient G · 8 × 8 of 3,072 × 768', gx, y0 - 30, 1)
+    caption('block 12 MLP · real GPT-2', gx, y0 - 12, 1, C.mute, 'left')
+    cells(G, gx, y0, c, C.tok[0], 1)
+    const a1 = eout(clamp((p - 0.08) / 0.1))
+    ctx.font = F.mono(16); ctx.fillStyle = rgba(C.mute, a1); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('→', gx + 8 * c + 45, y0 + 4 * c)
+    title('update O', xx, y0 - 30, a1)
+    caption(`after ${done < NS_STEPS ? done.toFixed(1) : NS_STEPS} of ${NS_STEPS} steps`, xx, y0 - 12, a1, C.mute, 'left')
+    cells(X, xx, y0, c, C.tok[4], a1)
+    // the singular values: G's (scaled to ‖G‖ = 1) as ghosts, the iterate's in colour, the target 1 dashed
+    const by0 = y0, bh = 8 * c, Yv = (v: number) => by0 + bh - (v / 1.3) * bh, step = bw / 8
+    title('singular values', bx, y0 - 30, a1)
+    caption('how strongly each direction moves', bx, y0 - 12, a1, C.mute, 'left')
+    ctx.strokeStyle = rgba(C.faint, a1); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx, by0 + bh + 0.5); ctx.lineTo(bx + bw, by0 + bh + 0.5); ctx.stroke()
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = rgba(C.mute, a1); ctx.beginPath(); ctx.moveTo(bx, Yv(1)); ctx.lineTo(bx + bw, Yv(1)); ctx.stroke(); ctx.setLineDash([])
+    ctx.font = F.mono(10.5); ctx.fillStyle = rgba(C.mute, a1); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('1', bx - 6, Yv(1)); ctx.fillText('0', bx - 6, by0 + bh)
+    for (let i = 0; i < 8; i++) {
+      const x = bx + i * step + step * 0.2, w = step * 0.6
+      ctx.fillStyle = rgba(C.tok[0], 0.25 * a1); ctx.fillRect(x, Yv(SIG[0][i]), w, by0 + bh - Yv(SIG[0][i]))
+      ctx.fillStyle = rgba(C.tok[4], a1); ctx.fillRect(x + w * 0.25, Yv(S[i]), w * 0.5, by0 + bh - Yv(S[i]))
+      ctx.font = F.mono(10.5); ctx.fillStyle = rgba(C.ink2, a1); ctx.textAlign = 'center'; ctx.textBaseline = 'top'
+      ctx.fillText(S[i] < 0.005 ? '0' : S[i].toFixed(2), x + w / 2, by0 + bh + 6)
+    }
+    const za = eout(clamp((p - 0.8) / 0.1))
+    caption(`${POS} positions give rank ${POS} at most:`, bx, by0 + bh + 40, za, C.ink2, 'left')
+    caption(`the other ${8 - RANK} directions stay 0`, bx, by0 + bh + 58, za, C.ink2, 'left')
+    caption('pale bars: G’s own, scaled so ‖G‖ = 1', bx, by0 + bh + 80, a1, C.mute, 'left')
+    mk.formula = { segs: [['X₀ = G / ‖G‖', C.ink2], ['   then 5 × ', C.mute], ['X ← aX + b(XXᵀ)X + c(XXᵀ)²X', C.ink], ['   a, b, c = ', C.mute], ['3.4445, −4.775, 2.0315', C.ink2]], note: 'Muon’s iteration (Jordan et al. 2024) pushes every nonzero singular value of the momentum toward 1 without computing an SVD: only matrix products, which GPUs do fast. It is used for the hidden weight matrices; embeddings, the output head and norms stay on AdamW. Muon keeps one buffer per weight, the momentum, where Adam keeps two.' }
+  }
+
   /* ---------- the schedule ---------- */
   function sceneSchedule(p: number) {
     const { W, H } = stage, x0 = pad + 70, x1 = W - pad - 30, y0 = top + 40, y1 = H - 80
@@ -228,5 +316,5 @@ function scenes({ stage, mk, k }: Env) {
     mk.formula = { segs: [['2 + 2 + 4 + 4 + 4', C.ink2], [' = ', C.mute], ['16 bytes per weight', C.ink]], note: 'Mixed-precision training with Adam, as in the ZeRO paper (Rajbhandari et al. 2020). Activations saved for the backward pass come on top and grow with batch size and sequence length.' }
   }
 
-  return { sgd: sceneRun(['sgd']), momentum: sceneRun(['sgd', 'mom']), adam: sceneRun(['sgd', 'mom', 'adam']), decay: sceneDecay, schedule: sceneSchedule, memory: sceneMemory }
+  return { sgd: sceneRun(['sgd']), momentum: sceneRun(['sgd', 'mom']), adam: sceneRun(['sgd', 'mom', 'adam']), decay: sceneDecay, muon: sceneMuon, schedule: sceneSchedule, memory: sceneMemory }
 }
