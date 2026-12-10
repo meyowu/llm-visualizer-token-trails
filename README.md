@@ -1,3 +1,5 @@
+<p align="center"><a href="https://tokentrails.org"><img src="public/favicon.svg" alt="Token Trails logo" width="80" height="80"></a></p>
+
 <h1 align="center">Token Trails</h1>
 
 <p align="center"><b>Follow the tokens through AI systems.</b><br>
