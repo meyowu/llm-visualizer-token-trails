@@ -156,6 +156,8 @@ export function mountFoundations(root: HTMLElement, _nav: Nav): () => void {
     player.updateUI()
     const cur = player.cur(), [t, s] = CAPS[cur.id]
     frame.setCaption(cur.name, cur.short ?? cur.name, t, s)
+    // only the matrix product has result cells to hover
+    frame.setHint(cur.id === 'matmul' ? 'Hover a result cell to see how it is computed; click or tap it to pin it.' : '')
   }, () => !player.playing)
   return () => { stop(); player.destroy(); stage.destroy() }
 }

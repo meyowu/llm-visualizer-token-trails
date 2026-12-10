@@ -198,7 +198,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       ctx.strokeStyle = rgba(C.ink, 1); ctx.lineWidth = 2; ctx.strokeRect(rG.x + f.j * c, rG.y + f.i * c, c, c)
       mk.formula = v
         ? { segs: [[`g[${TOKS[f.i].text}, ${eName(f.j)}]`, C.ink], ['  =  ', C.mute], [`e^${fmtF(R.Z[f.i][f.j])} / (e^${fmtF(R.Z[f.i][a])} + e^${fmtF(R.Z[f.i][b])})`, C.ink2], ['  =  ', C.mute], [fmtF(v), C.ink]], note: `A softmax over the two winning scores only; the other six experts get exactly 0 and do not run for ‘${TOKS[f.i].text}’.` }
-        : { segs: [[`g[${TOKS[f.i].text}, ${eName(f.j)}]`, C.ink], ['  =  ', C.mute], ['0', C.ink]], note: `${eName(f.j)} is not in the top 2 for ‘${TOKS[f.i].text}’, so it is skipped: no compute spent on it.` }
+        : { segs: [[`g[${TOKS[f.i].text}, ${eName(f.j)}]`, C.ink], ['  =  ', C.mute], ['0', C.ink]], note: tf('{} is not in the top {} for {}, so it is skipped: no compute spent on it.', eName(f.j), 2, `‘${TOKS[f.i].text}’`) }
     } else mk.formula = { segs: [['scores = x · W_g', C.ink2], ['     ·     ', C.mute], ['g = softmax over the top 2 scores, 0 elsewhere', C.ink]], note: 'Each row is one token and each column one expert. Both ‘the’s pick E7 and E6: routing depends on the token’s vector, and repeated tokens often land on the same experts.' }
   }
 

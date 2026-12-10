@@ -199,7 +199,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
   function sceneTiles(p: number) {
     const { W } = stage
     const c = 18, fin = eout(clamp(p / 0.05))
-    const rS: Rect = { x: pad + 60 + D * c + 24, y: top + D * c + 70, c }, rQ: Rect = { x: pad + 60, y: rS.y, c }, rKt: Rect = { x: rS.x, y: rS.y - D * c - 26, c }
+    const rS: Rect = { x: pad + 60 + D * c + 24, y: top + D * c + 96, c }, rQ: Rect = { x: pad + 60, y: rS.y, c }, rKt: Rect = { x: rS.x, y: rS.y - D * c - 26, c }
     const rO: Rect = { x: rS.x + N * c + 40, y: rS.y, c }, rV: Rect = { x: rO.x, y: rS.y - N * c - 26, c }
     const sp = clamp((p - 0.06) / 0.8) * STEPS.length, si = Math.min(STEPS.length - 1, Math.floor(sp)), f = sp >= STEPS.length ? 1 : sp - si, st = STEPS[si]
     const done = p > 0.88

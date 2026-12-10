@@ -289,7 +289,8 @@ function scenes({ stage, ctx, mk, k }: Env) {
 
   /* ---------- scene 5: sampling ---------- */
   function sceneSample(p: number) {
-    const fin = eout(clamp(p / 0.06)), kf = Math.round((1 - eio(clamp((p - 0.06) / 0.8))) * (STEPS - 1)), s = 7, x0 = pad + 30, y0 = top + 40
+    // most passes go by early (they all look like noise); the last ones, where the image appears, slow down
+    const fin = eout(clamp(p / 0.06)), kf = Math.round((1 - eout(clamp((p - 0.06) / 0.6))) * (STEPS - 1)), s = 7, x0 = pad + 30, y0 = top + 40
     img(TRAJ[kf], x0, y0, s, fin)
     ctx.font = F.mono(13, 500); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.ink, fin)
     ctx.fillText(`pass ${STEPS - kf} of ${STEPS}`, x0, y0 + S * s + 30)

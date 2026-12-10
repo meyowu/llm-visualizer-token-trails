@@ -116,7 +116,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       const a = eout(clamp((p - 0.4 - i * 0.1) / 0.1))
       if (a <= 0) return
       ctx.fillStyle = rgba(C.ink, a); ctx.beginPath(); ctx.arc(lx(b), Y(tps(b)), 4, 0, 7); ctx.fill()
-      caption(`batch ${b}: ${Math.round(tps(b)).toLocaleString('en-US')} tok/s · ${stepMs(b).toFixed(1)} ms per step`, i === 2 ? lx(b) - 10 : lx(b) + 10, Y(tps(b)) + 20, a, C.ink, i === 2 ? 'right' : 'left')
+      caption(`batch ${b}: ${Math.round(tps(b)).toLocaleString('en-US')} tok/s · ${stepMs(b).toFixed(1)} ms per step`, i ? lx(b) - 12 : lx(b) + 10, i ? Y(tps(b)) - 12 : Y(tps(b)) + 20, a, C.ink, i ? 'right' : 'left') // above-left of the rising line, clear of it and of the ridge
     })
     const ra = eout(clamp((p - 0.75) / 0.1)), ridge = WEIGHT_MS / FLOP_MS
     if (ra > 0) {

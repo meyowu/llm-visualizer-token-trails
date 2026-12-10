@@ -44,7 +44,7 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
     eyebrow: 'Inside the model · Tokenizer',
     title: 'Tokenizer',
     subtitle: 'byte-level BPE · GPT-2 · real merges',
-    back: { label: 'Forward pass', onClick: () => nav('anatomy') },
+    back: { label: 'Forward pass', onClick: () => nav('anatomy?phase=tokenize') }, // back to the step that opens this view
     specs: [
       { label: 'base symbols', value: '256 bytes' },
       { label: 'merges', value: '50,000' },

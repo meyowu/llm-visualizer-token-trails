@@ -1,5 +1,5 @@
 import { chipW, drawChip, F, fillRich, mathName, serifAt, spaced, tokLabel, useCtx } from '../../core/draw'
-import { t, tf } from '../../core/i18n'
+import { raw, t, tf } from '../../core/i18n'
 import { createFrame, toggle } from '../../core/frame'
 import { MatrixKit, fmt, lr, type M, type Rect } from '../../core/matrix'
 import { Player } from '../../core/player'
@@ -45,7 +45,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
     eyebrow: 'Inside the model · Embedding',
     title: 'Embedding',
     subtitle: 'token + position · GPT-2',
-    back: { label: 'Forward pass', onClick: () => nav('anatomy') },
+    back: { label: 'Forward pass', onClick: () => nav('anatomy?phase=embed') }, // back to the step that opens this view
     specs: [
       { label: 'shown', value: 'toy scale' },
       { label: 'vocab', value: '50,257' },
@@ -284,13 +284,15 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
   /* ---------- what the rows mean: a map of real GPT-2 rows ---------- */
   const MAP = embeddingMap()
   let mapPts: { x: number; y: number; i: number }[] = [], mapHover = -1
-  stage.canvas.addEventListener('pointermove', (e) => {
+  const pickWord = (e: PointerEvent) => {
     const [x, y] = stage.local(e)
     let best = -1, bd = 14 * 14
     for (const p of mapPts) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = p.i } }
     mapHover = best
     if (best >= 0) stage.canvas.style.cursor = 'pointer'
-  })
+  }
+  stage.canvas.addEventListener('pointermove', pickWord)
+  stage.canvas.addEventListener('pointerdown', pickWord)
   function sceneMeaning(p: number) {
     const x0 = pad + 40, x1 = stage.W - pad - 120, y0 = top + 20, y1 = stage.H - bot - 30
     const xs = MAP.map((m) => m.x), ys = MAP.map((m) => m.y)
@@ -298,41 +300,80 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
     const X = (v: number) => lerp(x0, x1, (v - lo[0]) / (hi[0] - lo[0])), Y = (v: number) => lerp(y1, y0, (v - lo[1]) / (hi[1] - lo[1]))
     const inPrompt = (t: string) => seq.findIndex((s) => s.text.trim().toLowerCase() === t.trim().toLowerCase())
     mapPts = []
-    // labels are placed greedily and skipped where they would overlap one already placed; the
-    // hovered word and the prompt's words go first, so they always get theirs
-    const placed: { x: number; y: number; w: number; h: number }[] = []
-    const free = (r: { x: number; y: number; w: number; h: number }) => !placed.some((q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)
+    type Box = { x: number; y: number; w: number; h: number }
+    const pts = MAP.map((m) => ({ x: X(m.x), y: Y(m.y) }))
+    const hvCat = mapHover >= 0 ? MAP[mapHover].cat : null
+    // labels are placed greedily beside their dot (right, else left) where they cover no
+    // other dot and no label already placed; the hovered word and the prompt's words go first,
+    // then each group's heading, then the other words, skipped where no place is free
+    const placed: Box[] = []
+    const hits = (r: Box, q: Box) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h
+    const onDot = (r: Box, own: number) => pts.some((d, k) => k !== own && d.x > r.x - 4 && d.x < r.x + r.w + 4 && d.y > r.y - 4 && d.y < r.y + r.h + 4)
+    const free = (r: Box, own: number) => r.x > 4 && r.x + r.w < stage.W - 4 && !placed.some((q) => hits(r, q)) && !onDot(r, own)
     ctx.font = F.mono(10.5)
-    const order = MAP.map((_, i) => i).sort((a, b) => Number(b === mapHover) - Number(a === mapHover) || Number(inPrompt(MAP[b].text) >= 0) - Number(inPrompt(MAP[a].text) >= 0))
-    const labelled = new Set<number>()
-    for (const i of order) {
-      const m = MAP[i], r = { x: X(m.x) + 5, y: Y(m.y) - 7, w: ctx.measureText(m.text.trim()).width + 3, h: 14 }
-      if (i === mapHover || inPrompt(m.text) >= 0 || free(r)) { placed.push(r); labelled.add(i) }
+    const spots = (i: number): Box[] => {
+      const { x, y } = pts[i], w = raw(() => ctx.measureText(MAP[i].text.trim()).width) + 2, h = 13
+      const o = i === mapHover ? 10 : 5
+      return [{ x: x + o, y: y - h / 2, w, h }, { x: x - o - 1 - w, y: y - h / 2, w, h }]
     }
+    const label = new Map<number, Box>()
+    const must = MAP.map((_, i) => i).filter((i) => i === mapHover || inPrompt(MAP[i].text) >= 0).sort((a, b) => Number(b === mapHover) - Number(a === mapHover))
+    for (const i of must) { const c = spots(i), r = c.find((q) => free(q, i)) ?? c[0]; placed.push(r); label.set(i, r) }
+    // a group's heading goes near the group's middle word, where the dots nearest to it are all of
+    // that group, so each heading reads as the name of the cluster it sits by
     const cats = [...new Set(MAP.map((m) => m.cat))]
-    ctx.font = F.label; spaced(true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    const heads: { c: string; x: number; y: number; k: number }[] = []
+    ctx.font = F.label; spaced(true)
+    const nearOwn = (r: Box, c: string) => {
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2
+      const d = pts.map((q, k) => ({ k, d: Math.hypot(Math.max(0, Math.abs(q.x - cx) - r.w / 2), Math.max(0, Math.abs(q.y - cy) - r.h / 2)) })).sort((u, v) => u.d - v.d)
+      return d.slice(0, 3).every((q) => MAP[q.k].cat === c)
+    }
     cats.forEach((c, k) => {
-      const ms = MAP.filter((m) => m.cat === c), cx = ms.reduce((s, m) => s + X(m.x), 0) / ms.length, cy = Math.min(...ms.map((m) => Y(m.y))) - 16
-      const w = ctx.measureText(c.toUpperCase()).width, r = { x: cx - w / 2, y: cy - 6, w, h: 12 }
-      if (!free(r)) return
-      placed.push(r)
-      ctx.fillStyle = rgba(C.mute, 0.6 * eout(clamp(p * 3 - 0.3 - k * 0.05))); ctx.fillText(c.toUpperCase(), cx, cy)
+      const ids = MAP.map((_, i) => i).filter((i) => MAP[i].cat === c)
+      const mid = ids.reduce((best, i) => {
+        const s = ids.reduce((t, j) => t + Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y), 0)
+        return s < best.s ? { i, s } : best
+      }, { i: ids[0], s: Infinity }).i
+      const w = ctx.measureText(c.toUpperCase()).width + 4, h = 12
+      for (const d of [14, 22, 32, 44, 58, 74, 92]) {
+        let hit: Box | null = null
+        for (let n = 0; n < 16 && !hit; n++) {
+          const ang = -Math.PI / 2 + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (Math.PI / 8)
+          const r = { x: pts[mid].x + Math.cos(ang) * d - w / 2, y: pts[mid].y + Math.sin(ang) * d - h / 2, w, h }
+          if (r.y > 4 && free(r, -1) && nearOwn(r, c)) hit = r
+        }
+        if (hit) { placed.push(hit); heads.push({ c, x: hit.x + w / 2, y: hit.y + h / 2, k }); break }
+      }
     })
+    ctx.font = F.mono(10.5); spaced(false)
+    for (let i = 0; i < MAP.length; i++) {
+      if (label.has(i)) continue
+      const r = spots(i).find((q) => free(q, i))
+      if (r) { placed.push(r); label.set(i, r) }
+    }
+    ctx.font = F.label; spaced(true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    for (const h of heads) {
+      const own = hvCat === h.c
+      ctx.fillStyle = rgba(own ? C.ink : C.mute, (own ? 1 : hvCat ? 0.45 : 0.8) * eout(clamp(p * 3 - 0.3 - h.k * 0.05))); ctx.fillText(h.c.toUpperCase(), h.x, h.y)
+    }
     spaced(false)
     MAP.forEach((m, i) => {
-      const a = eout(clamp(p * 3 - (i / MAP.length) * 0.8)), x = X(m.x), y = Y(m.y), pi = inPrompt(m.text), hv = i === mapHover
-      const col = pi >= 0 ? tokRGB(pi) : C.ink2
-      ctx.fillStyle = rgba(col, (pi >= 0 || hv ? 1 : 0.6) * a); ctx.beginPath(); ctx.arc(x, y, pi >= 0 || hv ? 4 : 2.6, 0, 7); ctx.fill()
-      if (labelled.has(i)) {
-        ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(pi >= 0 || hv ? C.ink : C.mute, (pi >= 0 || hv ? 1 : 0.75) * a)
-        ctx.fillText(m.text.trim(), x + 6, y)
+      const a = eout(clamp(p * 3 - (i / MAP.length) * 0.8)), { x, y } = pts[i], pi = inPrompt(m.text), hv = i === mapHover
+      const dim = hvCat && m.cat !== hvCat && pi < 0 ? 0.35 : 1, mate = hvCat === m.cat
+      const col = pi >= 0 ? tokRGB(pi) : mate ? C.ink : C.ink2
+      ctx.fillStyle = rgba(col, (pi >= 0 || hv ? 1 : mate ? 0.85 : 0.6) * dim * a); ctx.beginPath(); ctx.arc(x, y, pi >= 0 || hv ? 4 : 2.6, 0, 7); ctx.fill()
+      const r = label.get(i)
+      if (r) {
+        ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(pi >= 0 || hv || mate ? C.ink : C.mute, (pi >= 0 || hv ? 1 : 0.8) * dim * a)
+        raw(() => ctx.fillText(m.text.trim(), r.x + 1, r.y + r.h / 2))
       }
       mapPts.push({ x, y, i })
     })
     const f = mapHover >= 0 ? MAP[mapHover] : MAP.find((m) => inPrompt(m.text) >= 0) ?? MAP[0]
     if (mapHover >= 0) { ctx.strokeStyle = rgba(C.ink); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(X(f.x), Y(f.y), 8, 0, 7); ctx.stroke() }
     mk.formula = {
-      segs: [[`${tokLabel(f.text)}  ·  closest rows:  `, C.mute], [f.near.map((n) => `${tokLabel(n.text)} ${fmt(n.cos)}`).join('   '), C.ink]],
+      segs: [[tokLabel(f.text), C.ink], ['  ·  ', C.mute], [f.cat.toUpperCase(), C.mute], ['  ·  ', C.mute], ['closest rows:', C.mute], ['  ', C.mute], [f.near.map((n) => `${tokLabel(n.text)} ${fmt(n.cos)}`).join('   '), C.ink]],
       note: 'Cosine similarity between real W_E rows, among the 12,000 most common word tokens. The map squeezes 768 dimensions into 2 (the first two principal components of these words), so distances on it are only rough.',
     }
   }
@@ -360,6 +401,8 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
     stream: ['The sum is the residual stream that enters block 1: one 768-wide lane per token, still unmixed.', 'h₀ [N × 768]'],
   }
 
+  const CELL_HINT = 'Hover a result cell to see how it is computed; click or tap it to pin it.'
+  const MEANING_HINT = 'Hover or tap a word to see its group and its closest rows.'
   if (reduced && player.t === 0) player.t = player.start('lookup') + 3
   player.describe = (i) => CAPS[PHASES[i].id]
   const stop = runLoop((dt) => {
@@ -368,6 +411,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
     player.updateUI()
     const cur = player.cur(), [t, s] = CAPS[cur.id]
     frame.setCaption(cur.name, cur.short ?? cur.name, t, s)
+    frame.setHint(cur.id === 'meaning' ? MEANING_HINT : cur.id === 'onehot' ? '' : CELL_HINT)
   }, () => !player.playing)
   return () => { stop(); player.destroy(); stage.destroy() }
 }

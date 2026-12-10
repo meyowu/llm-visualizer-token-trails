@@ -217,8 +217,24 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
       }
     }
 
-    // the way in
+    // the way in, over a backdrop in the page's colour so its words never sit on the dimmed drawing
     const shown = T >= TITLE + 0.3
+    const ba = eout(clamp((T - TITLE - 0.3) / 0.9))
+    if (ba > 0) {
+      const cr = stage.canvas.getBoundingClientRect()
+      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity
+      for (const el of Array.from(cta.children)) {
+        const r = el.getBoundingClientRect()
+        if (!r.width || !r.height) continue
+        bx0 = Math.min(bx0, r.left - cr.left); by0 = Math.min(by0, r.top - cr.top); bx1 = Math.max(bx1, r.right - cr.left); by1 = Math.max(by1, r.bottom - cr.top)
+      }
+      if (bx1 > bx0) {
+        const m = wide ? 28 : 12
+        ctx.save(); ctx.shadowColor = rgba(C.bg, ba); ctx.shadowBlur = wide ? 48 : 28
+        rr(Math.max(0, bx0 - m), by0 - m, Math.min(W, bx1 + m) - Math.max(0, bx0 - m), by1 - by0 + 2 * m, 24)
+        ctx.fillStyle = rgba(C.bg, 0.94 * ba); ctx.fill(); ctx.restore()
+      }
+    }
     if (cta.classList.contains('on') !== shown) {
       cta.classList.toggle('on', shown)
       head.classList.toggle('off', shown)
@@ -226,7 +242,8 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
       const f = document.activeElement
       if (shown && (keyed || f === skip)) q('.home-start').focus({ preventScroll: true })
     }
-    if (skip.hidden !== (T >= END)) skip.hidden = T >= END
+    // nothing left to skip once the name is up
+    if (skip.hidden !== shown) skip.hidden = shown
   }
 
   /** Line along a polyline up to fraction f of its length. */

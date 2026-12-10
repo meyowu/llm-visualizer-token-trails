@@ -33,7 +33,7 @@ export function mountMlp(root: HTMLElement, nav: Nav): () => void {
     eyebrow: 'Inside the model · MLP',
     title: 'MLP',
     subtitle: 'feed-forward · block 1',
-    back: { label: 'Forward pass', onClick: () => nav('anatomy') },
+    back: { label: 'Forward pass', onClick: () => nav('anatomy?phase=mlp') }, // back to the step that opens this view
     specs: [
       { label: 'shown', value: 'toy scale' },
       { label: 'tokens', value: String(N) },
@@ -296,6 +296,7 @@ export function mountMlp(root: HTMLElement, nav: Nav): () => void {
     player.updateUI()
     const cur = player.cur(), [t, s] = CAPS[cur.id]
     frame.setCaption(cur.name, cur.short ?? cur.name, t, s)
+    frame.setHint(cur.id === 'resid' ? 'Hover a cell of Y to see it added to the stream; click or tap it to pin it.' : 'Hover a result cell to see how it is computed; click or tap it to pin it.')
   }, () => !player.playing)
   return () => { stop(); player.destroy(); stage.destroy() }
 }

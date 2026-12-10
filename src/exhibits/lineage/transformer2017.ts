@@ -15,7 +15,7 @@ import { mountExhibit, words, type Env } from '../kit'
  */
 
 const PHASES = [
-  { id: 'rnn', name: 'Before: one step at a time', short: 'RNN → attention', dur: 9 },
+  { id: 'rnn', name: 'Before: one step at a time', short: 'RNN', dur: 9 },
   { id: 'blocks', name: 'GPT-2 vs the 2017 Transformer', short: 'Blocks', dur: 8 },
   { id: 'translate', name: 'Translating a sentence', short: 'Translate', dur: 12 },
   { id: 'masks', name: 'Three kinds of attention', short: 'Masks', dur: 7 },

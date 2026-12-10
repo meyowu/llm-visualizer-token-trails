@@ -188,9 +188,9 @@ function scenes({ stage, mk, k }: Env) {
     label('orchestrator', y0); bar(x0, y0, o1 * sc * clamp(g * 3), 1, 0.8)
     bar(x0 + (o1 + Math.max(...wl)) * sc, y0, o2 * sc * clamp(g * 3 - 2), 1, 0.8)
     W_.forEach((_, i) => { const y = y0 + (i + 1) * rh; label(`worker ${i + 1}`, y); bar(x0 + o1 * sc, y, wl[i] * sc * clamp(g * 3 - 1), 1, 0.45) })
-    const ys = y0 + (N + 1.6) * rh, sa = eout(clamp((p - 0.6) / 0.12))
+    const ys = y0 + (N + 2.3) * rh, sa = eout(clamp((p - 0.6) / 0.12))
     label('single agent', ys); bar(x0, ys, seq * sc * sa, 1, 0.3)
-    caption(`${par.toLocaleString('en-US')} along the longest path, workers in parallel`, x0, ys - 12 - rh * 0.3, g, C.ink2, 'left')
+    caption(`${par.toLocaleString('en-US')} along the longest path, workers in parallel`, x0, y0 + N * rh + 34, g, C.ink2, 'left')
     caption(`${seq.toLocaleString('en-US')} for one agent, one call after another`, x0 + seq * sc * sa + 10, ys + 12, sa, C.ink2, 'left')
     mk.formula = { segs: [['longest path', C.ink2], [' = ', C.mute], ['orchestrator + slowest worker + orchestrator', C.ink]], note: 'This run executed the workers one after another on one machine; the chart shows them as a server would run them, side by side.' }
   }

@@ -1,5 +1,5 @@
 import { chipW, drawChip, F, plate, rr, serifAt, spaced, subLabel, tokDisp, tokLabel, tokText, useCtx } from '../../core/draw'
-import { t as tr, tf } from '../../core/i18n'
+import { raw, t as tr, tf } from '../../core/i18n'
 import { createFrame, toggle } from '../../core/frame'
 import { getParams, readAddress, setParams } from '../../core/link'
 import { pref } from '../../core/prefs'
@@ -94,7 +94,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
     eyebrow: 'Inside the model · Unembed & Sampling',
     title: 'Unembed & Sampling',
     subtitle: 'LM head · tied to W_E · real run',
-    back: { label: 'Forward pass', onClick: () => nav('anatomy') },
+    back: { label: 'Forward pass', onClick: () => nav('anatomy?phase=unembed') }, // back to the step that opens this view
     specs: [
       { label: 'shown', value: 'real GPT-2' },
       { label: 'd_model', value: '768', real: `${D} drawn`, realLabel: '' },
@@ -109,6 +109,13 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
   const prog = (id: string) => player.prog(id)
   const mk = new MatrixKit(stage, seq, frame.setFormula)
   const nextCol = () => C.tok[seq.length % 7]
+  /** A token's text on the picked (filled) segment: Ġ as a paler shade of the background colour, so it stays readable on the fill. */
+  const onFill = (x: number, y: number, text: string) => raw(() => {
+    const lab = tokLabel(text), g = lab[0] === 'Ġ'
+    ctx.font = F.mono(11); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
+    if (g) { ctx.fillStyle = rgba(C.bg, 0.72); ctx.fillText('Ġ', x, y + 0.5) }
+    ctx.fillStyle = rgba(C.bg); ctx.fillText(g ? lab.slice(1) : lab, x + (g ? ctx.measureText('Ġ').width : 0), y + 0.5)
+  })
   /** A new draw is shown from the start of the Sample phase, so a changed setting never silently swaps the token. */
   const redraw = () => { S.tally = null; linkSampling(); if (player.t > player.start('sample')) player.seek(player.start('sample') + 0.001) }
 
@@ -308,7 +315,8 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
     ctx.font = F.mono(10.5); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(C.mute, a)
     ctx.fillText('+50,251', rx + L.restW / 2, L.B.y + rh + 8)
     R.cands.forEach((cd, j) => {
-      ctx.save(); ctx.translate(L.B.x + (j + 0.5) * L.B.c, L.B.y - 30); ctx.rotate(-Math.PI / 4)
+      // steeper than 45° so neighbouring labels (one cell apart) keep a gap between them
+      ctx.save(); ctx.translate(L.B.x + (j + 0.5) * L.B.c - 3, L.B.y - 30); ctx.rotate(-Math.PI / 3)
       tokText(0, 0, cd.text, a, null, F.mono(10.5)); ctx.restore()
     })
   }
@@ -393,7 +401,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
       if (k < K6 || chosen) {
         rr(cx + 0.5, cdf.y, Math.max(1, sw - 1), cdf.h, 3)
         ctx.fillStyle = chosen ? rgba(col, 0.9) : rgba(C.ink, 0.14 + 0.1 * (k % 2)); ctx.fill()
-        if (sw > 44 && k < K6) { ctx.save(); ctx.beginPath(); ctx.rect(cx, cdf.y, sw, cdf.h); ctx.clip(); tokText(cx + 6, cdf.y + cdf.h / 2, sm.d.rows[k].text, 1, chosen ? C.bg : null, F.mono(11)); ctx.restore() }
+        if (sw > 44 && k < K6) { ctx.save(); ctx.beginPath(); ctx.rect(cx, cdf.y, sw, cdf.h); ctx.clip(); chosen ? onFill(cx + 6, cdf.y + cdf.h / 2, sm.d.rows[k].text) : tokText(cx + 6, cdf.y + cdf.h / 2, sm.d.rows[k].text, 1, null, F.mono(11)); ctx.restore() }
       } else { ctx.fillStyle = rgba(C.ink, 0.07 + 0.06 * (k % 2)); ctx.fillRect(cx, cdf.y, sw, cdf.h) }
       cx += sw
     })
@@ -454,6 +462,13 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
     }
   }
 
+  // what each phase offers: logit cells to hover, then the controls under the stage
+  const HINTS: Record<string, string> = {
+    logits: 'Hover a result cell to see how it is computed; click or tap it to pin it.',
+    temp: 'Drag T below to stretch or flatten the gaps.',
+    softmax: 'Drag T below to move probability into the tail.',
+    sample: 'Pick a strategy below, or press Resample for another draw.',
+  }
   if (reduced && player.t === 0) player.t = player.start('softmax') + 3
   player.describe = (i) => caption(PHASES[i].id)
   const stop = runLoop((dt) => {
@@ -462,6 +477,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
     player.updateUI()
     const cur = player.cur(), [t, s] = caption(cur.id)
     frame.setCaption(cur.name, cur.short ?? cur.name, t, s)
+    frame.setHint(HINTS[cur.id] ?? '')
   }, () => !player.playing)
   return () => { stop(); player.destroy(); stage.destroy() }
 }

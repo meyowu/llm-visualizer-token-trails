@@ -281,8 +281,8 @@ function scenes({ stage, mk, k }: Env) {
     caption(tf('{} in all · at most {}', nf(tokSessions), nf(maxSession)), x0 + w + 12, y0 + h - 20, 1, C.ink, 'left')
     const a2 = eout(clamp((p - 0.45) / 0.12)), y1 = y0 + h + 60
     row(y1, [ONE.calls], 'one context', 'the whole task', a2)
-    caption(tf('{} in all · at most {}', nf(tokOne), nf(maxOne)), x0 + ONE.calls.length * bw + 12, y1 + h - 20, a2, C.ink, 'left')
-    caption(tf('{} of {} right', oneRight, H.models.length), x0 + ONE.calls.length * bw + 12, y1 + h - 2, a2, C.mute, 'left')
+    caption(tf('{} in all · at most {}', nf(tokOne), nf(maxOne)), x0 + ONE.calls.length * bw + 12, y1 + h - 38, a2, C.ink, 'left')
+    caption(tf('{} of {} right', oneRight, H.models.length), x0 + ONE.calls.length * bw + 12, y1 + h - 20, a2, C.mute, 'left')
     caption(tf('{} of {} checked', checked(H.retry.final), H.models.length), x0 + w + 12, y0 + h - 2, 1, C.mute, 'left')
     mk.formula = { segs: [['per session', C.ink], ['  ≈  ', C.mute], ['system prompt + tool schemas + file + its calls', C.ink2], ['   ·   lighter bars: the retry run', C.mute]], note: 'The single context did all four lookups and calculations in parallel calls, so it stayed short; it was stopped once all four were recorded, two of them refused by the same checker.' }
   }

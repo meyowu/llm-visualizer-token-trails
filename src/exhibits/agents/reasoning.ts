@@ -457,19 +457,19 @@ function scenes({ stage, mk, k }: Env) {
     ctx.strokeStyle = rgba(C.faint, 1); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke()
     ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(x0, Y(0.5)); ctx.lineTo(x1, Y(0.5)); ctx.stroke(); ctx.setLineDash([])
     ctx.font = F.mono(10.5); ctx.fillStyle = rgba(C.mute, 1); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'
-    for (const v of [0, 0.5, 1]) ctx.fillText(`${v * 100}%`, x0 - 8, Y(v))
+    for (const v of [0, 0.5, 1]) ctx.fillText(`${v * 100}%`, x0 - 26, Y(v))
     const step = NMAX > 250 ? 100 : NMAX > 100 ? 50 : 20
     ctx.textAlign = 'center'; ctx.textBaseline = 'top'
-    for (let n = 0; n <= NMAX; n += step) ctx.fillText(String(n), X(n), y1 + 6)
+    for (let n = 0; n <= NMAX; n += step) ctx.fillText(String(n), X(n), y1 + 10)
     ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'; ctx.fillText('thought tokens kept, n', x1, y1 + 34)
     // where the thought says "Wait"
     ctx.setLineDash([2, 4]); ctx.strokeStyle = rgba(C.faint, 1)
     for (const i of WAITS) { const x = X(i - ON.open); ctx.beginPath(); ctx.moveTo(x, y0 - 4); ctx.lineTo(x, y1); ctx.stroke() }
     ctx.setLineDash([])
     ctx.font = F.mono(10.5); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.mute, 1)
-    raw(() => { for (const i of WAITS) ctx.fillText(P[i].trim(), X(i - ON.open), y0 - 8) })
-    // thinking off, for comparison: a hollow diamond at n = 0
-    const dx = x0, dy = Y(OFF.rightP)
+    raw(() => { for (const i of WAITS) ctx.fillText(P[i].trim(), X(i - ON.open), y0 - 12) })
+    // thinking off, for comparison: a hollow diamond just left of n = 0, so it does not cover the n = 0 cut
+    const dx = x0 - 13, dy = Y(OFF.rightP)
     ctx.strokeStyle = rgba(C.ink, 0.9); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(dx, dy - 7); ctx.lineTo(dx + 7, dy); ctx.lineTo(dx, dy + 7); ctx.lineTo(dx - 7, dy); ctx.closePath(); ctx.stroke()
     if (!CUTS.length) {
       caption('no cuts in this data file yet', (x0 + x1) / 2, Y(0.75), 1, C.mute)
@@ -515,9 +515,18 @@ function scenes({ stage, mk, k }: Env) {
     })
     noLigatures(false)
     // the same cuts with the report's “</think>.”
-    for (const { a } of ALT_PAIRS.filter(({ a }) => vis.some((c) => c.n === a.n))) {
-      const x = X(a.n), y = Y(a.rightP)
-      ctx.strokeStyle = rgba(C.ink2, 0.9); ctx.lineWidth = 1; ctx.strokeRect(x - 3.5, y - 3.5, 7, 7)
+    // one square frames each run of neighbouring cuts at the same height, around the dots where P(right) is the same
+    const alts = ALT_PAIRS.filter(({ a }) => vis.some((c) => c.n === a.n)).map(({ a }) => [X(a.n), Y(a.rightP)])
+    const groups: number[][][] = []
+    for (const pt of alts) {
+      const g = groups[groups.length - 1], last = g?.[g.length - 1]
+      if (last && pt[0] - last[0] < 14 && Math.abs(pt[1] - last[1]) < 4) g.push(pt)
+      else groups.push([pt])
+    }
+    ctx.strokeStyle = rgba(C.ink2, 0.9); ctx.lineWidth = 1
+    for (const g of groups) {
+      const xa = g[0][0], xb = g[g.length - 1][0], ym = g.reduce((s, q) => s + q[1], 0) / g.length
+      ctx.strokeRect(xa - 7.5, ym - 7.5, xb - xa + 15, 15)
     }
     // n = 0 against thinking off, under the chart
     const ka = eout(clamp((p - 0.1) / 0.1))

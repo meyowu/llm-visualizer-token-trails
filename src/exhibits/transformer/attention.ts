@@ -38,7 +38,7 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
     eyebrow: 'Inside the model · Attention',
     title: 'Attention',
     subtitle: 'causal self-attention · block 1 · head 1',
-    back: { label: 'Forward pass', onClick: () => nav('anatomy') },
+    back: { label: 'Forward pass', onClick: () => nav('anatomy?phase=attn') }, // back to the step that opens this view
     specs: [
       { label: 'shown', value: 'toy scale' },
       { label: 'tokens', value: String(N) },

@@ -184,7 +184,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
   const cs = 22
   function stateScene(p: number, sel: boolean) {
     const run = sel ? SEL : FIXED, delta = sel ? DSEL : DSEL.map(() => DFIX)
-    const x0 = pad + 40, dx = 60, yS = top + 70, yT = yS + NS * cs + 44, yY = yT + 42
+    const x0 = pad + 40, dx = Math.max(60, ...TOKS.map((tk) => chipW(tk.text) + 10)), yS = top + 70, yT = yS + NS * cs + 44, yY = yT + 42
     const vmax = Math.max(...[...FIXED.hs, ...SEL.hs].flat().map(Math.abs))
     const shown = Math.min(T, Math.floor(clamp((p - 0.06) / (sel ? 0.45 : 0.7)) * T + 1))
     title(sel ? 'one toy channel, Δ from mamba-130m layer 11' : 'one toy channel, the same Δ for every token', x0, top + 12, 1)

@@ -34,7 +34,7 @@ export function mountLayerNorm(root: HTMLElement, nav: Nav): () => void {
     eyebrow: 'Inside the model · LayerNorm & Residual',
     title: 'LayerNorm & Residual',
     subtitle: 'pre-LN · ln_1 of block 1',
-    back: { label: 'Forward pass', onClick: () => nav('anatomy') },
+    back: { label: 'Forward pass', onClick: () => nav('anatomy?phase=attn') }, // back to the step that opens this view
     specs: [
       { label: 'shown', value: 'toy scale' },
       { label: 'features', value: String(D), real: '768' },
@@ -132,9 +132,11 @@ export function mountLayerNorm(root: HTMLElement, nav: Nav): () => void {
     }
     // stream labels
     const la = clamp((p - 0.6) / 0.25)
+    // above the top lane (sy − 24), and kept inside the stream's right end
     const lab = (x: number, name: string, eq: string) => {
-      mathName(name, x, L.sy - 44, la, 20)
-      ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.mute, la); fillRich(eq, x, L.sy - 26)
+      ctx.font = F.mono(10.5); x = Math.min(x, L.sx1 - ctx.measureText(eq).width)
+      mathName(name, x, L.sy - 52, la, 20)
+      ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.mute, la); fillRich(eq, x, L.sy - 33)
     }
     lab(L.sx0, 'h', 'from the embedding')
     lab(L.add1 + 22, 'h′', '= h + attn(ln_1(h))')
@@ -278,6 +280,7 @@ export function mountLayerNorm(root: HTMLElement, nav: Nav): () => void {
     player.updateUI()
     const cur = player.cur(), [t, s] = CAPS[cur.id]
     frame.setCaption(cur.name, cur.short ?? cur.name, t, s)
+    frame.setHint(cur.id === 'stream' ? 'Click attn or mlp to open its page.' : 'Hover a result cell to see how it is computed; click or tap it to pin it.')
   }, () => !player.playing)
   return () => { stop(); player.destroy(); stage.destroy() }
 }

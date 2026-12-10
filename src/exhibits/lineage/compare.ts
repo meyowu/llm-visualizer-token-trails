@@ -292,6 +292,23 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
       ctx.fillStyle = rgba(col, a); ctx.textAlign = 'left'; ctx.fillText(out, x, y)
     })
   }
+  /** A row's pieces on one line, or, when they do not fit at 11px, split over two lines at a ' · '. */
+  function fitRow(pieces: (string | false | null | undefined)[], x: number, y: number, w: number, px: number, col: RGB, a: number, weight = 400) {
+    const ps = pieces.filter(Boolean).map((s) => t(s as string)), one = ps.join(' · ')
+    ctx.font = F.mono(11, weight)
+    const wide = raw(() => ctx.measureText(one).width) > w
+    if (!wide || ps.length < 2) { fit(one, x, y, w, px, col, a, weight); return }
+    // the split that leaves the longer line shortest
+    let best = 1, bestW = Infinity
+    raw(() => {
+      for (let i = 1; i < ps.length; i++) {
+        const lw = Math.max(ctx.measureText(ps.slice(0, i).join(' · ')).width, ctx.measureText(ps.slice(i).join(' · ')).width)
+        if (lw < bestW) { bestW = lw; best = i }
+      }
+    })
+    fit(ps.slice(0, best).join(' · ') + ' ·', x, y - 7, w, 11, col, a, weight)
+    fit(ps.slice(best).join(' · '), x, y + 8, w, 11, col, a, weight)
+  }
   function hatch(x: number, y: number, w: number, h: number, col: RGB, a: number, step = 5) {
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip()
     ctx.strokeStyle = rgba(col, 0.55 * a); ctx.lineWidth = 1
@@ -316,10 +333,14 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
       ctx.beginPath(); ctx.moveTo(pad, y0 + (r + 1) * rowH); ctx.lineTo(W - pad, y0 + (r + 1) * rowH); ctx.stroke()
       title(label, pad + 16, y, al)
       if (d) { ctx.font = F.mono(12, 600); ctx.fillStyle = rgba(C.ink, al); ctx.textAlign = 'left'; ctx.fillText('≠', pad, y) }
-      fit(join(pa), xc[0], y, colW, 12, lit ? C.ink : C.mute, al, d ? 500 : 400)
-      if (two) fit(join(pb), xc[1], y, colW, 12, d ? C.ink : C.mute, al, d ? 500 : 400)
+      fitRow(pa, xc[0], y, colW, 12, lit ? C.ink : C.mute, al, d ? 500 : 400)
+      if (two) fitRow(pb, xc[1], y, colW, 12, d ? C.ink : C.mute, al, d ? 500 : 400)
     })
-    const published = (m: Model) => (m.published.total ? `${nf(m.published.total)}B` : t('no figure'))
+    // in the units of the counts next to it: 2.8T, not 2,800B
+    const published = (m: Model) => {
+      const n = m.published.total
+      return n ? (n >= 1000 ? `${+(n / 1000).toFixed(2)}T` : `${nf(n)}B`) : t('no figure')
+    }
     const pub = (m: Model) => `${fmtParams(m.params.total)}${m.moe ? ` · ${fmtParams(m.params.active)} ${t('per token')}` : ''}`
     mk.formula = {
       segs: [...(two ? [[tf('{} of {} rows differ', differ, rows.length), C.ink], ['     ', C.mute]] as [string, RGB][] : []), ...each(ms, pub)],

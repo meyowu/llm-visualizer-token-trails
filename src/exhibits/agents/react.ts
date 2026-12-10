@@ -15,7 +15,7 @@ import { authorKey, bars, distRows, noLigatures, pct, runs, whoBar, wrap, type W
 
 const PHASES = [
   { id: 'prompt', name: 'The prompt sets up the loop', short: 'Prompt', dur: 10 },
-  { id: 'step', name: 'Think, then act', short: 'Thought → Action', dur: 10 },
+  { id: 'step', name: 'Think, then act', short: 'Think, act', dur: 10 },
   { id: 'observe', name: 'Stop, run the tool, append', short: 'Observe', dur: 12 },
   { id: 'trace', name: 'Round and round', short: 'The loop', dur: 12 },
   { id: 'context', name: 'The context grows', short: 'Context', dur: 10 },

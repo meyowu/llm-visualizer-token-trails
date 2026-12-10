@@ -118,7 +118,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       if (r === G.free) { caption(tf('… stopped at {} tokens', r.steps.length), x, y - 4, a2, C.mute, 'left'); y += 22 }
       verdict(r.valid, r.valid ? 'JSON.parse succeeds' : 'JSON.parse fails', x, y, a2)
       if (r.valid) verdict(r.schema, r.schema ? 'matches the schema' : 'does not match the schema', x, y + 20, a2)
-      else caption(t('schema not checked: nothing parsed'), x + 2, y + 20, a2, C.mute, 'left')
+      else caption(t(r === Q.free && fenced ? 'the object is wrapped in a code fence and prose' : 'schema not checked: nothing parsed'), x + 2, y + 20, a2, C.mute, 'left')
     })
     mk.formula = { segs: [['reply', C.ink], ['  →  ', C.mute], ['JSON.parse', C.ink2], ['  →  ', C.mute], ['check the schema', C.ink2]], note: fenced ? 'The object inside the code fence is right; the fence and the prose around it are what break the parse.' : 'A program reading the reply needs the whole of it to parse.' }
   }

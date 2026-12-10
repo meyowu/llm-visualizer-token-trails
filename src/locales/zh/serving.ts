@@ -13,6 +13,7 @@ export const serving: Record<string, string> = {
   'A decode step': '一个解码步',
   'How big the cache gets': '缓存会有多大',
   'Compute-bound and memory-bound': '计算受限与内存受限',
+  'Roofline': '屋顶线',
   'WITHOUT A CACHE': '没有缓存',
   'prefill': '预填充',
   '{} K, V rows computed': '计算了 {0} 行 K、V',
@@ -606,6 +607,7 @@ export const serving: Record<string, string> = {
   'Put what is the same for every request first and what changes last: a timestamp at the top of a prompt defeats the cache.': '把每次请求都相同的内容放前面，会变的放最后：提示顶部的一个时间戳就能让缓存失效。',
   // serving/structured-output
   'schema not checked: nothing parsed': '未核对 schema：没有可解析的内容',
+  'the object is wrapped in a code fence and prose': '对象外面包着代码块标记和说明文字',
   'Asked in words, Qwen3-1.7B writes the right object but wraps it in a code fence and adds an explanation, so a program that parses the reply fails. GPT-2 small, a base model given a start, goes on with JSON-like text using keys of its own and was still writing when stopped at {} tokens.': '用文字提要求时，Qwen3-1.7B 写出了正确的对象，但外面包了一层代码块标记，后面还加了一段说明，程序解析回复就会失败。GPT-2 small 是基础模型，只给了个开头，它接着写出类似 JSON 的文本，用的是自己编的键，写到 {0} 个词元被截停时还没写完。',
   'JSON.parse: GPT-2 fails · Qwen3-1.7B fails': 'JSON.parse：GPT-2 失败 · Qwen3-1.7B 失败',
   '… stopped at {} tokens': '… 在 {0} 个词元处截停',
