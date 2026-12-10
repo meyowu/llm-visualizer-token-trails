@@ -149,7 +149,10 @@ function scenes({ stage, ctx, mk, k }: Env, real: { gWin: number; gRun: number; 
   /* ---------- 2: what each kind keeps (toy) ---------- */
   function sceneKinds(p: number) {
     const { W, H } = stage
-    const xs = pad + 150, xr = W - pad - 120, cw = (xr - xs) / TOY_N, g = 2, ch = 26
+    // the grid starts past the widest row label (Chinese runs wider)
+    ctx.font = F.small
+    const lw = Math.max(...['every token', tf('the last {}', TOY_W), tf('the last {} + 1 per {}', TOY_W, TOY_R), 'a fixed state'].map((s) => ctx.measureText(s).width))
+    const xs = pad + Math.max(150, Math.ceil(lw) + 16), xr = W - pad - 120, cw = (xr - xs) / TOY_N, g = 2, ch = 26
     const n = clamp(Math.floor(1 + clamp((p - 0.05) / 0.8) * (TOY_N - 1) + 0.001), 1, TOY_N)
     const a0 = eout(clamp(p / 0.08)), rowH = (H - top - bot - 40) / 4
     const tok = (i: number) => C.tok[i % 7]

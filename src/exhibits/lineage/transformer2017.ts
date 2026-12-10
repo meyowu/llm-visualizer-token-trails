@@ -1,4 +1,5 @@
 import { F, chipW, drawChip, fillRich, mathRun, rr, serifAt, type TokLike } from '../../core/draw'
+import { raw } from '../../core/i18n'
 import { fmt, fmtF, gemm, type Rect } from '../../core/matrix'
 import { C, blend, mixc, rgba, type RGB } from '../../core/theme'
 import { clamp, eio, eout, gauss, lerp, rng } from '../../core/util'
@@ -346,10 +347,10 @@ function scenes({ stage, ctx, mk, k }: Env) {
       } })
       mk.hit(m.key, r, m.rows.length, m.cols.length)
       ctx.font = F.mono(10.5); ctx.textBaseline = 'middle'
-      m.rows.forEach((t, i) => { ctx.textAlign = 'right'; ctx.fillStyle = rgba(hue(i), a * (f && f.key === m.key && f.i !== i ? 0.45 : 1)); ctx.fillText(t.text, mx - 6, y0 + (i + 0.5) * c) })
+      m.rows.forEach((t, i) => { ctx.textAlign = 'right'; ctx.fillStyle = rgba(hue(i), a * (f && f.key === m.key && f.i !== i ? 0.45 : 1)); raw(() => ctx.fillText(t.text, mx - 6, y0 + (i + 0.5) * c)) })
       m.cols.forEach((t, j) => {
         ctx.save(); ctx.translate(mx + (j + 0.5) * c, y0 - 6); ctx.rotate(-Math.PI / 4)
-        ctx.textAlign = 'left'; ctx.fillStyle = rgba(hue(j), a * (f && f.key === m.key && f.j !== j ? 0.45 : 1)); ctx.fillText(t.text, 0, 0); ctx.restore()
+        ctx.textAlign = 'left'; ctx.fillStyle = rgba(hue(j), a * (f && f.key === m.key && f.j !== j ? 0.45 : 1)); raw(() => ctx.fillText(t.text, 0, 0)); ctx.restore()
       })
       if (f && f.key === m.key) { ctx.strokeStyle = rgba(C.ink, a); ctx.lineWidth = 2; ctx.strokeRect(mx + f.j * c, y0 + f.i * c, c, c) }
       if (k === 1) caption('GPT-2 has only this kind', mx + (m.cols.length * c) / 2, y0 + m.rows.length * c + 30, a, C.ink2)
@@ -399,7 +400,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     SRC.forEach((t, i) => chipAt(t, bxS(i), sy, ba, 20, !!f && TOY.A[f.i][i] > 0.3))
     TIN.forEach((t, j) => {
       chipAt(t, bxT(j), ty, ba, 20, !!f && f.i === j)
-      caption(TOUT[j].text, bxT(j), ty + 24, ba, C.mute)
+      raw(() => caption(TOUT[j].text, bxT(j), ty + 24, ba, C.mute))
     })
     // formula: the GEMM cell being computed, or the weight under the pointer
     const fs = mk.resolve({ S: { g, K: DK } })

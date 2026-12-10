@@ -220,7 +220,7 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
         ctx.fillText(k === 0 ? `μ ${fmt(mu)}  σ ${fmt(sd)}` : `rms ${fmt(rms)}`, x1 + 10, y)
         if (k === 0) drawChip(pad, y, seq[i], fin, Math.min(20, rh * 0.7))
       }
-      ctx.font = F.mono(10); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(C.mute, fin)
+      ctx.font = F.mono(10.5); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(C.mute, fin)
       for (const t of [-4, -2, 0, 2, 4]) ctx.fillText(String(t).replace('-', '−'), nx(t), y0 + N * rh + 6)
       caption(k === 0 ? 'subtract μ, divide by σ, then γ and β' : 'divide by rms only, then γ; no β', x0, y0 + N * rh + 34, fin, C.ink2, 'left')
     })

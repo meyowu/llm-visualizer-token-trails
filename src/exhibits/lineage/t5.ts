@@ -163,7 +163,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       title('t5-small, real', pad, yr[0] - 34, qa)
       const piece = (s: string) => (/^<extra_id_\d+>$/.test(s) ? { s } : strip(s).trim())
       const srcItems = t5.spans.src.filter((s) => s !== '</s>').map(piece), outItems = t5.spans.out.filter((s) => s !== '</s>').map(piece)
-      caption('in', pad, yr[0] + 4, qa, C.mute, 'left'); caption('out', pad, yr[1] + 4, ra(0.68), C.mute, 'left')
+      caption('input', pad, yr[0] + 4, qa, C.mute, 'left'); caption('output', pad, yr[1] + 4, ra(0.68), C.mute, 'left')
       row(srcItems, x0 - 60, yr[0], qa, srcItems.map((_, i) => i))
       if (ra(0.68) > 0) row(outItems, x0 - 60, yr[1], ra(0.68), outItems.map((_, i) => i))
     }

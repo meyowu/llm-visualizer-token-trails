@@ -129,7 +129,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
           ctx.beginPath(); ctx.moveTo(X.rt, y + 11); ctx.bezierCurveTo(X.rt, y + 40, ex, y + 22, ex, ey - 17); ctx.stroke()
         }
         glass(ex, ey - 12, ey + 12, on ? 0.7 : 0.12, { w: 5, d: 5 }, a)
-        ctx.font = F.mono(10); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(on ? C.ink : C.mute, a); ctx.fillText(eName(e), ex, ey + 22)
+        ctx.font = F.mono(10.5); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(on ? C.ink : C.mute, a); ctx.fillText(eName(e), ex, ey + 22)
       }
       diamond(X.rt, y, 11, a)
       caption('8 expert MLPs, 2 run per token', X.ex, ey + 54, a, C.ink2)
@@ -159,7 +159,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     mk.drawMat({ r: rW, vals: R.Wg, kind: 'w', alpha: fin, name: 'W_g', shape: '4 × 8', real: '4,096 × 8' })
     mk.drawMat({ r: rZ, vals: R.Z, kind: 'score', alpha: fin, name: 'scores', shape: '6 × 8', label: 'bottom', reveal: g.rev })
     const heads = (r: Rect, a: number) => {
-      ctx.font = F.mono(10); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.mute, a)
+      ctx.font = F.mono(10.5); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.mute, a)
       for (let e = 0; e < E; e++) ctx.fillText(eName(e), r.x + (e + 0.5) * c, r.y - 7)
     }
     heads(rZ, fin * clamp((p - 0.4) / 0.08))

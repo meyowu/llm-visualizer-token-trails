@@ -1,4 +1,5 @@
 import { F, chipW, drawChip, rr, tokLabel, type TokLike } from '../../core/draw'
+import { raw } from '../../core/i18n'
 import { fmt, fmtF } from '../../core/matrix'
 import { C, blend, rgba, type RGB } from '../../core/theme'
 import { clamp, eio, eout, gauss, lerp, rng } from '../../core/util'
@@ -170,7 +171,9 @@ function scenes({ stage, ctx, mk, k }: Env) {
     for (const m of [0, 256, 512, 768, 1024]) ctx.fillText(m.toLocaleString('en-US'), Xn(m), cy1 + 6)
     caption('tokens so far', (cx0 + cx1) / 2, cy1 + 34, ga)
     if (grow > 0.95) {
-      caption('GPT-2 · 36 MiB at 1,024', Xn(maxN) - 10, Yb(maxB) + 24, ga, C.ink, 'right')
+      // left of the rising line, ending short of it at the text's baseline
+      const gy = Yb(maxB) + 30, gx = Xn((maxN * (cy1 - gy - 3)) / (cy1 - cy0)) - 14
+      caption('GPT-2 · 36 MiB at 1,024', gx, gy, ga, C.ink, 'right')
       caption(`Mamba · ${(STATE / 2 ** 20).toFixed(2)} MiB at any length`, Xn(maxN) - 4, Yb(STATE) - 8, ga, C.ink, 'right')
       const cross = STATE / KV_PER_TOKEN
       ctx.fillStyle = rgba(C.ink, ga); ctx.beginPath(); ctx.arc(Xn(cross), Yb(STATE), 3, 0, 7); ctx.fill()
@@ -234,12 +237,12 @@ function scenes({ stage, ctx, mk, k }: Env) {
     mamba.meanDelta.forEach((row, l) => {
       const m = Math.max(...row)
       row.forEach((v, t) => { ctx.fillStyle = rgba(C.ink, (0.04 + 0.9 * (v / m)) * ha); ctx.fillRect(hx + t * cw, hy + l * ch, cw - 1, ch - 1) })
-      if (l % 4 === 0 || l === LAYER) { ctx.font = F.mono(10); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(l === LAYER ? C.ink : C.mute, ha); ctx.fillText(String(l + 1), hx - 6, hy + l * ch + ch / 2) }
+      if (l % 4 === 0 || l === LAYER) { ctx.font = F.mono(10.5); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(l === LAYER ? C.ink : C.mute, ha); ctx.fillText(String(l + 1), hx - 6, hy + l * ch + ch / 2) }
     })
     ctx.strokeStyle = rgba(C.ink, ha); ctx.lineWidth = 1.2; ctx.strokeRect(hx - 1, hy + LAYER * ch - 1, n * cw + 1, ch + 1)
     mamba.toks.forEach((t, i) => {
       ctx.save(); ctx.translate(hx + (i + 0.5) * cw, hy + 24 * ch + 8); ctx.rotate(Math.PI / 3)
-      ctx.font = F.mono(10); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(/Mary|John/.test(t) ? C.ink : C.mute, ha); ctx.fillText(tokLabel(t.replace(/^Ġ/, ' ')), 0, 0); ctx.restore()
+      ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(/Mary|John/.test(t) ? C.ink : C.mute, ha); raw(() => ctx.fillText(tokLabel(t.replace(/^Ġ/, ' ')), 0, 0)); ctx.restore()
     })
     mk.hit('d', { x: hx, y: hy, c: cw }, mamba.meanDelta.length, n)
     const f = mk.focus?.key === 'd' ? mk.focus : null

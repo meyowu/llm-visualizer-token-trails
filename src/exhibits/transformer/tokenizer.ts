@@ -418,12 +418,20 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
 
   if (reduced && player.t === 0) player.t = player.start('merge') + 6
   player.describe = (i) => caption(PHASES[i].id)
+  // what hovering offers in each phase (pre-tokenizing has nothing to inspect)
+  const HINTS: Record<string, string> = {
+    bytes: 'Hover a symbol to see the byte it stands for.',
+    merge: 'Hover a symbol to see how many bytes it holds.',
+    ids: 'Hover a token to see where its id comes from.',
+    decode: 'Hover a token to see its bytes.',
+  }
   const stop = runLoop((dt) => {
     player.tick(dt)
     draw()
     player.updateUI()
     const cur = player.cur(), [t, s] = caption(cur.id)
     frame.setCaption(cur.name, cur.short ?? cur.name, t, s)
+    frame.setHint(HINTS[cur.id] ?? '')
   }, () => !player.playing)
   return () => { stop(); player.destroy(); stage.destroy() }
 }

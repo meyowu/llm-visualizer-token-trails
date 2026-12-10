@@ -141,7 +141,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
   /* ---------- scene 1: the blocks ---------- */
   function sceneBlocks(p: number) {
     const { W, H } = stage, avail = H - top - bot
-    const sx0 = pad + 130, sx1 = W - pad - 16, fx = (f: number) => lerp(sx0, sx1, f)
+    const sx0 = pad + 150, sx1 = W - pad - 16, fx = (f: number) => lerp(sx0, sx1, f)
     const ys = [top + avail * 0.2, top + avail * 0.56], as = [eout(clamp(p / 0.3)), eout(clamp((p - 0.25) / 0.3))]
     const X = { pos: fx(0.04), n1: fx(0.17), at: fx(0.33), a1: fx(0.47), n2: fx(0.6), ml: fx(0.78), rt: fx(0.68), a2: fx(0.95) }
     ys.forEach((y, r) => {

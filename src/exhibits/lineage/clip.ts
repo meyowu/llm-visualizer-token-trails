@@ -146,7 +146,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       const a = fin * eout(clamp((p - 0.04 - r * 0.04) / 0.08)), isImg = r < N, j = r % N, y = rowY(r)
       if (a <= 0) continue
       if (isImg) pic(j, x0 - 46, y - 2, 30, a, true)
-      else { ctx.font = F.mono(11.5); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(hue(j), a); ctx.fillText(clip.captions[j].text, x0 - 12, y + 13) }
+      else { ctx.font = F.mono(11.5); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(hue(j), a); raw(() => ctx.fillText(clip.captions[j].text, x0 - 12, y + 13)) }
       const head = isImg ? clip.images[j].head : clip.captions[j].head
       head.forEach((v, kk) => mk.paintCell(x0 + kk * cs, y + 4, cs, v, 0.08, hue(j), 0, a))
       caption('…', x0 + SHOW * cs + 8, y + 17, a, C.mute, 'left')
@@ -200,7 +200,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     for (let j = 0; j < N; j++) mk.drawMat({ r: { x: rS.x + j * cS + (cS - c) / 2, y: rT.y, c }, vals: TcolT.map((row) => [row[j]]), kind: 'col', alpha: fin, name: j ? '' : 'Tᵀ', shape: j ? '' : '8 × 4', real: j ? undefined : '512 × 4', label: j ? 'none' : 'top', noText: true, labelW: 140 })
     for (let j = 0; j < N; j++) {
       ctx.save(); ctx.translate(rS.x + (j + 0.5) * cS + 8, rT.y - 30); ctx.rotate(-Math.PI / 5)
-      ctx.font = F.mono(11); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(hue(j), fin); ctx.fillText(clip.captions[j].text, 0, 0); ctx.restore()
+      ctx.font = F.mono(11); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(hue(j), fin); raw(() => ctx.fillText(clip.captions[j].text, 0, 0)); ctx.restore()
     }
     mk.drawMat({ r: rS, vals: clip.sim, kind: 'score', alpha: fin, name: 'S = cos', shape: '4 × 4', label: 'bottom', reveal: g.rev, labelW: 200 })
     mk.hit('s', rS, N, N)
