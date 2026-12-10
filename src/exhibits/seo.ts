@@ -40,7 +40,7 @@ export const SEO: Record<string, [title: string, description: string]> = {
   'training/scaling': ['Scaling laws and Chinchilla, visualized', 'GPT-2 small, medium and large on unseen text with a power-law fit; the Chinchilla fit L(N, D), isoFLOP curves and compute-optimal model sizes.'],
   'training/sft': ['Instruction tuning (SFT), visualized', 'Supervised fine-tuning with Qwen3-1.7B-Base and Qwen3-1.7B: the chat template as tokens, a loss on the answer only, and what the tuned model learns to say.'],
   'training/dpo': ['RLHF and DPO explained, with a real GPT-2 run', 'Learning from preferences: a reward model and the RL loop on GPT-2’s real next-token probabilities, then DPO, and a real DPO run on GPT-2.'],
-  'training/distill': ['Knowledge distillation, visualized', 'How a small LLM learns from a big one: soft targets, temperature and the KL loss, with GPT-2 small teaching distilgpt2, and how Gemma, Qwen3 and R1 distill.'],
+  'training/distill': ['Knowledge distillation, visualized', 'A small LLM learning from a big one: soft targets, temperature and KL loss, GPT-2 small teaching distilgpt2, and how Gemma 2, Qwen3 and R1-Distill were made.'],
   'training/lora': ['LoRA explained: low-rank adapters, visualized', 'LoRA fine-tuning: a frozen W plus A · B, how few weights train, a real rank-4 run on GPT-2 against full fine-tuning, and how low-rank real updates are.'],
 
   'serving/kv-cache': ['KV cache explained: prefill vs decode', 'Why language models cache keys and values: the cost with and without a cache, prefill, a real GPT-2 decode step, cache sizes, and memory-bound decoding.'],

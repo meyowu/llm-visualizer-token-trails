@@ -59,7 +59,7 @@ export const pages: Record<string, string> = {
   'RLHF and DPO explained, with a real GPT-2 run': 'RLHF 与 DPO 详解：一次真实的 GPT-2 运行',
   'Learning from preferences: a reward model and the RL loop on GPT-2’s real next-token probabilities, then DPO, and a real DPO run on GPT-2.': '从偏好中学习：奖励模型，以及在 GPT-2 真实下一词元概率上的强化学习循环；再到 DPO，以及一次在 GPT-2 上的真实 DPO 训练。',
   'Knowledge distillation, visualized': '知识蒸馏图解',
-  'How a small LLM learns from a big one: soft targets, temperature and the KL loss, with GPT-2 small teaching distilgpt2, and how Gemma, Qwen3 and R1 distill.': '小模型如何向大模型学习：软目标、温度与 KL 损失，用 GPT-2 small 教 distilgpt2 的真实运行演示，以及 Gemma、Qwen3 和 R1 的蒸馏做法。',
+  'A small LLM learning from a big one: soft targets, temperature and KL loss, GPT-2 small teaching distilgpt2, and how Gemma {}, Qwen3 and R1-Distill were made.': '小模型如何向大模型学习：软目标、温度与 KL 损失，用 GPT-2 small 教 distilgpt2 的真实运行演示，以及 Gemma {0}、Qwen3 和 R1-Distill 是怎么蒸馏出来的。',
   'LoRA explained: low-rank adapters, visualized': 'LoRA 详解：低秩适配器图解',
   'LoRA fine-tuning: a frozen W plus A · B, how few weights train, a real rank-4 run on GPT-2 against full fine-tuning, and how low-rank real updates are.': 'LoRA 微调：冻结的 W 加上 A · B、真正训练的权重有多少、GPT-2 上一次真实的秩 4 训练与全量微调对比，以及真实的权重变化有多低秩。',
   'KV cache explained: prefill vs decode': 'KV Cache 详解：prefill 与 decode',

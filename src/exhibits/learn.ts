@@ -1045,7 +1045,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   optimizer: {
-    refs: [["Kingma & Ba 2014, Adam: A Method for Stochastic Optimization", "https://arxiv.org/abs/1412.6980"], ["Loshchilov & Hutter 2019, Decoupled Weight Decay Regularization (AdamW)", "https://arxiv.org/abs/1711.05101"], ["Touvron et al. 2023, Llama 2 (training hyperparameters)", "https://arxiv.org/abs/2307.09288"], ["Rajbhandari et al. 2020, ZeRO: Memory Optimizations Toward Training Trillion Parameter Models", "https://arxiv.org/abs/1910.02054"], ["Jordan et al. 2024, Muon: An optimizer for hidden layers in neural networks", "https://kellerjordan.github.io/posts/muon/"], ["Liu et al. 2025, Muon is Scalable for LLM Training", "https://arxiv.org/abs/2502.16982"]],
+    refs: [["Kingma & Ba 2014, Adam: A Method for Stochastic Optimization", "https://arxiv.org/abs/1412.6980"], ["Loshchilov & Hutter 2019, Decoupled Weight Decay Regularization (AdamW)", "https://arxiv.org/abs/1711.05101"], ["Touvron et al. 2023, Llama 2 (training hyperparameters)", "https://arxiv.org/abs/2307.09288"], ["Rajbhandari et al. 2020, ZeRO: Memory Optimizations Toward Training Trillion Parameter Models", "https://arxiv.org/abs/1910.02054"], ["Kimi Team 2025, Kimi K2: Open Agentic Intelligence (MuonClip)", "https://arxiv.org/abs/2507.20534"], ["DeepSeek-AI 2026, DeepSeek-V4 (Muon for most modules)", "https://arxiv.org/abs/2606.19348"], ["Jordan et al. 2024, Muon: An optimizer for hidden layers in neural networks", "https://kellerjordan.github.io/posts/muon/"], ["Liu et al. 2025, Muon is Scalable for LLM Training", "https://arxiv.org/abs/2502.16982"]],
     code: {
       lines: [
         'opt = torch.optim.AdamW(model.parameters(), lr=3e-4, betas=(0.9, 0.95), weight_decay=0.1)',
@@ -1067,7 +1067,7 @@ const LEARN: Record<string, Learn> = {
     recap: [
       'Plain gradient descent zigzags when directions have very different steepness; momentum smooths it.',
       'Adam scales each weight’s step by its own gradient history; AdamW adds weight decay directly to the weights.',
-      'Muon evens out the directions of a whole matrix’s update with a few matrix products; recent large models train most matrices with it.',
+      'Muon evens out the directions of a whole matrix’s update with a few matrix products; some recent large models, Kimi K2 and DeepSeek-V4, train most matrices with it.',
       'The learning rate is warmed up, then decayed, and Adam’s state makes training cost about 16 bytes per weight.',
     ],
   },
@@ -1153,13 +1153,14 @@ const LEARN: Record<string, Learn> = {
       lines: [
         'with torch.no_grad():',
         '    p = F.softmax(teacher(x) / T, dim=-1)           # the teacher’s distribution',
-        'log_q = F.log_softmax(student(x) / T, dim=-1)',
-        'kl = F.kl_div(log_q, p, reduction="batchmean")      # KL(p ‖ q)',
-        'ce = F.cross_entropy(student(x), y)                 # the one-hot label',
+        'z = student(x)',
+        'log_q = F.log_softmax(z / T, dim=-1)',
+        'kl = (p * (p.log() - log_q)).sum(-1).mean()        # KL(p ‖ q), per token',
+        'ce = F.cross_entropy(z.flatten(0, 1), y.flatten())  # the one-hot label',
         'loss = alpha * ce + (1 - alpha) * T * T * kl',
         'loss.backward(); opt.step()                         # only the student learns',
       ],
-      at: { hard: [1, 4], temp: [1, 2], match: [2, 3, 5, 6], text: [3], today: [0, 1] },
+      at: { hard: [1, 5], temp: [1, 3], match: [3, 4, 6, 7], text: [4], today: [0, 1] },
     },
     checks: [
       { phase: 'hard', q: 'What does the teacher’s distribution give the student that the label does not?', options: ['How plausible every other word is, not only which one was right', 'The right word, more reliably', 'A shorter training run, since the label is skipped', 'The teacher’s weights'], answer: 0, why: 'The label says only that floor came next. The teacher also says that bed, couch and ground were nearly as likely, and that most words were not: a ranking the student can learn from at every position.' },

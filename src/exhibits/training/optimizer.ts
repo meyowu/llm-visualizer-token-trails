@@ -265,7 +265,7 @@ function scenes({ stage, mk, k }: Env) {
     caption(`${POS} positions give rank ${POS} at most:`, bx, by0 + bh + 40, za, C.ink2, 'left')
     caption(`the other ${8 - RANK} directions stay 0`, bx, by0 + bh + 58, za, C.ink2, 'left')
     caption('pale bars: G’s own, scaled so ‖G‖ = 1', bx, by0 + bh + 80, a1, C.mute, 'left')
-    mk.formula = { segs: [['X₀ = G / ‖G‖', C.ink2], ['   then 5 × ', C.mute], ['X ← aX + b(XXᵀ)X + c(XXᵀ)²X', C.ink], ['   a, b, c = ', C.mute], ['3.4445, −4.775, 2.0315', C.ink2]], note: 'Muon’s iteration (Jordan et al. 2024) pushes every nonzero singular value of the momentum toward 1 without computing an SVD: only matrix products, which GPUs do fast. It is used for the hidden weight matrices; embeddings, the output head and norms stay on AdamW. Muon keeps one buffer per weight, the momentum, where Adam keeps two.' }
+    mk.formula = { segs: [['X₀ = G / ‖G‖', C.ink2], ['   then 5 × ', C.mute], ['X ← aX + b(XXᵀ)X + c(XXᵀ)²X', C.ink], ['   a, b, c = ', C.mute], ['3.4445, −4.775, 2.0315', C.ink2]], note: 'Muon’s iteration (Jordan et al. 2024) pushes every nonzero singular value of the momentum toward 1 without computing an SVD: only matrix products, which GPUs do fast. It is used for the hidden weight matrices; embeddings, the output head and norms stay on AdamW. Muon keeps one buffer per weight, the momentum, where Adam keeps two. Here it runs on the 8 × 8 slice as a matrix of its own; on the full 3,072 × 768 gradient the values differ.' }
   }
 
   /* ---------- the schedule ---------- */

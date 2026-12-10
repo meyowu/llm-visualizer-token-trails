@@ -14,7 +14,7 @@ import type { Nav } from '../registry'
  */
 
 const PHASES = [
-  { id: 'hard', name: 'One word, or the whole distribution', short: 'Targets', dur: 10 },
+  { id: 'hard', name: 'One word or a distribution', short: 'Targets', dur: 10 },
   { id: 'temp', name: 'Raise the temperature', short: '÷ T', dur: 10 },
   { id: 'match', name: 'The student’s loss', short: 'KL', dur: 11 },
   { id: 'text', name: 'On a text neither saw', short: 'Text', dur: 11 },
@@ -27,7 +27,7 @@ const OTHERS = (50257 - T1.tokens.length).toLocaleString('en-US')
 /** Positions where the student is closer to the right token than its teacher. */
 const BETTER = TEXT.per.filter((r) => r.s < r.t).length
 const KL_MAX = Math.max(...TEXT.per.map((r) => r.kl))
-const TEACH = C.tok[3], STUD = C.tok[0]
+const TEACH = C.tok[6], STUD = C.ink
 
 const COMPARE: Record<string, [string, string]> = {
   hard: ['the loss on the one right word', 'training/loss?phase=loss'],
@@ -38,10 +38,10 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  hard: [`Pretraining scores a model on one word, here “${ONE.label.replace('Ġ', '')}”. A trained teacher knows more: GPT-2 small gives floor ${pct(T1.label)} and spreads the rest over bed, couch, ground and thousands of others, and distillation trains a small student on that whole distribution.`, `one-hot label vs ${TS.name}’s softmax · top 10 of 50,257`],
+  hard: [`Pretraining scores a model on one word, here “${ONE.label.replace('Ġ', '')}”. A trained teacher knows more: GPT-2 small gives floor ${pct(T1.label)} and spreads the rest over bed, couch, ground and thousands of others, and distillation trains a small student on that whole distribution.`, 'one-hot vs softmax · top 10 of 50,257'],
   temp: [`Dividing the teacher’s logits by a temperature T above 1 flattens its distribution, so the student sees more of the ranking below the top word. With 50,257 tokens it flattens fast: at T = 2 the top 10 hold ${pct(1 - ONE.temps[2].teacherRest)} and no token gets 1%.`, 'p = softmax(z / T) · T = 1, 1.5, 2'],
-  match: [`The student’s loss is the KL divergence from the teacher’s distribution to its own, both at the same T, usually mixed with the ordinary loss on the label. distilgpt2 was trained this way from GPT-2 small, and at this position the two already agree closely.`, 'L = α · CE(label) + (1 − α) · T² · KL'],
-  text: [`On a text neither model saw, the student with half the blocks loses ${(TEXT.studentLoss - TEXT.teacherLoss).toFixed(2)} nats per token to its teacher and picks the same top token ${TEXT.agree} times out of ${TEXT.scored}. Hover or tap a bar to see one position.`, `${TEXT.scored} tokens of this site’s glossary · KL per position`],
+  match: [`The student’s loss is the KL divergence from the teacher’s distribution to its own, both at the same T, usually mixed with the ordinary loss on the label. distilgpt2 was trained much this way from GPT-2 small, and at this position the two already agree closely.`, 'L = α · CE(label) + (1 − α) · T² · KL'],
+  text: [`On a text neither model saw, the student with half the blocks loses ${(TEXT.studentLoss - TEXT.teacherLoss).toFixed(2)} nats per token to its teacher and picks the same top token ${TEXT.agree} times out of ${TEXT.scored}. Hover or tap a bar to see one position.`, `${TEXT.scored} glossary tokens · KL per position`],
   today: ['Matching logits needs the student to share the teacher’s tokenizer; Gemma 2’s small models and Qwen3’s were trained this way. Without logits, a student can be fine-tuned on text the teacher wrote, as DeepSeek did for its R1-Distill models.', 'logits: same vocabulary · text: any model'],
 }
 
@@ -102,7 +102,7 @@ function scenes({ stage, mk, k }: Env) {
     title(`the teacher: ${TS.name}`, xr, y0 - 22, a2)
     distRows(rows(T1, 'teacher'), xr, y0, w, a2, { rowH: 24, mark: isLabel, col: TEACH, grow: 1 / T1.teacher[0] * 0.9 })
     restRow(xr, y0 + 10 * 24 + 6, w, T1.teacherRest, a2)
-    caption(`bars scaled to the top word; the rest hold ${pct(T1.teacherRest)}`, xr, y0 + 11 * 24 + 18, a2, C.mute, 'left')
+    caption('top 10 scaled to the top word; the others’ bar runs to 100%', xr, y0 + 11 * 24 + 18, a2, C.mute, 'left')
     mk.formula = { segs: [['label loss', C.ink2], ['  −log q(floor)', C.ink], ['  only the right word counts', C.mute]], note: `The teacher’s top choices are all plausible: things a cat sits on. That ranking is what the one-hot label throws away. ${T1.over1pct} tokens get more than 1% from the teacher here.` }
   }
 
@@ -119,12 +119,12 @@ function scenes({ stage, mk, k }: Env) {
       caption(`entropy ${t.entropy.toFixed(2)} nats`, x, yb + 30, a, C.ink2, 'left')
       caption(`${t.over1pct} tokens over 1%`, x, yb + 50, a, C.ink2, 'left')
     })
-    mk.formula = { segs: [['p_i = softmax(z_i / T)', C.ink], ['   ', C.mute], [`p(floor): ${ONE.temps.map((t) => pct(t.label)).join(' → ')}`, C.ink2]], note: 'All three columns use the same bar scale, the top word at T = 1. The order never changes; only how far the probability spreads.' }
+    mk.formula = { segs: [['p_i = softmax(z_i / T)', C.ink], ['   ', C.mute], [`p(floor): ${ONE.temps.map((t) => pct(t.label)).join(' → ')}`, C.ink2]], note: 'The top 10 in all three columns share one scale, the top word at T = 1; the others’ bar runs to 100%. The order never changes, only how far the probability spreads.' }
   }
 
   /* ---------- 3: the student's loss ---------- */
   function sceneMatch(p: number) {
-    const { W } = stage, y0 = top + 60, rowH = 27, lw = 100, bw = 330, x0 = pad
+    const y0 = top + 60, rowH = 27, lw = 100, bw = 330, x0 = pad
     prompt(pad, top, 1)
     const a1 = eout(clamp(p / 0.1)), a2 = eout(clamp((p - 0.25) / 0.15)), a3 = eout(clamp((p - 0.55) / 0.15))
     title('at T = 1, teacher and student', x0, y0 - 22, a1)
@@ -156,7 +156,6 @@ function scenes({ stage, mk, k }: Env) {
     caption(`label loss −log q(floor) = ${ONE.hardCE.toFixed(2)}`, xt, y0 + 34 + 3 * 28 + 14, a3, C.ink2, 'left')
     caption('T² keeps the gradient about the same size', xt, y0 + 34 + 3 * 28 + 40, a3, C.mute, 'left')
     caption('as T changes (Hinton et al. 2015)', xt, y0 + 34 + 3 * 28 + 58, a3, C.mute, 'left')
-    void W
     mk.formula = { segs: [['KL(p ‖ q) = Σ p_i log (p_i / q_i)', C.ink], ['   ', C.mute], ['p teacher, q student', C.ink2]], note: 'The KL is zero only when the student’s distribution equals the teacher’s. At T = 1 its gradient on the student’s logits is q − p: the label loss’s gradient, with the teacher’s p in place of the one-hot y.' }
   }
 
@@ -188,18 +187,20 @@ function scenes({ stage, mk, k }: Env) {
       ctx.fillStyle = rgba(col, 0.85 * sa); ctx.fillRect(xs, y + 10, (v / LMAX) * lw, 7)
       ctx.font = F.mono(11); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, sa); ctx.fillText(v.toFixed(3), xs + (v / LMAX) * lw + 8, y + 14)
     })
-    const facts = [`same top token: ${TEXT.agree} of ${TEXT.scored}`, `student closer to the truth: ${BETTER}`, `blocks: ${TS.layers} → ${ST.layers}`, `weights: ${M(TS.params)} → ${M(ST.params)}`]
+    const facts = [`same top token: ${TEXT.agree} of ${TEXT.scored}`, `student gives the real token more: ${BETTER} of ${TEXT.scored}`, `blocks: ${TS.layers} → ${ST.layers}`, `weights: ${M(TS.params)} → ${M(ST.params)}`]
     facts.forEach((t, i) => caption(t, xs, y0 + 110 + i * 22, sa, C.ink2, 'left'))
     if (f && fj < n) {
-      const r = TEXT.per[fj], xb = Math.min(x0 + fj * c, x1 - 200), yb = y0 - 4
-      drawChip(xb, yb + 12, { text: r.tok, c: 1 }, 1, 22)
+      const r = TEXT.per[fj], ctxToks = TEXT.per.slice(Math.max(0, fj - 3), fj + 1).map((q) => q.tok)
+      const cw = ctxToks.reduce((s, t) => s + chipW(t) + 4, 0), cy = y0 + 10
+      let cx = Math.max(x0, Math.min(x0 + fj * c - cw + chipW(r.tok) / 2, x1 - cw))
+      ctxToks.forEach((t, i) => { const last = i === ctxToks.length - 1; drawChip(cx, cy, { text: t, c: last ? 1 : 0 }, last ? 1 : 0.55, 22, last); cx += chipW(t) + 4 })
       mk.formula = { segs: [[`−log p  teacher ${r.t.toFixed(2)}`, TEACH], ['  ·  ', C.mute], [`student ${r.s.toFixed(2)}`, STUD], ['  ·  ', C.mute], [`KL ${r.kl.toFixed(2)}`, C.ink]], note: r.same ? 'Both models put the same token first here.' : 'The two models put different tokens first here.' }
     } else mk.formula = { segs: [[`loss: teacher ${TEXT.teacherLoss.toFixed(3)}`, TEACH], ['  ·  ', C.mute], [`student ${TEXT.studentLoss.toFixed(3)}`, STUD], ['  ·  ', C.mute], [`mean KL ${TEXT.kl.toFixed(3)}`, C.ink]], note: 'The text is this site’s glossary, the same one the Scaling page scores; neither model saw it in training. Per-token compute falls with the weights, to about two thirds: the vocabulary matrices are the same size in both.' }
   }
 
   /* ---------- 5: how models are distilled today ---------- */
   function sceneToday(p: number) {
-    const { W } = stage, a1 = eout(clamp(p / 0.15)), a2 = eout(clamp((p - 0.4) / 0.15))
+    const a1 = eout(clamp(p / 0.15)), a2 = eout(clamp((p - 0.4) / 0.15))
     const box = (x: number, y: number, t: string, col: RGB, a: number, w = 120) => {
       ctx.strokeStyle = rgba(col, a); ctx.lineWidth = 1.4; ctx.strokeRect(x, y - 18, w, 36)
       ctx.font = F.mono(12, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(col, a); ctx.fillText(t, x + w / 2, y)
@@ -218,11 +219,10 @@ function scenes({ stage, mk, k }: Env) {
     const y1 = top + 80, y2 = top + 280
     lane(y1, a1, 'match its distribution (logits)', (x) => {
       ;[0.9, 0.62, 0.48, 0.4, 0.28, 0.2, 0.14].forEach((v, i) => { ctx.fillStyle = rgba(TEACH, 0.8 * a1); ctx.fillRect(x + i * 20, y1 + 14 - v * 34, 14, v * 34) })
-    }, 'every next-token probability', ['Gemma 2 2B and 9B: trained on a larger', 'model’s distributions, not one-hot labels', 'Qwen3 small models: “strong-to-weak”', 'distillation from the flagship Qwen3 models'])
+    }, 'every next-token probability', ['Gemma 2 2B and 9B: trained on a larger', 'model’s distributions, not one-hot labels', 'Qwen3 small models: “strong-to-weak”', 'distillation from the flagship Qwen3 models,', 'matching logits in its on-policy stage'])
     lane(y2, a2, 'train on what it writes (text)', (x) => {
       ;[130, 100, 120, 70].forEach((w, i) => { ctx.fillStyle = rgba(TEACH, 0.7 * a2); ctx.fillRect(x, y2 - 14 + i * 8, w, 3) })
     }, 'answers, then ordinary SFT', ['DeepSeek-R1-Distill (Qwen and Llama, 1.5B–70B):', 'fine-tuned on about 800k samples', 'curated with DeepSeek-R1', 'works across tokenizers; the teacher’s odds are lost'])
-    void W
     mk.formula = { segs: [['logits', C.ink2], [': teacher and student share a vocabulary  ·  ', C.mute], ['text', C.ink2], [': any teacher, even one behind an API', C.mute]], note: 'A schematic of published recipes (Gemma 2 report, Qwen3 technical report, DeepSeek-R1 paper); no numbers on this step are measured here.' }
   }
 
