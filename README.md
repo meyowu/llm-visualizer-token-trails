@@ -5,7 +5,7 @@ Animated, explorable pages that take a language model apart, token by token, wit
 
 <p align="center"><a href="https://tokentrails.org"><b>▶ tokentrails.org</b></a> · English / 中文 · runs in the browser, nothing to install</p>
 
-<p align="center"><a href="https://tokentrails.org"><img src="docs/screenshots/home.png" alt="The opening animation: five tokens run through GPT-2's twelve blocks, their colours mixing by the real attention of the run, and become the real next-token probabilities." width="100%"></a></p>
+<p align="center"><a href="https://tokentrails.org"><img src="docs/screenshots/home.webp" alt="The opening animation: the prompt is split into five tokens, they run through GPT-2's twelve blocks with their colours mixing by the real attention of the run, and become the real next-token probabilities; floor, the top pick, is appended." width="100%"></a></p>
 
 ## What's inside
 
