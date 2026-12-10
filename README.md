@@ -9,15 +9,15 @@ Animated, explorable pages that take a language model apart, token by token, wit
 
 ## What's inside
 
-**38 pages in five parts**, each a short animation you can pause, scrub and step through:
+**46 pages in five parts**, each a short animation you can pause, scrub and step through, plus a page for each of 38 models:
 
 | | |
 | --- | --- |
 | **Inside the model** | GPT-2 small taken apart: tokenizer, embedding, LayerNorm, attention, MLP, sampling. |
-| **Training** | Next-token loss, backprop, optimizers, a tokenizer trained in the page, scaling laws, SFT, RLHF & DPO, LoRA. |
-| **Architectures** | The 2017 Transformer, LLaMA, Mixtral, DeepSeek-V3, BERT, T5, ViT, CLIP, DiT and Mamba, each drawn as changes to GPT-2, a diffusion language model run for real, hybrid attention in the long-context models of 2026, and the architecture of any of 38 models, diffed with another. |
-| **Serving** | KV cache, FlashAttention, PagedAttention, continuous batching, speculative decoding, quantization. |
-| **Agents** | In-context learning, reasoning models (thinking, budget forcing), the ReAct loop, tool calling, RAG, multi-agent handoffs. |
+| **Training** | Next-token loss, backprop, optimizers (Adam to Muon), a tokenizer trained in the page, scaling laws, SFT, RLHF & DPO, LoRA, knowledge distillation. |
+| **Architectures** | The 2017 Transformer, LLaMA, Mixtral, DeepSeek-V3, BERT, T5, ViT, CLIP, DiT and Mamba, each drawn as changes to GPT-2, a diffusion language model run for real, and hybrid attention in the long-context models of 2026. A model library of 38 models, GPT-2 to 2026, each on its own page, read from its checkpoint and diffable with any other. |
+| **Serving** | KV cache, FlashAttention, PagedAttention, prefix caching, continuous batching, speculative decoding, structured output, quantization. |
+| **Agents** | In-context learning, reasoning models (thinking, budget forcing), the ReAct loop, tool calling, MCP & Skills, RAG, multi-agent handoffs, context engineering, a long-running harness. |
 
 <table>
   <tr>
@@ -25,7 +25,7 @@ Animated, explorable pages that take a language model apart, token by token, wit
     <td width="50%"><img src="docs/screenshots/attention.png" alt="Attention: Q times K transposed, animated cell by cell, with the formula of the highlighted cell."><br><sub><b>Attention</b>: every matrix product, cell by cell</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/architecture-diff.png" alt="Architecture diff: GPT-2 small against DeepSeek-V3, layer by layer."><br><sub><b>Architecture diff</b>: any two models, read from their checkpoints</sub></td>
+    <td><img src="docs/screenshots/architecture-diff.png" alt="A model page: GPT-2 small against DeepSeek-V3, layer by layer."><br><sub><b>Model library</b>: 38 models read from their checkpoints, alone or diffed</sub></td>
     <td><img src="docs/screenshots/rlhf.png" alt="RLHF: GPT-2's next-token probabilities moving toward high reward, held near the start."><br><sub><b>RLHF &amp; DPO</b>: the loop, computed in the page</sub></td>
   </tr>
   <tr>
