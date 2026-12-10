@@ -1,5 +1,5 @@
 import { F, ctx, rr } from '../../core/draw'
-import { t } from '../../core/i18n'
+import { t, tf } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout } from '../../core/util'
 import { multi as M, type Call } from '../../lib/multi/data'
@@ -33,6 +33,8 @@ const ASPECTS: [string, string][] = [['layer', 'layers'], ['head', 'attention he
 const MODELS = [...new Set(O.steps.map((s) => s.model))]
 /** The worker that reported GPT-2's 12 heads per layer, if the answer left that out (-1 otherwise). */
 const LOST = /12 (attention )?heads/i.test(O.answer) ? -1 : W_.findIndex((w) => /12 attention heads/i.test(w.report))
+/** The same, for the canvas: each aspect's own template, so the Chinese can put the model name first. */
+const DROPPED_SHOWN = () => MODELS.flatMap((m) => ASPECTS.filter(([k2]) => !O.steps.some((s) => s.model === m && s.question.toLowerCase().includes(k2))).map(([, what]) => tf(`${what} of {}`, m)))
 const DROPPED = MODELS.flatMap((m) => ASPECTS.filter(([k2]) => !O.steps.some((s) => s.model === m && s.question.toLowerCase().includes(k2))).map(([, what]) => `${what} of ${m}`))
 
 const COMPARE: Record<string, [string, string]> = {
@@ -126,7 +128,7 @@ function scenes({ stage, mk, k }: Env) {
       const a = eout(clamp((p - 0.12 - i * 0.05) / 0.1))
       runs([['ask_worker', C.ink], [`(${s.model}, “${s.question.length > 44 ? s.question.slice(0, 43) + '…' : s.question}”)`, C.ink2]], ox + 20, oy + 76 + i * 16, a * ca, F.mono(10.5))
     })
-    if (DROPPED.length) runs([[t('no call for the') + ' ', C.mute], [DROPPED.join(', '), C.ink2]], ox + 20, oy + 80 + N * 16, eout(clamp((p - 0.4) / 0.1)), F.mono(10.5))
+    if (DROPPED.length) runs([[t('no call for the') + ' ', C.mute], [DROPPED_SHOWN().join(', '), C.ink2]], ox + 20, oy + 80 + N * 16, eout(clamp((p - 0.4) / 0.1)), F.mono(10.5))
     // one box per worker, empty
     const wy = oy + oh + 60, ba = eout(clamp((p - 0.5) / 0.15))
     O.steps.forEach((s, i) => {

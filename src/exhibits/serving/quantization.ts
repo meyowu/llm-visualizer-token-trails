@@ -203,16 +203,19 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const ra = eout(clamp((p - 0.35) / 0.12))
     if (ra > 0) {
       const y = mid + 150
+      // one value column for all three rows, after the widest label (labels are wider in Chinese)
+      ctx.font = F.mono(13, 500)
+      const vx = x0 + 24 + Math.max(...['int8, one scale:', 'int4, one scale:', 'int4, the 2 outliers kept in 16-bit:'].map((l) => ctx.measureText(l).width))
       ;[8, 4].forEach((bits, i) => {
         const q = levels(bits), sc = max / q, zero = ACT.filter((v) => qz(v, sc, q) === 0).length, a = ra * eout(clamp((p - 0.35 - i * 0.15) / 0.12))
         ctx.font = F.mono(13, 500); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(bits === 8 ? BLUE : ORANGE, a)
         ctx.fillText(`int${bits}, one scale:`, x0, y + i * 34)
-        ctx.fillStyle = rgba(C.ink, a); ctx.fillText(`${zero} of ${n} values round to 0 (${Math.round((zero / n) * 100)}%)`, x0 + 190, y + i * 34)
+        ctx.fillStyle = rgba(C.ink, a); ctx.fillText(`${zero} of ${n} values round to 0 (${Math.round((zero / n) * 100)}%)`, vx, y + i * 34)
       })
       const wo = ACT.filter((_, i) => !top4.includes(i)), m2 = Math.max(...wo.map(Math.abs)), z2 = wo.filter((v) => qz(v, m2 / 7, 7) === 0).length
       const la = eout(clamp((p - 0.7) / 0.12))
       ctx.font = F.mono(13, 500); ctx.fillStyle = rgba(C.tok[4], la); ctx.fillText('int4, the 2 outliers kept in 16-bit:', x0, y + 68)
-      ctx.fillStyle = rgba(C.ink, la); ctx.fillText(`${z2} of ${wo.length} round to 0 (${Math.round((z2 / wo.length) * 100)}%)`, x0 + 330, y + 68)
+      ctx.fillStyle = rgba(C.ink, la); ctx.fillText(`${z2} of ${wo.length} round to 0 (${Math.round((z2 / wo.length) * 100)}%)`, vx, y + 68)
     }
     mk.formula = { segs: [['one scale per vector: s = max|x| / q', C.ink2], ['     ·     ', C.mute], ['a single large x makes s large for everyone', C.ink]], note: 'Real GPT-2 values. Larger models have far stronger outliers (LLM.int8 found them in every layer beyond about 6.7B parameters), which is why most 4-bit serving quantizes weights only and keeps activations in 16 bits, and why methods like SmoothQuant shift the range from activations into the weights.' }
   }

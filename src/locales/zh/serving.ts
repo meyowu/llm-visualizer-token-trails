@@ -461,7 +461,7 @@ export const serving: Record<string, string> = {
   'PER TENSOR': '按张量',
   '{} scale': '{0} 个缩放因子',
   'more scales → finer grids where the weights are small': '缩放因子越多 → 权重小的地方网格越细',
-  'cost: one {}-bit scale per {} weights = {} extra bits each': '代价：每 {1} 个权重一个 {0} 位缩放因子 = 每个权重多 {2} 位',
+  'cost: one {}-bit scale per {} weights = {} extra bits each': '代价：每 {1} 个权重一个 {0} 位缩放因子，每个多 {2} 位',
   'Perplexity on a {}-token paragraph (lower is better). A weight-only int4 model with groups of {} is the common format for running models locally (GPTQ, AWQ and llama.cpp’s Q4 formats all use small groups).': '一段 {0} 词元的段落上的困惑度（越低越好）。只量化权重、按 {1} 分组的 int4 是本地运行模型的常见格式（GPTQ、AWQ 和 llama.cpp 的 Q4 格式都用小分组）。',
   'One scale for a whole matrix is set by its single largest weight, which makes the grid coarse for everything else. A scale per output channel, or per group of {} weights, follows the local range. Real GPT-2, all linear layers quantized and rerun.': '整个矩阵共用一个缩放因子，就得由最大的那个权重来定，其余权重的网格都很粗。每个输出通道一个缩放因子，或每 {0} 个权重一组一个，就能贴合局部的范围。真实的 GPT-2，所有线性层量化后重新运行。',
   'per tensor · per channel · per group of {}': '按张量 · 按通道 · 按 {0} 个一组',
