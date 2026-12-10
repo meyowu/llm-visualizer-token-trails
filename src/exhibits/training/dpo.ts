@@ -112,7 +112,7 @@ export function mountDpo(root: HTMLElement, nav: Nav): () => void {
       specs: [
         { label: 'policy', value: 'GPT-2 small + LoRA', real: 'rank 4', realLabel: '' },
         { label: 'reference', value: 'GPT-2 small, frozen' },
-        { label: 'β', value: String(BETA), real: `${N} steps`, realLabel: '' },
+        { label: 'real DPO run', value: `β ${BETA}`, real: `${N} steps`, realLabel: '' },
         { label: 'rewards', value: 'toy', real: 'RLHF steps', realLabel: '' },
       ],
     },
@@ -249,8 +249,8 @@ function scenes({ stage, mk, k, player, onFrame }: Env) {
       }
     }
     const er = pr.reduce((s, v, j) => s + v * REWARD[j], 0), kl = pr.reduce((s, v, j) => s + (v > 0 ? v * Math.log(v / REF[j]) : 0), 0)
-    title(tf('step {} of {}', done ? STEPS : kk + 1, STEPS), x0, top + 6, 1)
-    mk.formula = { segs: [['E[r]', C.ink2], [' = ', C.mute], [er.toFixed(2), C.ink], ['   KL(π ‖ π_ref)', C.ink2], [' = ', C.mute], [kl.toFixed(2), C.ink], ['   β', C.ink2], [' = ', C.mute], [String(BETAS[bi]), C.ink]], note: 'Each step here moves the policy along the exact expected direction, as with a very large batch; PPO estimates that direction from the answers it samples. It needs the policy, a frozen reference, the reward model and a value model in memory at once.' }
+    title(tf('toy loop · step {} of {}', done ? STEPS : kk + 1, STEPS), x0, top + 6, 1)
+    mk.formula = { segs: [['E[r]', C.ink2], [' = ', C.mute], [er.toFixed(2), C.ink], ['   KL(π ‖ π_ref)', C.ink2], [' = ', C.mute], [kl.toFixed(2), C.ink], ['   toy β', C.ink2], [' = ', C.mute], [String(BETAS[bi]), C.ink]], note: 'Each step here moves the policy along the exact expected direction, as with a very large batch; PPO estimates that direction from the answers it samples. It needs the policy, a frozen reference, the reward model and a value model in memory at once.' }
   }
 
   /* ---------- 4: DPO, from the pairs alone ---------- */
@@ -276,7 +276,7 @@ function scenes({ stage, mk, k, player, onFrame }: Env) {
     const ly = y0 + 3 * 60 + 10
     ctx.font = F.mono(12, 500); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, 1)
     ctx.fillText(`loss ${DPO.losses[step].toFixed(3)}`, xp, ly)
-    caption(tf('step {} of {} · no reward model, no sampling', step, STEPS), xp, ly + 22, 1, C.mute, 'left')
+    caption(tf('toy · step {} of {} · no reward model, no sampling', step, STEPS), xp, ly + 22, 1, C.mute, 'left')
     mk.formula = { segs: [['m', C.ink], [' = ', C.mute], ['β [log π(y_w)/π_ref(y_w) − log π(y_l)/π_ref(y_l)]', C.ink2], ['   L = −log σ(m)', C.ink]], note: 'β log π/π_ref acts as the reward the model implies: DPO trains the policy so that this implicit reward orders each pair the way people did. At step 0 every margin is 0 and the loss is ln 2 ≈ 0.693. Rafailov et al. (2023).' }
   }
 

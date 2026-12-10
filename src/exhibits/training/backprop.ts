@@ -1,6 +1,7 @@
 import { F, chipW, ctx, drawChip, mathName, rr } from '../../core/draw'
-import { fmt, fmtF, gemm, type M, type Rect } from '../../core/matrix'
-import { C, rgba } from '../../core/theme'
+import { fmt, fmtF, gemm, vmaxOf, type M, type Rect } from '../../core/matrix'
+import { raw } from '../../core/i18n'
+import { C, rgba, type RGB } from '../../core/theme'
 import { clamp, eout } from '../../core/util'
 import { bp, type Kind } from '../../lib/backprop/data'
 import { mountExhibit, words, type Env } from '../kit'
@@ -104,11 +105,23 @@ function scenes({ stage, mk, k }: Env) {
     const A: Rect = { x: (stage.W - (N + 8) * c - 40) / 2, y: top + 194, c }, B: Rect = { x: A.x + N * c + 40, y: A.y - N * c - 40, c }, Cr: Rect = { x: B.x, y: A.y, c }
     return { A, B, Cr }
   }
+  /**
+   * Shade by √(|v| / the matrix's largest |v|): one large entry per matrix (X's dimension 3, dW's row 3) would
+   * otherwise leave every other cell near the background. Sign as everywhere: filled positive, outlined negative.
+   */
+  const sqrtPaint = (vals: M, hue: (i: number) => RGB | null) => {
+    const vmax = vmaxOf(vals)
+    return (x: number, y: number, cc: number, i: number, j: number, a: number) => {
+      const v = vals[i][j]
+      return mk.paintCell(x, y, cc, Math.sign(v) * Math.sqrt(Math.abs(v) / vmax), 1, hue(i), 0.5, a)
+    }
+  }
+  const PX = sqrtPaint(XT, () => null), PDY = sqrtPaint(DY, (i) => mk.tokRGB(i)), PDW = sqrtPaint(DW, () => null)
   function sceneLinear(p: number) {
     const { A, B, Cr } = lay(), fin = eout(clamp(p / 0.08)), g = gemm(clamp((p - 0.1) / 0.8), 8, 8, N, 'slow')
-    mk.drawMat({ r: A, vals: XT, kind: 'w', alpha: fin, name: 'Xᵀ', shape: `8 × ${N}`, real: `3,072 × ${N}`, label: 'bottom' })
-    mk.drawMat({ r: B, vals: DY, kind: 'row', alpha: fin, name: 'dY ×10³', shape: `${N} × 8`, real: `${N} × 768` })
-    mk.drawMat({ r: Cr, vals: DW, kind: 'w', alpha: fin, name: 'dW ×10³', shape: '8 × 8', real: '3,072 × 768', label: 'bottom', reveal: g.rev })
+    mk.drawMat({ r: A, vals: XT, kind: 'w', alpha: fin, name: 'Xᵀ', shape: `8 × ${N}`, real: `3,072 × ${N}`, label: 'bottom', paint: PX })
+    mk.drawMat({ r: B, vals: DY, kind: 'row', alpha: fin, name: 'dY ×10³', shape: `${N} × 8`, real: `${N} × 768`, paint: PDY })
+    mk.drawMat({ r: Cr, vals: DW, kind: 'w', alpha: fin, name: 'dW ×10³', shape: '8 × 8', real: '3,072 × 768', label: 'bottom', reveal: g.rev, paint: PDW })
     // the positions label the shared axis
     for (let n = 0; n < N; n++) {
       ctx.font = F.mono(10.5); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.tok[n % 7], fin)
@@ -118,7 +131,7 @@ function scenes({ stage, mk, k }: Env) {
     mk.hit('dw', Cr, 8, 8)
     const fs = mk.resolve({ dw: { g, K: N } })
     if (fs) mk.gemmOverlay({ A, Av: XT, B, Bv: DY, C: Cr, f: fs, names: ['dW', 'Xᵀ', 'dY'], note: `Weight (${fs.i + 1}, ${fs.j + 1}) of block 12’s down-projection: its input at dimension ${fs.i + 1} times the gradient at output ${fs.j + 1}, summed over the ${N} positions. A batch adds more positions to the same sum.` })
-    else mk.formula = { segs: [['dW', C.ink], [' = ', C.mute], ['Xᵀ · dY', C.ink2]], note: 'X is what the layer read going forwards (kept from the forward pass); dY is the gradient that arrived from above.' }
+    else mk.formula = { segs: [['dW', C.ink], [' = ', C.mute], ['Xᵀ · dY', C.ink2]], note: 'X is what the layer read going forwards (kept from the forward pass); dY is the gradient that arrived from above. Shade grows with the square root of each value’s size in its matrix, so small gradients still show; hover a cell for its number.' }
   }
 
   /* ---------- 3: passing it down ---------- */
@@ -222,8 +235,9 @@ function scenes({ stage, mk, k }: Env) {
       ctx.font = F.mono(12); ctx.fillStyle = rgba(C.ink2, a)
       const sup = (d: string) => [...d].map((ch) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(ch)]).join('')
       const num = (v: number) => { const [m, e] = Math.abs(v).toExponential(5).split('e'); return `${v < 0 ? '−' : ' '}${m} × 10${e.startsWith('-') ? '⁻' : ''}${sup(e.replace(/[-+]/, ''))}` }
-      ctx.fillText('backprop'.padEnd(24) + num(c2.backprop), x0 + 20, y + 26)
-      ctx.fillText('(L(w+ε) − L(w−ε)) / 2ε'.padEnd(24) + num(c2.finite), x0 + 20, y + 48)
+      // the method's name (translated) and its number (as is) in two columns
+      ctx.fillText('backprop', x0 + 20, y + 26)
+      raw(() => { ctx.fillText('(L(w+ε) − L(w−ε)) / 2ε', x0 + 20, y + 48); ctx.fillText(num(c2.backprop), x0 + 20 + 24 * 7.2, y + 26); ctx.fillText(num(c2.finite), x0 + 20 + 24 * 7.2, y + 48) })
     })
     mk.formula = { segs: [['ε = 10⁻⁴', C.ink2], ['   ·   ', C.mute], ['2 forward passes per weight', C.ink2], ['   vs   ', C.mute], ['1 backward pass for all 124M', C.ink]], note: 'Numerical checks like this are how backpropagation code is tested. Frameworks (PyTorch’s autograd) derive the backward pass from the forward code automatically.' }
   }

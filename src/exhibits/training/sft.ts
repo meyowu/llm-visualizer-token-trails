@@ -47,6 +47,11 @@ function odds(nll: number): string {
   return `${(n / 10 ** e).toFixed(1)} × 10${[...String(e)].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d]).join('')}`
 }
 
+/** The same, with the exponent after a caret (7.6 × 10^15), for drawText, which raises it at a legible size. */
+const oddsCaret = (nll: number) => odds(nll).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+$/, (m) => '^' + [...m].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)).join(''))
+/** “assistant” after <|im_start|>: the template token whose probability fell furthest. */
+const ASSIST_TOK = T.findIndex((t, i) => i > 0 && !t.trained && t.text === 'assistant' && T[i - 1].text === '<|im_start|>')
+
 const COMPARE: Record<string, [string, string]> = {
   chat: ['the chat template in in-context learning', 'agents/in-context?phase=instruct'],
   grade: ['the same loss in pretraining', 'training/loss?phase=loss'],
@@ -60,7 +65,7 @@ const CAPS: Record<string, [string, string]> = {
   grade: [`Training reads the whole sequence and, at every position, asks the model for the next token, exactly as in pretraining. Only the answer’s guesses are graded: their −log p is added up into the loss, while the prompt and template are masked. Before any tuning, Qwen3-1.7B-Base pays ${S.answerLoss.base.toFixed(2)} nats per answer token.`, `loss = mean −log p over the ${answer.length} answer tokens`],
   before: [`What that training does, over many thousands of such examples: the same prompt, before and after. The base model treats the chat as a transcript to continue and writes the speaker label itself; the tuned model just answers. (Qwen’s real post-training used far more than SFT.)`, 'base: continue the text · tuned: answer it'],
   sharp: [`Training on answers also makes a model very sure of its own phrasing. On the answer written for this page, the tuned model gives most tokens a probability near 1, but where the page’s wording leaves its own it drops to nearly 0. Per token it pays ${S.cross.tuned[1].toFixed(2)} nats on its own answer and ${S.answerLoss.tuned.toFixed(2)} on this one.`, 'post-training sharpens the distribution'],
-  untrained: [`Masked tokens get no gradient, so nothing holds the model’s guesses there in place. After post-training most of these tokens became more likely, but a few fell off a cliff: Qwen3 now gives “assistant” after <|im_start|> a probability below 10⁻¹⁵. It never has to predict it: the program writes the template.`, 'no loss, no training signal'],
+  untrained: [`Masked tokens get no gradient, so nothing holds the model’s guesses there in place. After post-training most of these tokens became more likely, but a few fell off a cliff: Qwen3 now gives “assistant” after <|im_start|> a probability of about 1 in ${odds(T[ASSIST_TOK].tuned!)}. It never has to predict it: the program writes the template.`, 'no loss, no training signal'],
 }
 
 export function mountSft(root: HTMLElement, nav: Nav): () => void {
@@ -89,6 +94,22 @@ type Box = { x: number; y: number; w: number; h: number }
 function scenes({ stage, mk, k }: Env) {
   const { title, caption, arrow, rowName } = k
   const pad = 36, top = 56, lh = 19, font = F.mono(12)
+
+  /**
+   * Text with exponents written after a caret (1 in 7.6 × 10^15), drawn raised at 10.5px rather than as Unicode
+   * superscript digits, which are too small to read in the mono font. Honours textAlign; the text is drawn as is.
+   */
+  function supText(s: string, x: number, y: number) {
+    raw(() => {
+      const main = ctx.font, sup = F.mono(10.5), align = ctx.textAlign, parts = s.split(/\^(\d+)/)
+      const width = (q: string, i: number) => { ctx.font = i % 2 ? sup : main; return ctx.measureText(q).width + (i % 2 ? 1 : 0) }
+      const w = parts.reduce((acc, q, i) => acc + width(q, i), 0)
+      let cx = align === 'center' ? x - w / 2 : align === 'right' || align === 'end' ? x - w : x
+      ctx.textAlign = 'left'
+      parts.forEach((q, i) => { const qw = width(q, i); ctx.fillText(q, cx + (i % 2 ? 1 : 0), i % 2 ? y - 5 : y); cx += qw })
+      ctx.font = main; ctx.textAlign = align
+    })
+  }
 
   /** Diagonal hatching over a chip: this token is masked. */
   function hatchRect(x: number, y: number, w: number, h: number, a: number) {
@@ -294,8 +315,8 @@ function scenes({ stage, mk, k }: Env) {
     ctx.font = F.small; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, oa)
     raw(() => {
       const cx = Math.max(d.x + d.w / 2, (wx + x) / 2) + 14
-      ctx.fillText(tf('before: 1 in {}', odds(T[DIV].base!)), cx, by + 8)
-      ctx.fillText(tf('after: 1 in {}', odds(T[DIV].tuned!)), cx, by + 24)
+      supText(tf('before: 1 in {}', oddsCaret(T[DIV].base!)), cx, by + 8)
+      supText(tf('after: 1 in {}', oddsCaret(T[DIV].tuned!)), cx, by + 24)
     })
     mk.formula = { segs: [[`${S.model}, per token:`, C.ink2], ['  on its own answer ', C.mute], [S.cross.tuned[1].toFixed(2), C.ink], ['   on the base model’s ', C.mute], [S.cross.tuned[0].toFixed(2), C.ink], ['   on this page’s ', C.mute], [S.answerLoss.tuned.toFixed(2), C.ink]], note: 'A sharper distribution is what makes tuned models consistent, and also why they repeat stock phrases: probability has moved from many acceptable wordings onto a few.' }
   }
@@ -326,7 +347,7 @@ function scenes({ stage, mk, k }: Env) {
       x += drawChip(x, y, { text: show(T[i].text), c: i }, a, 20, true) + 16
       noLigatures(false)
       ctx.font = F.small; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, a)
-      raw(() => ctx.fillText(`${tf('before: 1 in {}', odds(T[i].base!))}   →   ${tf('after: 1 in {}', odds(T[i].tuned!))}`, x, y + 0.5))
+      supText(`${tf('before: 1 in {}', oddsCaret(T[i].base!))}   →   ${tf('after: 1 in {}', oddsCaret(T[i].tuned!))}`, x, y + 0.5)
     })
     mk.formula = { segs: [['masked', C.ink2], [' → ', C.mute], ['no gradient', C.ink], [' → ', C.mute], ['no constraint on those predictions', C.ink2]], note: 'Harmless here, since the program writes the template. It is also why a tuned model cannot be judged by its loss on ordinary text: it was trained to be good at answers, not at everything.' }
   }

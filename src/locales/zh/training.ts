@@ -66,7 +66,7 @@ export const training: Record<string, string> = {
   'GPT-2 small reads {} and scores its {} next-token guesses: mean loss {}. Training needs, for each of its 124M weights, how the loss would change if that weight moved. Backpropagation gets all of them in one pass from the loss back to the input.': 'GPT-2 small 读入 {0}，给 {1} 个下一词元猜测打分：平均损失 {2}。训练要知道：1.24 亿个权重各自变动一点，损失会怎么变。反向传播从损失倒推回输入，一趟就全部算出。',
   'loss {} · 124M gradients in one backward pass': '损失 {0} · 一次反向传播得到 1.24 亿个梯度',
   'backward: ∂L/∂(everything), last layer first': '反向：∂L/∂(一切)，从最后一层开始',
-  'X is what the layer read going forwards (kept from the forward pass); dY is the gradient that arrived from above.': 'X 是这一层前向时读到的输入（前向传播时保存下来的）；dY 是从上面传来的梯度。',
+  'X is what the layer read going forwards (kept from the forward pass); dY is the gradient that arrived from above. Shade grows with the square root of each value’s size in its matrix, so small gradients still show; hover a cell for its number.': 'X 是这一层前向时读到的输入（前向传播时保存下来的）；dY 是从上面传来的梯度。颜色深浅随每个值在本矩阵中大小的平方根增长，小梯度也看得见；悬停单元格可看具体数值。',
   'the same layer, forwards': '同一层的前向',
   'Take block {}’s last matrix, y = x · W. Its gradient is dW = Xᵀ · dY: each weight’s blame is its input times the gradient arriving at its output, summed over the {} positions. Hover a cell for its sum.': '取第 {0} 块的最后一个矩阵，y = x · W。梯度是 dW = Xᵀ · dY：每个权重的责任等于输入乘以输出处收到的梯度，再对 {1} 个位置求和。悬停或轻点一格，可查看求和。',
   'dW = Xᵀ · dY · summed over {} positions': 'dW = Xᵀ · dY · 对 {0} 个位置求和',
@@ -306,7 +306,8 @@ export const training: Record<string, string> = {
   '{} layers × {} wide': '{0} 层 × 宽 {1}',
   'A straight line through three points proves little by itself; Kaplan et al. ({}) and Hoffmann et al. ({}) saw the same shape across hundreds of runs spanning several orders of magnitude.': '三个点连成一条直线，本身说明不了什么；Kaplan 等（{0}）和 Hoffmann 等（{1}）在跨越好几个数量级的数百次运行中看到了同样的形状。',
   'the loss being measured': '被测量的损失',
-  'GPT-2 small, medium and large were trained the same way on the same data. On {} tokens of this site’s glossary, which none of them saw, their loss falls {} → {} → {} as size grows {}×. On a log scale the three points sit close to a straight line: a power law.': 'GPT-2 small、medium 和 large 的训练方式和数据都相同。在本站英文术语表的 {0} 个词元上（三个模型都没见过），规模增长 {4} 倍，损失依次降为 {1} → {2} → {3}。在对数刻度上，三个点几乎落在一条直线上，这就是幂律。',
+  'GPT-2 small, medium and large were trained the same way on the same data. On {} tokens of this site’s glossary that none of them saw (every token after the first), their loss falls {} → {} → {} as size grows {}×. On a log scale the three points sit close to a straight line: a power law.': 'GPT-2 small、medium 和 large 的训练方式和数据都相同。在本站英文术语表的 {0} 个词元上（三个模型都没见过；第一个词元之后的每一个），规模增长 {4} 倍，损失依次降为 {1} → {2} → {3}。在对数刻度上，三个点几乎落在一条直线上，这就是幂律。',
+  '{} scored tokens': '{0} 个被打分的词元',
   'L ∝ N^{} on these three': '这三个点上 L ∝ N^{0}',
   'THE FIRST SENTENCES · SHADE: HOW MUCH EASIER EACH TOKEN GOT FOR GPT-2 LARGE': '前几句话 · 底色：每个词元对 GPT-2 large 来说容易了多少',
   'mean gain': '平均提升',
@@ -646,8 +647,8 @@ export const training: Record<string, string> = {
   'Training on answers also makes a model very sure of its own phrasing. On the answer written for this page, the tuned model gives most tokens a probability near {}, but where the page’s wording leaves its own it drops to nearly {}. Per token it pays {} nats on its own answer and {} on this one.':
     '在回答上训练，也让模型对自己的措辞非常笃定。对于为本页写的回答，微调后的模型给大多数词元的概率接近 {0}，但本页的措辞一偏离模型自己的说法，概率就跌到接近 {1}。每个词元的代价，自己的回答是 {2} nats，这个回答是 {3}。',
   'the prompt and template · masked, so never trained': '提示词与模板 · 被掩码，所以从未训练',
-  'Masked tokens get no gradient, so nothing holds the model’s guesses there in place. After post-training most of these tokens became more likely, but a few fell off a cliff: Qwen3 now gives {} after <|im_start|> a probability below {}⁻¹⁵. It never has to predict it: the program writes the template.':
-    '被掩码的词元得不到梯度，所以模型在这些位置的猜测没有什么来稳住。后训练之后，这些词元大多变得更可能了，但有几个断崖式下跌：Qwen3 现在给 <|im_start|> 后面的 {0} 的概率低于 {1}⁻¹⁵。模型永远不用预测这个词元，模板由程序写出。',
+  'Masked tokens get no gradient, so nothing holds the model’s guesses there in place. After post-training most of these tokens became more likely, but a few fell off a cliff: Qwen3 now gives {} after <|im_start|> a probability of about {} in {} × {}¹⁵. It never has to predict it: the program writes the template.':
+    '被掩码的词元得不到梯度，所以模型在这些位置的猜测没有什么来稳住。后训练之后，这些词元大多变得更可能了，但有几个断崖式下跌：Qwen3 现在给 <|im_start|> 后面的 {0} 的概率只有约 {2} × {3}¹⁵ 分之 {1}。模型永远不用预测这个词元，模板由程序写出。',
 
   /* ---------- RLHF & DPO, rebuilt as a loop ---------- */
   'rewards': '奖励',
@@ -682,7 +683,11 @@ export const training: Record<string, string> = {
   'β in the controls: how hard the start pulls back.': '控制栏里的 β：起点往回拉的力度。',
   'β in the controls: how far DPO may move.': '控制栏里的 β：DPO 能走多远。',
   'the pairs · σ(margin)': '回答对 · σ(差距)',
-  'step {} of {} · no reward model, no sampling': '第 {0} / {1} 步 · 没有奖励模型，没有采样',
+  'toy · step {} of {} · no reward model, no sampling': '玩具规模 · 第 {0} / {1} 步 · 没有奖励模型，没有采样',
+  'toy loop · step {} of {}': '玩具循环 · 第 {0} / {1} 步',
+  'backprop': '反向传播',
+  'real DPO run': '真实 DPO 运行',
+  'toy β': '玩具 β',
   'β log π/π_ref acts as the reward the model implies: DPO trains the policy so that this implicit reward orders each pair the way people did. At step {} every margin is {} and the loss is ln {} ≈ {}. Rafailov et al. ({}).':
     'β log π/π_ref 相当于模型隐含的奖励：DPO 训练策略，让这个隐含奖励给每一对的排序与人的判断一致。第 {0} 步时每个差距都是 {1}，损失为 ln {2} ≈ {3}。Rafailov 等（{4}）。',
   'DPO drops the reward model and the sampling. Its loss looks at each pair directly: how much more likely the model makes the chosen answer than the reference does, against the same for the rejected one, and it pushes that gap open. β again sets how far it may go.':

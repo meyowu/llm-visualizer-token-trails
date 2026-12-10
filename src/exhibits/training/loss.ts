@@ -69,6 +69,9 @@ export function mountLoss(root: HTMLElement, _nav: Nav): () => void {
   /* ---------- the sentence as five examples ---------- */
   function examples(a: number, pr: number, pl: number) {
     const yIn = 130, yOut = 200, base = stage.H - 60, h = stage.H - 60 - 250
+    // the bars morph from p to −ln p over the first 30% of the phase; each label shows only while the bar still
+    // (or already) means it: p fades out as the morph starts, the loss fades in as it ends
+    const m = eio(clamp(pl / 0.3)), aP = 1 - clamp(m / 0.3), aL = clamp((m - 0.7) / 0.3)
     ctx.font = serifAt(28); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.ink, a); ctx.fillText(run.text, pad, 62)
     ctx.font = F.small; ctx.fillStyle = rgba(C.mute, a); ctx.textBaseline = 'middle'
     ctx.fillText('at position', pad, yIn); ctx.fillText('must predict', pad, yOut)
@@ -79,23 +82,25 @@ export function mountLoss(root: HTMLElement, _nav: Nav): () => void {
       ctx.strokeStyle = rgba(C.ink, 0.35 * e); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 14, yIn + 14); ctx.lineTo(x + 14, yOut - 14); ctx.stroke()
       drawChip(x, yOut, toks[i + 1], e, 22, true)
       if (pr > 0) {
-        const g = eout(clamp(pr * 1.3 - i * 0.06)), v = pl > 0 ? lerp(q.p, losses[i] / 10, eio(pl)) : q.p, yv = base - v * h * g
+        const g = eout(clamp(pr * 1.3 - i * 0.06)), v = lerp(q.p, losses[i] / 10, m), yv = base - v * h * g
         ctx.fillStyle = rgba(C.tok[toks[i + 1].c], 0.85); ctx.fillRect(x, Math.min(yv, base), 34, Math.max(1, base - yv))
-        ctx.font = F.mono(12, 500); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillStyle = rgba(C.ink, g)
-        ctx.fillText(pl > 0.5 ? fmtF(losses[i]) : pct(q.p), x, Math.min(yv, base) - 4)
-        ctx.font = F.small; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(C.mute, g * (1 - pl))
+        ctx.font = F.mono(12, 500); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'
+        if (aP > 0) { ctx.fillStyle = rgba(C.ink, g * aP); ctx.fillText(pct(q.p), x, Math.min(yv, base) - 4) }
+        if (aL > 0) { ctx.fillStyle = rgba(C.ink, g * aL); ctx.fillText(fmtF(losses[i]), x, Math.min(yv, base) - 4) }
+        ctx.font = F.small; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(C.mute, g * aP)
         const top = q.top[0]
-        if (top.id !== q.target) { ctx.fillText('top guess', x, base + 8); tokText(x, base + 30, top.text, g * (1 - pl) * 0.9, null, F.mono(11)) }
+        if (top.id !== q.target && aP > 0) { ctx.fillText('top guess', x, base + 8); tokText(x, base + 30, top.text, g * aP * 0.9, null, F.mono(11)) }
       }
     })
     if (pr > 0) {
       ctx.strokeStyle = rgba(C.ink, 0.25); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(colX(0) - 10, base); ctx.lineTo(colX(N - 1) + 60, base); ctx.stroke()
-      title(pl > 0.5 ? 'LOSS  −ln p' : 'GPT-2’S p(TARGET)', pad, base - h - 12, 1)
+      if (aP > 0) title('GPT-2’S p(TARGET)', pad, base - h - 12, aP)
+      if (aL > 0) title('LOSS  −ln p', pad, base - h - 12, aL)
     }
-    if (pl > 0.5) {
+    if (aL > 0) {
       const my = base - (mean / 10) * h
-      ctx.setLineDash([3, 4]); ctx.strokeStyle = rgba(C.ink, 0.6 * (pl - 0.5) * 2); ctx.beginPath(); ctx.moveTo(colX(0) - 10, my); ctx.lineTo(colX(N - 1) + 60, my); ctx.stroke(); ctx.setLineDash([])
-      ctx.font = F.mono(12, 500); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillStyle = rgba(C.ink, (pl - 0.5) * 2); ctx.fillText(`mean ${fmtF(mean)}`, colX(N - 1) + 64, my + 5)
+      ctx.setLineDash([3, 4]); ctx.strokeStyle = rgba(C.ink, 0.6 * aL); ctx.beginPath(); ctx.moveTo(colX(0) - 10, my); ctx.lineTo(colX(N - 1) + 60, my); ctx.stroke(); ctx.setLineDash([])
+      ctx.font = F.mono(12, 500); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillStyle = rgba(C.ink, aL); ctx.fillText(`mean ${fmtF(mean)}`, colX(N - 1) + 64, my + 5)
     }
   }
 

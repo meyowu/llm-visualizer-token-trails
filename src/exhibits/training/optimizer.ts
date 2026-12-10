@@ -107,10 +107,15 @@ function scenes({ stage, mk, k }: Env) {
     }
     ctx.restore()
     ctx.fillStyle = rgba(C.ink, a); ctx.beginPath(); ctx.arc(X(0), Y(0), 3, 0, 7); ctx.fill()
-    caption('minimum', X(0) + 8, Y(0) - 8, a, C.mute, 'left')
     ctx.font = F.mono(10.5); ctx.fillStyle = rgba(C.mute, a); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText('weight x (shallow)', (x0 + x1) / 2, y1 + 8)
     ctx.save(); ctx.translate(x0 - 14, (y0 + y1) / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'bottom'; ctx.fillText('weight y (steep)', 0, 0); ctx.restore()
-    return { X, Y, x1 }
+    /** The minimum's label, drawn after the paths: under the point, on a knockout so no contour or path crosses it. */
+    const mark = () => {
+      ctx.font = F.small; const w = ctx.measureText('minimum').width + 8, ly = Y(0) + 24
+      ctx.fillStyle = rgba(C.bg, 0.92 * a); ctx.fillRect(X(0) - w / 2, ly - 12, w, 16)
+      caption('minimum', X(0), ly, a, C.mute, 'center')
+    }
+    return { X, Y, x1, mark }
   }
   function path(pp: Path, n: number, col: RGB, a: number, X: (v: number) => number, Y: (v: number) => number) {
     ctx.strokeStyle = rgba(col, a); ctx.lineWidth = 1.6; ctx.beginPath()
@@ -138,10 +143,11 @@ function scenes({ stage, mk, k }: Env) {
 
   function sceneRun(which: ('sgd' | 'mom' | 'adam')[]) {
     return (p: number) => {
-      const { X, Y, x1 } = surface(1), n = Math.floor(clamp((p - 0.05) / 0.8) * STEPS)
+      const { X, Y, x1, mark } = surface(1), n = Math.floor(clamp((p - 0.05) / 0.8) * STEPS)
       const all: [Path, RGB, string, string][] = [[P_SGD, col.sgd, 'SGD', 'sgd'], [P_MOM, col.mom, 'momentum', 'mom'], [P_ADAM, col.adam, 'Adam', 'adam']]
       const shown = all.filter((r) => which.includes(r[3] as 'sgd'))
       shown.forEach(([pp, c], i) => path(pp, i === shown.length - 1 ? n : STEPS, c, i === shown.length - 1 ? 1 : 0.35, X, Y))
+      mark()
       curves(shown.map(([pp, c, name]) => [pp, c, name]), n, x1 + 70, top + 60, 230, 150, 1)
       const cur = which[which.length - 1]
       const lr = cur === 'sgd' ? `η ${LR_SGD}` : cur === 'mom' ? `η ${LR_MOM}, β ${BETA}` : `η ${LR_ADAM}, β₁ 0.8, β₂ 0.99`

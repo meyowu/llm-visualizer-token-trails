@@ -1,4 +1,4 @@
-import { F, ctx } from '../../core/draw'
+import { F, ctx, measureRich } from '../../core/draw'
 import { raw } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
@@ -22,6 +22,8 @@ const PHASES = [
 ]
 
 const Mo = S.models
+/** Tokens with a loss: every token of the text but the first, which has nothing before it to be predicted from. */
+const SCORED = Mo[0].losses.length
 /** Least-squares slope of log L against log N over the three GPT-2 sizes: L ∝ N^−a. */
 const fitA = (() => {
   const xs = Mo.map((m) => Math.log(m.nonEmbedding)), ys = Mo.map((m) => Math.log(m.loss)), mx = xs.reduce((a, b) => a + b) / 3, my = ys.reduce((a, b) => a + b) / 3
@@ -59,7 +61,7 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  size: [`GPT-2 small, medium and large were trained the same way on the same data. On ${S.tokens} tokens of this site’s glossary, which none of them saw, their loss falls ${Mo.map((m) => m.loss.toFixed(2)).join(' → ')} as size grows 8×. On a log scale the three points sit close to a straight line: a power law.`, `L ∝ N^−${fitA.a.toFixed(3)} on these three`],
+  size: [`GPT-2 small, medium and large were trained the same way on the same data. On ${SCORED} tokens of this site’s glossary that none of them saw (every token after the first), their loss falls ${Mo.map((m) => m.loss.toFixed(2)).join(' → ')} as size grows 8×. On a log scale the three points sit close to a straight line: a power law.`, `L ∝ N^−${fitA.a.toFixed(3)} on these three`],
   tokens: [`The average hides where the gain comes from. Most tokens change little; a few that need knowledge or longer context get much easier for the large model.`, 'loss(small) − loss(large), per token'],
   fit: [`Loss depends on both the number of parameters N and training tokens D. Chinchilla (Hoffmann et al. 2022) fit L = E + A/N^α + B/D^β to hundreds of runs. Each term shrinks as its budget grows, down to E, the loss no model removes.`, 'L(N, D) = 1.69 + 406/N^0.34 + 411/D^0.28'],
   compute: [`Training compute is about 6 N D FLOPs. For a fixed budget a bigger model sees fewer tokens, and loss is lowest in between. By this fit the best size grows about as √C, at ${TPP[0]} to ${TPP[TPP.length - 1]} tokens per parameter here; the paper’s two other methods give about 20, the rule of thumb that stuck.`, 'C ≈ 6 N D · rule of thumb D ≈ 20 N'],
@@ -75,7 +77,7 @@ export function mountScaling(root: HTMLElement, nav: Nav): () => void {
       title: 'Scaling laws',
       subtitle: 'loss against parameters, data and compute',
       specs: [
-        { label: 'measured', value: 'GPT-2 small, medium, large', real: `${S.tokens} tokens`, realLabel: '' },
+        { label: 'measured', value: 'GPT-2 small, medium, large', real: `${SCORED} scored tokens`, realLabel: '' },
         { label: 'fit', value: 'Chinchilla', real: 'Hoffmann et al. 2022', realLabel: '' },
         { label: 'compute', value: 'C ≈ 6 N D' },
       ],
@@ -164,9 +166,11 @@ function scenes({ stage, mk, k }: Env) {
     for (let i = ly.length - 2; i >= 0; i--) ly[i] = Math.min(ly[i], ly[i + 1] - 15)
     Ns.forEach((N, i) => {
       const a = eout(clamp((p - 0.05 - i * 0.12) / 0.12))
+      // clipped to the plot: a curve above the top of the axis leaves it rather than running flat along the edge
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip()
       ctx.strokeStyle = rgba(C.tok[i], a); ctx.lineWidth = 1.8; ctx.beginPath()
-      for (let e = 9; e <= 13; e += 0.05) { const y = Y(Math.min(3.4, Lnd(N, 10 ** e))); if (e === 9) ctx.moveTo(X(10 ** e), y); else ctx.lineTo(X(10 ** e), y) }
-      ctx.stroke()
+      for (let e = 9; e <= 13; e += 0.05) { const y = Y(Lnd(N, 10 ** e)); if (e === 9) ctx.moveTo(X(10 ** e), y); else ctx.lineTo(X(10 ** e), y) }
+      ctx.stroke(); ctx.restore()
       caption(`N = ${big(N)}`, x1 + 8, ly[i], a, C.tok[i], 'left')
     })
     ctx.strokeStyle = rgba(C.ink, 0.4); ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(x0, Y(E)); ctx.lineTo(x1, Y(E)); ctx.stroke(); ctx.setLineDash([])
@@ -203,11 +207,15 @@ function scenes({ stage, mk, k }: Env) {
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip()
     ctx.strokeStyle = rgba(C.ink, 0.5 * la); ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(X(1e9), Y(2e10)); ctx.lineTo(X(1e12), Y(2e13)); ctx.stroke(); ctx.setLineDash([])
     ctx.restore()
-    caption('D = 20 N', X(3e11), Y(6e12) - 10, la, C.ink2, 'left')
+    caption('D = 20 N', X(5e11) + 10, Y(1e13) + 14, la, C.ink2, 'left') // below the line's end, clear of the labels
+    // each label's offset from its dot: models of one size or one token count sit side by side, so one goes above
+    // and one below; a label drawn over the D = 20 N line knocks it out
+    const DY = [-8, 14, 16, 14, -8, -12, 4]
     REAL.forEach(([name, N, D], i) => {
-      const a = eout(clamp((p - 0.15 - i * 0.08) / 0.1))
+      const a = eout(clamp((p - 0.15 - i * 0.08) / 0.1)), t = `${name} · ${big(N)} / ${big(D)} · ${(D / N).toFixed(D / N < 10 ? 1 : 0)} per param`, x = X(N) + 9, y = Y(D) + DY[i]
       ctx.fillStyle = rgba(C.tok[i % 7], a); ctx.beginPath(); ctx.arc(X(N), Y(D), 5.5, 0, 7); ctx.fill()
-      caption(`${name} · ${big(N)} / ${big(D)} · ${(D / N).toFixed(D / N < 10 ? 1 : 0)} per param`, X(N) + 9, Y(D) + (i % 2 ? 14 : -8), a, C.ink, 'left')
+      ctx.font = F.small; ctx.fillStyle = rgba(C.bg, 0.9 * a); ctx.fillRect(x - 3, y - 11, measureRich(t) + 6, 15)
+      caption(t, x, y, a, C.ink, 'left')
     })
     mk.formula = { segs: [['above the line', C.ink2], [': more data per parameter than compute-optimal  ·  ', C.mute], ['below', C.ink2], [': under-trained', C.mute]], note: 'Sizes and token counts as published: GPT-3 (Brown et al. 2020), Gopher (Rae et al. 2021), Chinchilla (Hoffmann et al. 2022), LLaMA (Touvron et al. 2023), Llama 2 (2023), Llama 3 (2024).' }
   }
