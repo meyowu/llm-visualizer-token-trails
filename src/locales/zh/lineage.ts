@@ -1193,6 +1193,7 @@ export const lineage: Record<string, string> = {
   '{} image · {}. Only {} of the {} terms are drawn; the other {} are added as one number. Real CLIP values.': '{0}图像 · {1}。{3} 项中只画出 {2} 项，其余 {4} 项合成一个数。真实 CLIP 数值。',
   '{} image · {}': '{0}图像 · {1}',
   // formula-strip notes shown on hover (after the second UI test)
+  '{}  (masked)': '{0}（已掩码）',
   'offset m − n = {}   ·   q·k = {}  (k after q: masked)': '偏移 m − n = {0}   ·   q·k = {1}（k 在 q 之后：被掩码）',
   'drag {} below': '拖动下方的“同时平移”',
   '{} puts {} of its attention on {}. Toy weights.': '{0} 把 {1} 的注意力放在 {2} 上。权重是玩具的。',

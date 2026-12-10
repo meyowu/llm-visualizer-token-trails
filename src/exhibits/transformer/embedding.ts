@@ -250,7 +250,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
       ctx.strokeStyle = rgba(C.ink); ctx.lineWidth = 2
       for (const r of [L.E2, L.P2, L.H2]) ctx.strokeRect(r.x + f.j * c, r.y + f.i * c, c, c)
       mk.formula = { segs: [[`h[${f.i},${f.j}]`, C.ink], ['  =  E + P  =  ', C.mute], [`${fmt(E[f.i][f.j])} + ${fmt(P[f.i][f.j])}`, C.ink2], ['  =  ', C.mute], [fmt(Hm[f.i][f.j]), C.ink]], note: `${tf('{} in slot {}.', tl(f.i), f.i)} ${orderNote()}` }
-    } else mk.formula = { segs: [['P  =  W_P[0 : 5]', C.ink]], note: `Positions 0–4 take the first five rows of W_P (GPT-2 learns them; the toy rows follow waves). ${orderNote()}` }
+    } else mk.formula = { segs: [['P  =  W_P[0 : 5]', C.ink]], note: `${t('Positions 0–4 take the first five rows of W_P (GPT-2 learns them; the toy rows follow waves).')} ${orderNote()}` }
   }
 
   function sceneStream(p: number) {

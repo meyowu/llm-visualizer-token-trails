@@ -1,6 +1,7 @@
 import { F, chipW, drawChip, mathName, tokCol, tokLabel, type TokLike } from './draw'
 import type { Stage } from './stage'
 import { C, rgba, type RGB } from './theme'
+import { raw, t } from './i18n'
 import { clamp, lerp } from './util'
 
 /*
@@ -251,8 +252,9 @@ export class MatrixKit {
     }
     ctx.strokeStyle = rgba(C.ink, 0.22 * alpha); ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, w - 1, h - 1)
     if (o.colToks) {
-      ctx.font = F.mono(10); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'
-      for (let j = 0; j < cols; j++) { ctx.fillStyle = rgba(this.tokRGB(j), alpha); ctx.fillText(this.tl(j), r.x + (j + 0.5) * c, r.y - 8) }
+      // token text, never translated
+      ctx.font = F.mono(10.5); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'
+      raw(() => { for (let j = 0; j < cols; j++) { ctx.fillStyle = rgba(this.tokRGB(j), alpha); ctx.fillText(this.tl(j), r.x + (j + 0.5) * c, r.y - 8) } })
     }
     if (o.label !== 'none') {
       const la = alpha * (o.labelAlpha ?? 1)
@@ -352,8 +354,9 @@ export class MatrixKit {
 
   /** Hand this frame's formula (or none) to the strip under the stage. */
   drawFormula() {
-    const pinned = !this.hover && this.pin && this.formula ? ' Pinned: click the cell again or press Esc to let go.' : ''
-    this.sink(this.formula?.segs ?? null, this.formula ? (this.formula.note ?? '') + pinned : undefined, this.announce)
+    // the note and the pinned reminder are translated apart: together they would match no key
+    const pinned = !this.hover && this.pin && this.formula ? ' ' + t('Pinned: click the cell again or press Esc to let go.') : ''
+    this.sink(this.formula?.segs ?? null, this.formula ? t(this.formula.note ?? '') + pinned : undefined, this.announce)
     this.announce = false
   }
 
