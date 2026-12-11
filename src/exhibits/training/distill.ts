@@ -48,7 +48,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountDistill(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'Every number is real: GPT-2 small and distilgpt2 run offline. The last step is a schematic of published recipes.',
+      formulaHint: 'The measurements come from offline runs of GPT-2 small and distilgpt2. The final diagram summarizes published training methods.',
       eyebrow: 'Training · After pretraining',
       title: 'Knowledge distillation',
       subtitle: 'a small model trained on a big model’s predictions',

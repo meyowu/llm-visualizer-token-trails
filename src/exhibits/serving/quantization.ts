@@ -35,8 +35,8 @@ const CAPS: Record<string, [string, string]> = {
   formats: ['Models train in 32- or 16-bit floating point. Serving them in 8 or 4 bits makes the weights 2 to 4 times smaller, so a model fits on fewer GPUs and each decode step, which is limited by reading the weights, runs faster.', '32 → 16 → 8 → 4 bits per weight'],
   round: ['The simplest scheme, absmax: divide by a scale so the largest weight lands on the largest integer, round, and multiply back when computing. int8 has 255 levels, int4 only 15, so the rounding error is much larger. A real column of GPT-2’s weights.', 'q = round(w / s) · s = max|w| / (2^(b−1) − 1)'],
   scales: ['One scale for a whole matrix is set by its single largest weight, which makes the grid coarse for everything else. A scale per output channel, or per group of 128 weights, follows the local range. Real GPT-2, all linear layers quantized and rerun.', 'per tensor · per channel · per group of 128'],
-  outliers: ['Activations are harder than weights: a few dimensions are far larger than the rest. In this real GPT-2 activation one number is 30 times the typical size, and with one int4 scale most values round to zero. LLM.int8 keeps such dimensions in 16 bits; most 4-bit serving quantizes only the weights.', 'one large value stretches the whole grid'],
-  effect: ['The real cost for GPT-2 small. int8 with a scale per channel is nearly free; int4 in groups of 128 costs a little; int4 with a single scale per matrix breaks the model. Methods like GPTQ and AWQ choose the rounding more cleverly and keep 4-bit models close to full precision.', 'perplexity on a paragraph · next-token guesses'],
+  outliers: ['One GPT-2 activation is 30 times the typical size. If all values share one int4 scale, most round to zero. LLM.int8 keeps outlier dimensions in 16 bits. Many 4-bit systems quantize only the weights.', 'one large value stretches the whole grid'],
+  effect: ['On this paragraph, GPT-2 small’s perplexity barely changes with per-channel int8. It rises slightly with int4 in groups of 128 and sharply with one int4 scale per matrix. GPTQ and AWQ can reduce the error.', 'perplexity on a paragraph · next-token guesses'],
 }
 
 export function mountQuantization(root: HTMLElement, nav: Nav): () => void {
@@ -45,7 +45,7 @@ export function mountQuantization(root: HTMLElement, nav: Nav): () => void {
       formulaHint: '',
       eyebrow: 'Serving · Memory',
       title: 'Quantization',
-      subtitle: 'weights in 8 and 4 bits, on the real GPT-2',
+      subtitle: 'GPT-2 weights at 8 and 4 bits',
       specs: [
         { label: 'model', value: 'GPT-2 small', real: '124M weights', realLabel: '' },
         { label: 'fp32', value: '498 MB' },
@@ -55,7 +55,7 @@ export function mountQuantization(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'Quantization: storing a model’s weights in 8 or 4 bits by rounding them onto a grid with a scale; real GPT-2 weights, activations and results show that int8 is nearly free, int4 needs small groups, and a few large activations make activations hard to quantize.',
+    aria: 'GPT-2 weights are rounded to 8 or 4 bits. The charts compare how the choice of scale affects rounding errors, outliers and next-token predictions.',
     phases: PHASES, learn: 'quantization', tokens: TOKS, compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['round', 10],
     hints: {

@@ -10,7 +10,7 @@ export function mountGlossary(root: HTMLElement, _nav: Nav): () => void {
   // in Chinese, each term shows its English name beside it, and the list is sorted by the Chinese names
   const entries = TERMS.map((e) => ({ en: e.term, x: termText(e.term, e.def, e.match) })).sort((a, b) => a.x.term.localeCompare(b.x.term, lang === 'zh' ? 'zh-CN' : 'en'))
   root.innerHTML = `
-    <header class="head"><div><p class="eyebrow">${t('Reference')}</p><div class="titlebar"><h1>${t('Glossary')}</h1><p class="sub">${t('terms of art, in plain words')}</p></div></div></header>
+    <header class="head"><div><p class="eyebrow">${t('Reference')}</p><div class="titlebar"><h1>${t('Glossary')}</h1><p class="sub">${t('terms used in the diagrams')}</p></div></div></header>
     <div class="start-body glossary">
       <dl>${entries.map(({ en, x }) => `<div id="${slug(en)}"><dt>${rich(x.term)}${x.term !== en ? ` <small lang="en">${rich(en)}</small>` : ''}</dt><dd>${rich(x.def)}</dd></div>`).join('')}</dl>
     </div>`

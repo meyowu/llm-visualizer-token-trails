@@ -54,11 +54,11 @@ export function mountHybrid(root: HTMLElement, nav: Nav): () => void {
   const k3 = modelById('kimi-k3'), g4 = modelById('gemma-4-31b')
   const gWin = g4.attn.kinds.S.window ?? 0, gRun = g4.attn.codes.indexOf('F')
   const CAPS: Record<string, [string, string]> = {
-    wall: [tf('A KV cache holds keys and values for every token in every layer, so it grows with layers × tokens. At {} tokens {} would need {} for one sequence that way; as built it holds {}. Each model here keeps every token in only some of its layers, or in none.',
+    wall: [tf('At {} tokens, {} would need {} for one sequence if every layer cached every key and value. Its actual cache takes {}. The layer diagram shows where it saves space.',
       fmtTokens(k3.context), k3.name, fmtBytes(allFull(k3, k3.context)), fmtBytes(kvBytes(k3, k3.context))), 'cache ∝ layers × tokens'],
-    kinds: [`A full layer keeps every token. A sliding-window layer keeps only the last few. A compressed layer keeps the last few and pools the older ones, several tokens into one entry. A linear layer folds everything into a state of fixed size. Toy sizes: a window of ${TOY_W}, ${TOY_R} tokens per entry.`, 'kept: n · w · w + n / r · fixed'],
+    kinds: [`Full attention keeps every token. A sliding window keeps only recent ones. Compressed attention groups older tokens together, while linear attention updates a fixed-size state. This example uses a window of ${TOY_W} and groups of ${TOY_R} tokens.`, 'kept: n · w · w + n / r · fixed'],
     mix: [tf('One column per layer. No model here uses one kind throughout. {}: {}. {}: {}. {}: {}. {}: {}.', ...MS.flatMap((m) => [m.name, join(patternText(m))])), tf('layers that keep every token: {}', MS.map((m) => `${keepers(m)}/${m.layers}`).join(' · '))],
-    reach: [`A sliding-window layer reads only nearby tokens, but layers stack: each one widens what the last token has heard of by a window, and one full layer reaches everything at once. Toy: ${REACH_N} tokens, a window of ${REACH_W}.`, 'after k window layers: k (w − 1) + 1 tokens'],
+    reach: [`A sliding window limits how far one layer can look back. Stacking layers extends that range. A single full attention layer can reach the entire prefix. This example uses ${REACH_N} tokens and a window of ${REACH_W}.`, 'after k window layers: k (w − 1) + 1 tokens'],
     cache: ['Solid: the cache each model holds for one sequence, in 16-bit, up to its context length. Dashed: the same shapes if every layer kept every token. Window and linear layers go flat; compressed layers climb at a fraction of the slope.', 'Σ layers min(n, window) × per token + blocks, or a state'],
   }
 

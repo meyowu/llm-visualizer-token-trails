@@ -71,7 +71,7 @@ export const CATEGORIES: Category[] = [
       { heading: 'Origin' },
       { name: 'Transformer (2017)', tag: 'encoder–decoder · post-LN · sinusoids', route: 'lineage/transformer-2017', load: () => import('./lineage/transformer2017').then((m) => m.mountTransformer2017) },
       { heading: 'Decoder-only' },
-      { name: 'Model library', tag: 'all 38 models, by family, with their numbers', route: 'models', load: () => import('./library').then((m) => m.mountLibrary) },
+      { name: 'Model library', tag: '38 models by family', route: 'models', load: () => import('./library').then((m) => m.mountLibrary) },
       // each family opens into its models, newest first: one page (MODEL) that draws any of them from its checkpoint
       {
         name: 'LLaMA', tag: 'RoPE · RMSNorm · SwiGLU · GQA', route: 'lineage/llama', load: () => import('./lineage/llama').then((m) => m.mountLlama), viewRoute: MODEL,

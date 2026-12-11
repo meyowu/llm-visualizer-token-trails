@@ -53,7 +53,7 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  fill: [`Everything a model knows during a call is its context: the system prompt, the tool schemas, the question, its own earlier replies and every tool result. Here the agent read the headers of six export scripts; ${toolShare}% of the context at its second call is tool results.`, `${nf(CTX)} tokens · ${nf(TOOLTOK)} of them tool results`],
+  fill: [`The context includes the system prompt, tool definitions, the question, earlier replies and tool results. After the agent reads the headers of six export scripts, those results take up ${toolShare}% of the next call’s context.`, `${nf(CTX)} tokens · ${nf(TOOLTOK)} of them tool results`],
   read: [`The model asked for all six files in its first reply and answered from them in its second. ${wrongNamed.length ? `It named ${wrongNamed.join(', ')} too, whose header never mentions Qwen3-1.7B: a wrong conclusion that now sits in the context like any other text.` : 'Its answer matched the headers.'}`, `${X.steps.length} reads · ${named.length} named`],
   clear: [`Clearing swaps every tool result but the last for a short marker, and the context drops from ${nf(total(X.full))} to ${nf(total(X.cleared))} tokens. Asked about rag-export.ts, whose header was cleared, the model ${X.cleared.reads.length ? 'read it again before answering.' : 'did not read it again, though read_file was still offered: it said the header does not give the answer, which is false.'}`, `${nf(total(X.full))} → ${nf(total(X.cleared))} tokens · ${X.cleared.reads.length} reads again`],
   compact: [`Compaction has the model summarize the run and starts a new context from the summary: ${nf(total(X.compact))} tokens instead of ${nf(total(X.full))}. ${KEPT_WRONG ? 'The summary kept the wrong claim that all six files run Qwen3-1.7B and dropped what rag-export.ts said; ' : 'The summary dropped what rag-export.ts said; '}${X.compact.reads.length ? 'asked the follow-up, the model read the file again.' : 'asked the follow-up, the model said it would check the file and stopped without calling read_file.'}`, `${nf(X.summary.output)}-token summary · ${nf(total(X.compact))} tokens in all`],
@@ -63,7 +63,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountContext(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: `A real run: ${X.model} reads the headers of this site’s export scripts.`,
+      formulaHint: `In this session, ${X.model} read the headers of the scripts that export data for this site.`,
       eyebrow: 'Agents · Context',
       title: 'Context Engineering',
       subtitle: 'what fills a context, and how to make room',

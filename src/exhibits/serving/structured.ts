@@ -59,7 +59,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountStructuredOutput(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'Real runs of GPT-2 small and Qwen3-1.7B, greedy, without and with the mask.',
+      formulaHint: 'GPT-2 small and Qwen3-1.7B used greedy decoding in both runs. Only the mask changed.',
       eyebrow: 'Serving · Decoding',
       title: 'Structured Output',
       subtitle: 'constrained decoding with a JSON schema',

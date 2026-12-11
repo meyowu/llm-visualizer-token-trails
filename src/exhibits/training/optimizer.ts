@@ -116,7 +116,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountOptimizer(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'The loss surface is a toy with two weights; the optimizer arithmetic is real. The schedule and memory figures are real models’.',
+      formulaHint: 'The example uses two weights so we can plot the loss. Each optimizer computes its own updates. Schedule and memory figures come from full-size models.',
       eyebrow: 'Training',
       title: 'Optimizer',
       subtitle: 'SGD, momentum, Adam, AdamW, Muon, and the schedule',

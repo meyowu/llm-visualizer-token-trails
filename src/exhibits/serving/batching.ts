@@ -67,7 +67,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountContinuousBatching(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'The schedules are a toy simulation; step times are estimates on real sizes.',
+      formulaHint: 'The schedules are simulated. Step times are estimates based on model dimensions.',
       eyebrow: 'Serving · Scheduling',
       title: 'Continuous Batching',
       subtitle: 'refilling the batch after every decode step',

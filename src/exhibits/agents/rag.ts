@@ -53,7 +53,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountRag(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: `Real embeddings from ${rag.embedder} and real answers from ${rag.model}, exported offline; the passages are this site’s glossary and legend.`,
+      formulaHint: `The passages come from the English glossary and legend. We recorded the embeddings from ${rag.embedder} and the answers from ${rag.model} offline.`,
       eyebrow: 'Agents · Retrieval',
       title: 'RAG Pipeline',
       subtitle: 'embed → retrieve → read',

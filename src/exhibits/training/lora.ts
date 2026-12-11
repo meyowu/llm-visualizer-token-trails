@@ -15,7 +15,7 @@ import type { Nav } from '../registry'
 const PHASES = [
   { id: 'idea', name: 'Freeze W, learn A · B', short: 'W + AB', dur: 11 },
   { id: 'count', name: 'How few weights train', short: 'Params', dur: 9 },
-  { id: 'train', name: 'A real run', short: 'Train', dur: 11 },
+  { id: 'train', name: 'Fine-tuning GPT-2', short: 'Train', dur: 11 },
   { id: 'rank', name: 'Is a real change low-rank?', short: 'Rank', dur: 11 },
   { id: 'merge', name: 'Merge it, or swap it', short: 'Serve', dur: 8 },
 ]
@@ -42,7 +42,7 @@ const COMPARE: Record<string, [string, string]> = {
 const CAPS: Record<string, [string, string]> = {
   idea: [`Fine-tuning changes a weight matrix by some ΔW. LoRA keeps W frozen and learns ΔW as a product A · B of two thin matrices, with r columns between them. B starts at zero, so training starts from the unchanged model.`, `W′ = W + A · B · rank r`],
   count: [`Here: rank ${R} on the attention input matrix of each of GPT-2’s 12 blocks, ${Lo.run.trainable.toLocaleString('en-US')} trainable weights, ${pct(Lo.run.trainable / Lo.full.trainable)} of the model. Only those need gradients and optimizer state.`, `${Lo.run.trainable.toLocaleString('en-US')} of ${(Lo.full.trainable / 1e6).toFixed(0)}M weights`],
-  train: [`A real run: teach GPT-2 small that things sit “on the moon”, from two sentences. Both LoRA and full fine-tuning drive the loss near zero; LoRA takes more steps. On an unseen sentence, “${Lo.eval} … moon” goes from ${pct(Lo.run.before.eval)} to ${pct(Lo.run.after.eval)}: it learned the pattern, and overdid it.`, `loss ${Lo.run.curve[0].toFixed(2)} → ${Lo.run.curve[Lo.steps].toFixed(2)} (LoRA) · ${Lo.full.curve[Lo.steps].toFixed(2)} (full)`],
+  train: [`Two training sentences end with “on the moon”. Both methods bring loss close to zero, though LoRA takes more steps. Even on an unseen sentence, the probability of “${Lo.eval} … moon” rises from ${pct(Lo.run.before.eval)} to ${pct(Lo.run.after.eval)}.`, `loss ${Lo.run.curve[0].toFixed(2)} → ${Lo.run.curve[Lo.steps].toFixed(2)} (LoRA) · ${Lo.full.curve[Lo.steps].toFixed(2)} (full)`],
   rank: [`LoRA bets that the change a fine-tune needs is low-rank. For this narrow task it is: rank 4 holds ${pct(Lo.full.rank.captured[2])} of the full fine-tune’s change to one matrix. Qwen3’s broad post-training is not: rank 16 holds only ${pct(QD.mats[0].delta.captured[4])} of its change to a query matrix.`, 'narrow tasks: low rank · broad training: not'],
   merge: [`After training, A · B can be added into W once, so the model runs exactly as fast as before. Or the adapters stay separate: one frozen base can serve many small adapters, one per customer or task, swapped per request.`, 'W′ = W + A·B, or many A·B on one W'],
 }
@@ -50,7 +50,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountLora(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'The runs are real (GPT-2 small fine-tuned offline; Qwen3’s weights compared directly); the first picture uses toy numbers.',
+      formulaHint: 'The first diagram uses sample values. The rest use an offline fine-tuning run on GPT-2 small and a direct comparison of Qwen3 weights.',
       eyebrow: 'Training · After pretraining',
       title: 'LoRA',
       subtitle: 'low-rank adapters beside frozen weights',

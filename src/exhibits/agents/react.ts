@@ -45,7 +45,7 @@ const CAPS: Record<string, [string, string]> = {
   prompt: [`The system prompt teaches a format: a Thought, then one Action from a list of tools written in plain text, then an Observation. A worked example shows it once. That is ${L.promptTokens} tokens before the question is even read.`, `${L.promptTokens} prompt tokens · 3 actions · 1 worked example`],
   step: [`${react.model} writes a Thought, then an Action. Naming the action is an ordinary next-token choice: after “Action 1:” it puts ${pct(S[0].choice[0]?.[1] ?? 0)} on “${(S[0].choice[0]?.[0] ?? '').trim()}”.`, 'Thought k: … → Action k: tool[argument]'],
   observe: [`The model never runs anything. The program around it watches the text, stops it where “Observation” would start, reads the action with a regular expression, runs the tool and appends the real result. Then it hands the context back.`, 'stop → parse → run → append → continue'],
-  trace: [`The real run: two lookups, one calculation, then finish[${ANSWER}]. The model chose each action; the program supplied each observation.`, `${S.length} model calls · ${S.filter((s) => s.obs).length} tool results · answer ${ANSWER}`],
+  trace: [`The model makes two lookups and one calculation before writing finish[${ANSWER}]. The program returns the result of each action.`, `${S.length} model calls · ${S.filter((s) => s.obs).length} tool results · answer ${ANSWER}`],
   context: [`Every step adds the model’s text and the tool’s result to the context, which is read again at the next call. Kept in a KV cache between calls, each token is processed once (${kept}). Sent afresh each time, the calls process ${resent}.`, `${kept} tokens with a cache kept · ${resent} re-sent`],
   unstopped: [`Without the stop, the model goes on and writes an Observation itself, a guess in the right format. That is why the loop must cut the text at “Observation” and insert the real result.`, 'the stop string keeps results real'],
 }
@@ -53,7 +53,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountReact(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: `A real run of ${react.model} with a lookup tool and a calculator; the tools’ results are real, and so is every probability shown.`,
+      formulaHint: `${react.model} used a lookup tool and a calculator. The trace includes the tool results and the model’s probabilities.`,
       eyebrow: 'Agents · Loops',
       title: 'ReAct Loop',
       subtitle: 'think → act → observe, until finish',
@@ -65,7 +65,7 @@ export function mountReact(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'The ReAct loop: a model writes a thought and an action, the program stops it, runs the named tool and appends the result, and the model continues until it gives an answer; a real run of Qwen3-1.7B looking up two models and subtracting their layer counts.',
+    aria: 'Qwen3-1.7B looks up the layer counts of two models and subtracts them. After each Thought and Action, the program pauses generation, runs the tool and adds the result as an Observation.',
     phases: PHASES, learn: 'react', tokens: words(['Thought', 'Action', 'Observation']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['trace', 11.5],
     scenes,

@@ -29,9 +29,9 @@ export function mountLibrary(root: HTMLElement, nav: Nav): () => void {
     </tr>`
   const head = `<thead><tr><th scope="col">${t('model')}</th><th scope="col">${t('parameters')}</th><th scope="col">${t('layers')}</th><th scope="col">${t('context')}</th><th scope="col">${t('KV cache at full context')}</th></tr></thead>`
   root.innerHTML = `
-    <header class="head"><div><p class="eyebrow">${t('Architectures')}</p><div class="titlebar"><h1>${t('The model library')}</h1><p class="sub">${esc(tf('{} open language models, {}–{}, read from their own checkpoints', MODELS.length, Math.min(...MODELS.map((m) => +m.released.slice(0, 4))), Math.max(...MODELS.map((m) => +m.released.slice(0, 4)))))}</p></div></div></header>
+    <header class="head"><div><p class="eyebrow">${t('Architectures')}</p><div class="titlebar"><h1>${t('The model library')}</h1><p class="sub">${esc(tf('{} open language models released between {} and {}', MODELS.length, Math.min(...MODELS.map((m) => +m.released.slice(0, 4))), Math.max(...MODELS.map((m) => +m.released.slice(0, 4)))))}</p></div></div></header>
     <div class="start-body library">
-      <p class="lib-lead">${t('Each model opens on a page of its own: its layers, attention heads, experts, where the parameters are and the KV cache as the context grows, alone or diffed with any other model here. Parameters are counted from the checkpoint’s tensor shapes; the cache is for one sequence in 16-bit.')}</p>
+      <p class="lib-lead">${t('Select a model to inspect its layers or compare it with another model. Parameter counts come from the shapes of the tensors in each checkpoint. The KV cache estimate assumes one sequence at 16-bit precision.')}</p>
       ${families().map(([family, ms]) => `<section><h2>${esc(family)}</h2><div class="lib-scroll"><table>${head}<tbody>${ms.map(([id]) => row(modelById(id))).join('')}</tbody></table></div></section>`).join('')}
     </div>`
   root.querySelectorAll<HTMLAnchorElement>('a[data-go]').forEach((a) => a.addEventListener('click', (e) => {

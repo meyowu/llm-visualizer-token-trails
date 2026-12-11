@@ -67,7 +67,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountPagedAttention(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'The memory and block tables are a toy simulation; step through with the timeline.',
+      formulaHint: 'Use the timeline to step through a simulation of memory allocation and block tables.',
       eyebrow: 'Serving · Memory',
       title: 'PagedAttention',
       subtitle: 'the KV cache in blocks, as in vLLM',

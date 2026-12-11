@@ -30,12 +30,12 @@ export function mountStart(root: HTMLElement, nav: Nav): () => void {
     <header class="head">
       <div>
         <p class="eyebrow">${t(`Start here`)}</p>
-        <div class="titlebar"><h1>${t(`A language model predicts the next token`)}</h1><p class="sub">${t(`and nothing else`)}</p></div>
+        <div class="titlebar"><h1>${t(`How does GPT-2 predict the next token?`)}</h1><p class="sub">${t(`GPT-2 small · 124M parameters`)}</p></div>
       </div>
     </header>
     <div class="start-body">
       <section class="st-demo" aria-labelledby="st-demo-h">
-        <h2 id="st-demo-h">${t(`Try it: what comes next?`)}</h2>
+        <h2 id="st-demo-h">${t(`What comes next?`)}</h2>
         <div class="st-prompt"></div>
         <p class="st-text"></p>
         <ol class="st-bars" aria-label="${t(`Most likely next tokens`)}"></ol>
@@ -43,14 +43,14 @@ export function mountStart(root: HTMLElement, nav: Nav): () => void {
       </section>
       <section class="st-what">
         <h2>${t(`What is a Transformer?`)}</h2>
-        <p>${t(`The model on this site is <b>GPT-2 small</b> (OpenAI, 2019, 124M parameters), a Transformer. It cuts text into tokens, turns each token into a vector of 768 numbers, and passes the vectors through 12 blocks. In each block, <b>attention</b> lets every token read from the tokens before it, and an <b>MLP</b> then works on each token alone. The last token's vector is finally turned into a probability for every possible next token.`)}</p>
-        <p>${t(`<b>Decoder-only</b> means it reads left to right: a token never sees the ones after it. Generating text is just this, repeated: pick a token, append it, run again. LLaMA and most chat models keep the same design with a few changes (see Architectures).`)}</p>
+        <p>${t(`<b>GPT-2 small</b> (OpenAI, 2019) is a Transformer. It splits text into tokens and gives each one a vector of 768 numbers. The vectors pass through 12 blocks. In each block, <b>attention</b> combines information from the current and earlier positions. An <b>MLP</b> then processes each position separately.`)}</p>
+        <p>${t(`GPT-2 uses a <b>decoder-only</b> architecture with a causal mask, so each position can only see text up to that point. The final vector at the last position gives a probability for each possible next token. To keep writing, pick one, add it to the text and predict again.`)}</p>
       </section>
       <section class="st-scale">
-        <h2>${t(`Where the 124M numbers live`)}</h2>
+        <h2>${t(`Where are the 124M parameters?`)}</h2>
         <div class="st-bar" role="img" aria-label="${t(`GPT-2 small parameters: MLPs 56.7 million, token embeddings 38.6 million, attention 28.3 million, positions 0.8 million, LayerNorms 0.04 million`)}"></div>
         <ul class="st-bar-key"></ul>
-        <p>${t(`Running it costs about 2 floating-point operations per weight per token, roughly 250M FLOPs for each new token, plus attention’s share, which grows with the context. Bigger models keep the same parts, only wider and deeper: GPT-2 XL has 1.5B weights, LLaMA 3 has 8B and 70B.`)}</p>
+        <p>${t(`GPT-2 small uses roughly 2 floating-point operations per weight for each new token. That adds up to about 250M FLOPs. Attention also has to compare the new token with earlier ones, so longer prompts cost more.`)}</p>
       </section>
       <section class="st-path" aria-labelledby="st-path-h">
         <h2 id="st-path-h">${t(`The path`)}</h2>
@@ -60,15 +60,15 @@ export function mountStart(root: HTMLElement, nav: Nav): () => void {
       <section class="st-read">
         <h2>${t(`How to read the pictures`)}</h2>
         ${legendList()}
-        <p class="st-keys">${t(`<kbd>Space</kbd> play or pause · <kbd>←</kbd> <kbd>→</kbd> previous or next step. Each step pauses at its end so there is time to read; switch to <b>Auto</b> in the controls to play straight through.`)}</p>
+        <p class="st-keys">${t(`<kbd>Space</kbd> plays or pauses. Use <kbd>←</kbd> and <kbd>→</kbd> to change steps. The animation pauses after each step unless you select <b>Auto</b>.`)}</p>
       </section>
       <section class="st-train">
         <h2>${t(`Where do the numbers come from?`)}</h2>
-        <p>${t(`Every weight (124M of them) was set by <b>training</b>: GPT-2 read about 40 GB of web text, predicted each next token, and after every batch nudged all its weights so the actual next token got a little more probability. Nothing in the model was written by hand. Even the tokenizer was learned, by counting which pairs of symbols appear together most often. The Next-token loss page shows the signal it learns from.`)}</p>
+        <p>${t(`Every weight in GPT-2 comes from <b>training</b> on about 40 GB of web text. The model predicted the next token at each position. After each batch, the optimizer adjusted the weights to reduce the loss described on the Next-token loss page. The tokenizer learned its merge rules separately by counting adjacent pairs of symbols.`)}</p>
       </section>
       <section class="st-real">
-        <h2>${t(`Real or toy?`)}</h2>
-        <p>${t(`The Forward pass and Unembed pages show the numbers of a real GPT-2 small run, computed offline. The detail views that animate every matrix product use a toy model (8 numbers per token instead of 768) so each cell fits on screen; they say <code>shown: toy</code> and give GPT-2's real sizes alongside.`)}</p>
+        <h2>${t(`Which numbers come from GPT-2?`)}</h2>
+        <p>${t(`Forward pass and Unembed use results recorded from GPT-2 small. For the cell-by-cell matrix animations, we use a smaller example with 8 numbers per token instead of 768. Look for <code>shown: toy</code> next to GPT-2’s dimensions.`)}</p>
       </section>
     </div>`
 
@@ -80,7 +80,7 @@ export function mountStart(root: HTMLElement, nav: Nav): () => void {
     q('.st-text').innerHTML = `${escape(PRESETS[k].text)}<span class="caret"></span>`
     q('.st-bars').innerHTML = d.rows.map((r) => `
       <li><span class="tok">${tokHtml(r.text)}</span><span class="bar"><i style="width:${((r.p / max) * 100).toFixed(1)}%"></i></span><span class="p">${(r.p * 100).toFixed(1)}%</span></li>`).join('')
-    q('.st-note').innerHTML = rich(t(`…and ${d.restCount.toLocaleString('en-US')} other tokens share the remaining ${(d.rest * 100).toFixed(0)}%. Real GPT-2 small output; Ġ marks a leading space.`))
+    q('.st-note').innerHTML = rich(t(`The other ${d.restCount.toLocaleString('en-US')} tokens share the remaining ${(d.rest * 100).toFixed(0)}%. In GPT-2’s output, Ġ marks a leading space.`))
   }
   toggle(q('.st-prompt'), 'Prompt', PRESETS.map((p) => PROMPT_LABELS[p.key] ?? p.text), 0, (i) => { k = i; demo() })
   demo()

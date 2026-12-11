@@ -89,7 +89,7 @@ export function mountBpeTrain(root: HTMLElement, nav: Nav): () => void {
   loadGpt2()
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'BPE is trained for real, in your browser, on this site’s glossary; GPT-2’s merges are its real ones.',
+      formulaHint: 'Your browser learns BPE merges from the glossary. Compare them with the rules from GPT-2’s tokenizer.',
       eyebrow: 'Training',
       title: 'Learning the tokenizer',
       subtitle: 'byte-pair encoding: count pairs, merge, repeat',

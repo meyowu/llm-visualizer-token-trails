@@ -320,7 +320,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   bert: {
-    refs: [["Devlin et al. 2018, BERT: Pre-training of Deep Bidirectional Transformers", "https://arxiv.org/abs/1810.04805"], ["Clark et al. 2019, What Does BERT Look At?", "https://arxiv.org/abs/1906.04341"], ["google-bert/bert-base-uncased, the weights behind the real numbers", "https://huggingface.co/google-bert/bert-base-uncased"]],
+    refs: [["Devlin et al. 2018, BERT: Pre-training of Deep Bidirectional Transformers", "https://arxiv.org/abs/1810.04805"], ["Clark et al. 2019, What Does BERT Look At?", "https://arxiv.org/abs/1906.04341"], ["google-bert/bert-base-uncased model weights", "https://huggingface.co/google-bert/bert-base-uncased"]],
     code: {
       lines: [
         '# BERT: GPT-2 small\'s shape, no causal mask, LayerNorm after each add',
@@ -347,7 +347,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   t5: {
-    refs: [["Raffel et al. 2019, Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer (T5)", "https://arxiv.org/abs/1910.10683"], ["Shaw et al. 2018, Self-Attention with Relative Position Representations", "https://arxiv.org/abs/1803.02155"], ["google-t5/t5-small, the weights behind the real numbers", "https://huggingface.co/google-t5/t5-small"]],
+    refs: [["Raffel et al. 2019, Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer (T5)", "https://arxiv.org/abs/1910.10683"], ["Shaw et al. 2018, Self-Attention with Relative Position Representations", "https://arxiv.org/abs/1803.02155"], ["google-t5/t5-small model weights", "https://huggingface.co/google-t5/t5-small"]],
     code: {
       lines: [
         '# every task is a string in and a string out',
@@ -376,7 +376,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   vit: {
-    refs: [["Dosovitskiy et al. 2020, An Image is Worth 16x16 Words (ViT)", "https://arxiv.org/abs/2010.11929"], ["google/vit-base-patch16-224, the weights behind the real numbers", "https://huggingface.co/google/vit-base-patch16-224"]],
+    refs: [["Dosovitskiy et al. 2020, An Image is Worth 16x16 Words (ViT)", "https://arxiv.org/abs/2010.11929"], ["google/vit-base-patch16-224 model weights", "https://huggingface.co/google/vit-base-patch16-224"]],
     code: {
       lines: [
         '# ViT: an image becomes a sequence of patch tokens',
@@ -401,7 +401,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   clip: {
-    refs: [["Radford et al. 2021, Learning Transferable Visual Models From Natural Language Supervision (CLIP)", "https://arxiv.org/abs/2103.00020"], ["Liang et al. 2022, Mind the Gap: the modality gap in contrastive models", "https://arxiv.org/abs/2203.02053"], ["openai/clip-vit-base-patch32, the weights behind the real numbers", "https://huggingface.co/openai/clip-vit-base-patch32"]],
+    refs: [["Radford et al. 2021, Learning Transferable Visual Models From Natural Language Supervision (CLIP)", "https://arxiv.org/abs/2103.00020"], ["Liang et al. 2022, Mind the Gap: the modality gap in contrastive models", "https://arxiv.org/abs/2203.02053"], ["openai/clip-vit-base-patch32 model weights", "https://huggingface.co/openai/clip-vit-base-patch32"]],
     code: {
       lines: [
         '# two encoders, one shared space',
@@ -428,7 +428,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   dit: {
-    refs: [["Peebles & Xie 2022, Scalable Diffusion Models with Transformers (DiT)", "https://arxiv.org/abs/2212.09748"], ["Ho et al. 2020, Denoising Diffusion Probabilistic Models", "https://arxiv.org/abs/2006.11239"], ["Ho & Salimans 2022, Classifier-Free Diffusion Guidance", "https://arxiv.org/abs/2207.12598"], ["facebook/DiT-XL-2-256, the weights behind the real numbers", "https://huggingface.co/facebook/DiT-XL-2-256"]],
+    refs: [["Peebles & Xie 2022, Scalable Diffusion Models with Transformers (DiT)", "https://arxiv.org/abs/2212.09748"], ["Ho et al. 2020, Denoising Diffusion Probabilistic Models", "https://arxiv.org/abs/2006.11239"], ["Ho & Salimans 2022, Classifier-Free Diffusion Guidance", "https://arxiv.org/abs/2207.12598"], ["facebook/DiT-XL-2-256 model weights", "https://huggingface.co/facebook/DiT-XL-2-256"]],
     code: {
       lines: [
         '# the DiT block: the timestep and class set LayerNorm\'s scale and shift, and a gate',
@@ -455,7 +455,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   mamba: {
-    refs: [["Gu & Dao 2023, Mamba: Linear-Time Sequence Modeling with Selective State Spaces", "https://arxiv.org/abs/2312.00752"], ["Gu et al. 2021, Efficiently Modeling Long Sequences with Structured State Spaces (S4)", "https://arxiv.org/abs/2111.00396"], ["state-spaces/mamba-130m-hf, the weights behind the real numbers", "https://huggingface.co/state-spaces/mamba-130m-hf"]],
+    refs: [["Gu & Dao 2023, Mamba: Linear-Time Sequence Modeling with Selective State Spaces", "https://arxiv.org/abs/2312.00752"], ["Gu et al. 2021, Efficiently Modeling Long Sequences with Structured State Spaces (S4)", "https://arxiv.org/abs/2111.00396"], ["state-spaces/mamba-130m-hf model weights", "https://huggingface.co/state-spaces/mamba-130m-hf"]],
     code: {
       lines: [
         '# the Mamba block: one mixer where GPT-2 has attention and an MLP',
@@ -719,7 +719,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   speculative: {
-    refs: [["Leviathan et al. 2022, Fast Inference from Transformers via Speculative Decoding", "https://arxiv.org/abs/2211.17192"], ["Chen et al. 2023, Accelerating Large Language Model Decoding with Speculative Sampling", "https://arxiv.org/abs/2302.01318"], ["distilbert/distilgpt2, the draft model in the real run", "https://huggingface.co/distilbert/distilgpt2"]],
+    refs: [["Leviathan et al. 2022, Fast Inference from Transformers via Speculative Decoding", "https://arxiv.org/abs/2211.17192"], ["Chen et al. 2023, Accelerating Large Language Model Decoding with Speculative Sampling", "https://arxiv.org/abs/2302.01318"], ["distilbert/distilgpt2, the draft model", "https://huggingface.co/distilbert/distilgpt2"]],
     code: {
       lines: [
         '# one round of greedy speculative decoding',
@@ -988,7 +988,7 @@ const LEARN: Record<string, Learn> = {
       { phase: 'compact', q: 'After compaction, how can the agent get back a detail the summary left out?', options: ['Read the file again with a tool', 'It is still in the model’s memory', 'The summary keeps every detail', 'It cannot'], answer: 0, why: 'The summary replaces the old context. What it dropped can only come back through another tool call.' },
     ],
     recap: [
-      'A model’s context is all it knows during a call; here 77% of it was tool results.',
+      'In this example, tool results took up 77% of the context on the second call.',
       'Clearing old tool results keeps the model’s own turns but drops what the tools said.',
       'Compaction replaces the context with the model’s summary; whatever the summary leaves out has to be read again.',
       'Making room only helps if the agent reads back what it threw away; here it did not: after clearing it answered wrong, and after compaction it stopped without an answer.',

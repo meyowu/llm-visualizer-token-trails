@@ -68,7 +68,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountMcp(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: `A real run: ${M.model} calls the tools and loads the skill; the servers and skills are written for this page.`,
+      formulaHint: `${M.model} called the tools and loaded the skill using servers and skills built for this example.`,
       eyebrow: 'Agents · Tools',
       title: 'MCP & Skills',
       subtitle: 'tools from servers, instructions on demand',

@@ -53,7 +53,7 @@ export function mountTextDiffusion(root: HTMLElement, nav: Nav): () => void {
     train: [tf('Training hides a random share of a text’s tokens and asks for all of them at once, from both sides. Here the trained model guesses a real sentence: with {} hidden it gets {} of {} right, with {} hidden {} of {}.', pct(c25.rate), right(c25), c25.out.length, pct(c85.rate), right(c85), c85.out.length), 'loss: −log p per hidden token, × 1 / t'],
     step: [tf('Every pass gives a distribution at every masked position. Going from t = {} to {}, each masked token is unmasked with probability {}: it is sampled from its distribution and never changed again. Step {} of {} of the run is shown.', MID.t.toFixed(2), MID.s.toFixed(2), pct((MID.t - MID.s) / MID.t), D.attn.frame + 1, T), 'P(unmask) = (t − s) / t'],
     attn: [tf('GPT-2 masks attention so a token sees only what is to its left. This model has no such mask: every position reads both sides, masked or not. Real attention of layer {} of {}, averaged over its {} heads, on the input of that step.', D.attn.layer, D.model.layers, D.model.heads), tf('{} × {} weights, every row sums to 1', L, L)],
-    steps: [tf('Fewer steps mean more tokens per step, each chosen without seeing the others chosen with it. From {} to {} steps the median perplexity under {} falls from {} to {}; at {} steps it is {}, no better. Low is not the same as good: the many-step samples here repeat words, which GPT-2 finds likely. Every pass recomputes all positions; GPT-2’s passes reuse a KV cache.', lo.steps, best.steps, SCORER, Math.round(median(lo.ppl)).toLocaleString('en-US'), Math.round(median(best.ppl)).toLocaleString('en-US'), hi.steps, Math.round(median(hi.ppl)).toLocaleString('en-US')), 'tokens per step ≈ length / steps'],
+    steps: [tf('With fewer steps, MDLM fills more blanks at once, so those choices cannot influence each other. From {} to {} steps, median perplexity under {} drops from {} to {}. At {} steps it reaches {}. Repeating words can also lower perplexity because GPT-2 finds them predictable.', lo.steps, best.steps, SCORER, Math.round(median(lo.ppl)).toLocaleString('en-US'), Math.round(median(best.ppl)).toLocaleString('en-US'), hi.steps, Math.round(median(hi.ppl)).toLocaleString('en-US')), 'tokens per step ≈ length / steps'],
   }
 
   return mountExhibit(root, nav, {
@@ -71,7 +71,7 @@ export function mountTextDiffusion(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 500],
-    aria: 'A masked diffusion language model run for real next to GPT-2: a sampling run from all masks to text, guesses on a real sentence at three masking rates, one sampler step with the model’s distributions, attention without a causal mask, and sample quality against the number of steps.',
+    aria: 'GPT-2 writes from left to right. MDLM starts with a row of masks and fills several positions at once. The diagrams compare its predictions at three masking rates and show how the number of sampling steps affects the text.',
     phases: PHASES, learn: 'textdiffusion', tokens: words([]), compare: COMPARE, caps: CAPS,
     still: ['order', 10],
     hints: {

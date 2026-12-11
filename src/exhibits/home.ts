@@ -53,7 +53,7 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
       <div class="home-mark" aria-hidden="true"></div>
       <div class="home-title" aria-hidden="true">Token Trails</div>
       <p class="home-tag">${t('Follow the tokens through AI systems')}</p>
-      <p class="home-line">${t('That is all a language model does: split the text into tokens, mix them through its layers, pick the next one, and go again. This site follows those tokens, with the numbers of real models.')}</p>
+      <p class="home-line">${t('What comes after “The cat sat on the”? Compare GPT-2’s top guesses and trace their probabilities back through the model.')}</p>
       <div class="home-go">
         <a class="st-go home-start" href="${routeHref('start')}">${t('Start the tour →')}</a>
         ${resume ? `<a class="st-go st-resume home-resume" href="${routeHref(resume.route, `phase=${resume.phase}`)}">${t('Resume')}: ${t(pageName(resume.route) ?? resume.route.split('/').pop() ?? '')} ›</a>` : ''}
@@ -78,7 +78,7 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
   const by = document.querySelector('.byline')
   if (by) q('.home-credit').appendChild(by.cloneNode(true))
 
-  const stage = new Stage(q('.home-stage'), 320, 420, 'A prompt splits into tokens; their lanes run through GPT-2’s 12 blocks and mix their colours by the real attention of the run; the last lane becomes the real next-token probabilities, and the most likely token is appended.')
+  const stage = new Stage(q('.home-stage'), 320, 420, 'Each coloured lane follows a token through GPT-2’s 12 blocks. Colours blend according to attention weights. The bars show next-token probabilities, and the animation adds the most likely token to the prompt.')
   const ctx = stage.ctx
 
   // the real run: GPT-2 small on "The cat sat on the"

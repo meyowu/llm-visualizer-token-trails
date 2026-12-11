@@ -8,7 +8,7 @@ export const ui: Record<string, string> = {
   'Theme: light. Click to change.': '主题：浅色。点击切换。',
   'Theme: dark. Click to change.': '主题：深色。点击切换。',
   'Skip to the exhibit': '跳到正文',
-  'Follow the tokens through AI systems': '跟着词元，走遍 AI 系统',
+  'Follow the tokens through AI systems': '跟着词元看 AI 如何工作',
   '<kbd>Space</kbd> play / pause · <kbd>←</kbd> <kbd>→</kbd> step through phases': '<kbd>Space</kbd> 播放 / 暂停 · <kbd>←</kbd> <kbd>→</kbd> 逐步切换',
   'Click a part marked ↗ on the canvas to open its details.': '点击画布上标有 ↗ 的部分，打开它的详解页。',
   '▭ Present': '▭ 演示模式',
@@ -22,7 +22,7 @@ export const ui: Record<string, string> = {
   'Close': '关闭',
   'Open the menu': '打开菜单',
   'Close the menu': '关闭菜单',
-  'There is no page at {}. Here is the start of the tour.': '{0} 这个页面不存在，这里是导览的起点。',
+  'There is no page at {}. Here is the start of the tour.': '找不到页面 {0}。可以从这里开始浏览。',
   '{} of {} live': '已上线 {0} / {1}',
   'soon': '即将上线',
   '(coming soon)': '（即将上线）',
@@ -59,7 +59,7 @@ export const ui: Record<string, string> = {
   'Foundations': '基础',
   'dot product · matmul · softmax': '点积 · 矩阵乘法 · softmax',
   'Glossary': '术语表',
-  'terms in plain words': '用大白话解释术语',
+  'terms in plain words': '术语简释',
   'Inside the model': '模型内部',
   'Architectures': '架构演进',
   'Training': '训练',
@@ -175,17 +175,17 @@ export const ui: Record<string, string> = {
   'Related': '相关',
   'Prompt': '提示词',
   'shown': '图中数值',
-  'toy': '玩具规模',
-  'real GPT-2': '真实 GPT-2',
-  'toy scale': '玩具规模',
+  'toy': '简化示例',
+  'real GPT-2': 'GPT-2 实测',
+  'toy scale': '简化示例',
 
   // the legend
-  'Each position keeps its own colour on every page (colour means position, not word; after seven positions the colours repeat).': '每个位置在所有页面上颜色固定（颜色代表位置，不代表词；超过七个位置后颜色循环）。',
-  'A lane is one token’s vector flowing through the model; its colour blends as it takes in other tokens.': '一条“车道”代表一个词元的向量流过模型；吸收其他词元的信息时，颜色随之混合。',
-  'A glass plate is a layer the lanes pass through.': '一块玻璃板代表车道穿过的一层。',
+  'Colours mark token positions and repeat every seven positions. The same position keeps its colour across pages.': '颜色表示词元的位置，每七个位置循环一次。切换页面后，同一位置的颜色不变。',
+  'Each lane tracks one token’s vector. Its colour changes as attention brings in information from other tokens.': '每条轨道对应一个词元的向量。注意力从其他词元汇集信息时，轨道的颜色也会随之变化。',
+  'Each glass plate represents one layer of the model.': '每块玻璃板代表模型中的一层。',
   'In a matrix, a filled cell is positive, an outlined cell is negative, and a hatched cell is masked out. In the Serving pictures of memory, hatching marks space that is reserved but empty.': '在矩阵中，实心格为正，空心格为负，斜线格表示被掩码遮住。在“推理服务”的内存示意图中，斜线表示已预留但空着的空间。',
-  'In a matrix product C = A · B, row i of A (left) meets column j of B (above) at cell (i, j) of C. The drawings fill cells one at a time so you can follow them; the hardware computes every cell at once.': '在矩阵乘积 C = A · B 中，A 的第 i 行（左侧）与 B 的第 j 列（上方）在 C 的 (i, j) 格相遇。图中一格一格地填，是为了方便跟上；硬件其实同时算出所有格。',
-  '⊕ adds a layer’s output back onto the lane (the residual stream).': '⊕ 把一层的输出加回车道上（即残差流）。',
+  'In C = A · B, cell (i, j) is the dot product of row i of A and column j of B. The animation fills one cell at a time. A GPU computes many in parallel.': '在 C = A · B 中，C 的第 (i, j) 格是 A 的第 i 行与 B 的第 j 列的点积。动画逐格演示，GPU 可以同时计算很多格。',
+  '⊕ adds the layer’s output back to the residual stream.': '⊕ 表示把这一层的输出加回残差流。',
   'Parts marked ↗ open a detail view. Hover or tap any matrix cell to see its formula; click to pin it.': '标有 ↗ 的部分可以打开详解页。悬停或轻点任意矩阵格，查看公式；点击可固定。',
 
   // canvas words shared by many pages
@@ -255,19 +255,19 @@ export const ui: Record<string, string> = {
   'pass {}': '第 {0} 轮',
 
   // the start page
-  'A language model predicts the next token': '语言模型只做一件事：预测下一个词元',
-  'and nothing else': '仅此而已',
-  'Try it: what comes next?': '试一试：接下来是什么？',
+  'How does GPT-2 predict the next token?': 'GPT-2 怎样预测下一个词元？',
+  'GPT-2 small · 124M parameters': 'GPT-2 small · 1.24 亿参数',
+  'What comes next?': '接下来会是什么？',
   'Most likely next tokens': '最可能的下一个词元',
   'What is a Transformer?': 'Transformer 是什么？',
-  'The model on this site is <b>GPT-2 small</b> (OpenAI, {}, 124M parameters), a Transformer. It cuts text into tokens, turns each token into a vector of {} numbers, and passes the vectors through {} blocks. In each block, <b>attention</b> lets every token read from the tokens before it, and an <b>MLP</b> then works on each token alone. The last token\'s vector is finally turned into a probability for every possible next token.':
-    '本站用的模型是 <b>GPT-2 small</b>（OpenAI，{0} 年，1.24 亿参数），属于 Transformer。它先把文本切成词元，把每个词元变成 {1} 个数组成的向量，再让这些向量依次穿过 {2} 个块。每个块里，<b>注意力</b>让每个词元读取之前的词元，随后 <b>MLP</b> 再单独处理每个词元。最后一个词元的向量转换成概率，每个可能的下一个词元各有一个。',
-  '<b>Decoder-only</b> means it reads left to right: a token never sees the ones after it. Generating text is just this, repeated: pick a token, append it, run again. LLaMA and most chat models keep the same design with a few changes (see Architectures).':
-    '<b>仅解码器</b>是指从左往右读：一个词元看不到后面的词元。生成文本就是不断重复同一件事：选出一个词元，接到末尾，再跑一遍。LLaMA 和大多数对话模型沿用了这套设计，只做了少量改动（见“架构演进”）。',
-  'Where the 124M numbers live': '1.24 亿个参数都在哪里',
+  '<b>GPT-2 small</b> (OpenAI, {}) is a Transformer. It splits text into tokens and gives each one a vector of {} numbers. The vectors pass through {} blocks. In each block, <b>attention</b> combines information from the current and earlier positions. An <b>MLP</b> then processes each position separately.':
+    '<b>GPT-2 small</b>（OpenAI，{0} 年）是一种 Transformer。它先把文本切成词元，每个词元用一个 {1} 维向量表示。这些向量依次经过 {2} 个块。在每个块里，<b>注意力</b>汇集当前位置和前面各位置的信息，随后 <b>MLP</b> 单独处理每个位置。',
+  'GPT-2 uses a <b>decoder-only</b> architecture with a causal mask, so each position can only see text up to that point. The final vector at the last position gives a probability for each possible next token. To keep writing, pick one, add it to the text and predict again.':
+    'GPT-2 采用<b>仅解码器</b>架构，用因果掩码遮住后面的词元。模型根据最后一个位置的输出向量，算出每个候选词元的概率。选出一个词元接到末尾，就可以继续预测下一个。',
+  'Where are the 124M parameters?': '这 1.24 亿个参数分布在哪里？',
   'GPT-2 small parameters: MLPs {} million, token embeddings {} million, attention {} million, positions {} million, LayerNorms {} million': 'GPT-2 small 的参数：MLP {0} 百万，词元嵌入 {1} 百万，注意力 {2} 百万，位置 {3} 百万，LayerNorm {4} 百万',
-  'Running it costs about {} floating-point operations per weight per token, roughly 250M FLOPs for each new token, plus attention’s share, which grows with the context. Bigger models keep the same parts, only wider and deeper: GPT-2 XL has 1.5B weights, LLaMA {} has 8B and 70B.':
-    '运行时，每个词元在每个权重上大约要做 {0} 次浮点运算，每生成一个新词元约 2.5 亿 FLOPs，另加注意力的那一份，这一份随上下文增长。更大的模型部件相同，只是更宽、更深：GPT-2 XL 有 15 亿个权重，LLaMA {1} 有 80 亿和 700 亿两种。',
+  'GPT-2 small uses roughly {} floating-point operations per weight for each new token. That adds up to about 250M FLOPs. Attention also has to compare the new token with earlier ones, so longer prompts cost more.':
+    '粗略估算，GPT-2 small 每生成一个词元，每个权重要做 {0} 次浮点运算，合计约 2.5 亿次。此外，注意力还要把新词元与前面的词元逐一比较，所以提示词越长，计算量就越大。',
   'MLPs, {} × 4.72M': 'MLP，{0} × 4.72M',
   'token embeddings W_E (also the output)': '词元嵌入 W_E（同时用于输出）',
   'attention, {} × 2.36M': '注意力，{0} × 2.36M',
@@ -275,15 +275,15 @@ export const ui: Record<string, string> = {
   'LayerNorms': 'LayerNorm',
   'The path': '学习路径',
   'Start the tour →': '开始导览 →',
-  '<kbd>Space</kbd> play or pause · <kbd>←</kbd> <kbd>→</kbd> previous or next step. Each step pauses at its end so there is time to read; switch to <b>Auto</b> in the controls to play straight through.':
-    '<kbd>Space</kbd> 播放或暂停 · <kbd>←</kbd> <kbd>→</kbd> 上一步或下一步。每一步结束时都会暂停，留出阅读时间；在控制栏切换到<b>自动</b>即可连续播放。',
+  '<kbd>Space</kbd> plays or pauses. Use <kbd>←</kbd> and <kbd>→</kbd> to change steps. The animation pauses after each step unless you select <b>Auto</b>.':
+    '按 <kbd>Space</kbd> 播放或暂停，用 <kbd>←</kbd> 和 <kbd>→</kbd> 切换步骤。动画默认每步暂停，选择<b>自动</b>可连续播放。',
   'Where do the numbers come from?': '这些数字从哪里来？',
-  'Every weight (124M of them) was set by <b>training</b>: GPT-2 read about {} GB of web text, predicted each next token, and after every batch nudged all its weights so the actual next token got a little more probability. Nothing in the model was written by hand. Even the tokenizer was learned, by counting which pairs of symbols appear together most often. The Next-token loss page shows the signal it learns from.':
-    '每一个权重（共 1.24 亿个）都是<b>训练</b>出来的：GPT-2 读了约 {0} GB 的网页文本，逐个预测下一个词元，每过一个批次就把全部权重微微调整，让真实的下一个词元概率高一点。模型里没有一处是手写的，连分词器也是学出来的，靠的是统计哪些符号对最常相邻出现。学习所依据的信号见“下一词元损失”一页。',
-  'Real or toy?': '真实还是玩具？',
-  'The Forward pass and Unembed pages show the numbers of a real GPT-2 small run, computed offline. The detail views that animate every matrix product use a toy model ({} numbers per token instead of {}) so each cell fits on screen; they say <code>shown: toy</code> and give GPT-2\'s real sizes alongside.':
-    '“前向传播”和“反嵌入”页展示的是 GPT-2 small 一次真实运行的数值，事先离线算好。逐格演示矩阵乘法的详解页使用玩具模型（每个词元 {0} 个数，而不是 {1} 个），这样每一格都放得下。这些页会标明<code>图中数值：玩具规模</code>，并在旁边给出 GPT-2 的真实尺寸。',
-  '…and {} other tokens share the remaining {}. Real GPT-2 small output; Ġ marks a leading space.': '……其余 {0} 个词元分掉剩下的 {1}。这是 GPT-2 small 的真实输出，Ġ 表示开头的空格。',
+  'Every weight in GPT-2 comes from <b>training</b> on about {} GB of web text. The model predicted the next token at each position. After each batch, the optimizer adjusted the weights to reduce the loss described on the Next-token loss page. The tokenizer learned its merge rules separately by counting adjacent pairs of symbols.':
+    'GPT-2 用约 {0} GB 的网页文本<b>训练</b>出这些权重。模型在每个位置预测下一个词元。每处理完一批文本，优化器就调整权重，目标是降低损失。具体算法见「下一词元损失」。分词器单独训练，根据相邻符号对的出现次数学习合并规则。',
+  'Which numbers come from GPT-2?': '哪些数值来自 GPT-2？',
+  'Forward pass and Unembed use results recorded from GPT-2 small. For the cell-by-cell matrix animations, we use a smaller example with {} numbers per token instead of {}. Look for <code>shown: toy</code> next to GPT-2’s dimensions.':
+    '「前向传播」和「反嵌入」用的是预先记录的 GPT-2 small 运行结果。为了在屏幕上逐格演示矩阵乘法，我们用 {0} 维向量代替原来的 {1} 维向量。页面会标明<code>图中数值：简化示例</code>，旁边列出 GPT-2 的实际维度。',
+  'The other {} tokens share the remaining {}. In GPT-2’s output, Ġ marks a leading space.': '其余 {0} 个词元的概率合计为 {1}。GPT-2 输出中的 Ġ 表示开头的空格。',
   'prep': '预备',
   'map': '地图',
   'then': '然后',
@@ -304,11 +304,11 @@ export const ui: Record<string, string> = {
 
   // the opening animation
   'Skip ›': '跳过 ›',
-  'attention mixes the lanes': '注意力让各条车道相互混合',
-  'That is all a language model does: split the text into tokens, mix them through its layers, pick the next one, and go again. This site follows those tokens, with the numbers of real models.':
-    '语言模型做的就是这些：把文本切成词元，让词元穿过一层层网络相互混合，挑出下一个词元，然后再来一遍。本站跟着这些词元走，用的是真实模型的数值。',
-  'A prompt splits into tokens; their lanes run through GPT-2’s {} blocks and mix their colours by the real attention of the run; the last lane becomes the real next-token probabilities, and the most likely token is appended.':
-    '一句提示词切成词元，各自的车道穿过 GPT-2 的 {0} 个块，按这次运行的真实注意力混合颜色。最后一条车道变成真实的下一词元概率，最可能的词元接到句尾。',
+  'attention mixes the lanes': '注意力汇集各词元的信息',
+  'What comes after {}? Compare GPT-2’s top guesses and trace their probabilities back through the model.':
+    '{0} 后面，你会接什么？对照 GPT-2 给出的候选词元，逐层看看这些概率是怎么算出来的。',
+  'Each coloured lane follows a token through GPT-2’s {} blocks. Colours blend according to attention weights. The bars show next-token probabilities, and the animation adds the most likely token to the prompt.':
+    '每条彩色轨道代表一个词元。经过 GPT-2 的 {0} 个块时，颜色按注意力权重混合。条形图显示下一个词元的概率，动画把概率最高的词元接到句尾。',
   'Replay the opening animation': '重播开场动画',
   'Made by': '作者',
   'Made by Zhehao Wu': '作者：Zhehao Wu',
@@ -317,5 +317,5 @@ export const ui: Record<string, string> = {
 
   // the glossary page
   'Reference': '参考',
-  'terms of art, in plain words': '用大白话解释术语',
+  'terms used in the diagrams': '图中常用术语',
 }

@@ -13,7 +13,7 @@ import type { Nav } from '../registry'
  */
 
 const PHASES = [
-  { id: 'idea', name: 'Guess cheaply, check in one pass', short: 'Idea', dur: 9 },
+  { id: 'idea', name: 'Draft several tokens, check them in one pass', short: 'Idea', dur: 9 },
   { id: 'round', name: 'One round', short: 'A round', dur: 12 },
   { id: 'run', name: 'A whole run', short: 'Run', dur: 11 },
   { id: 'sampling', name: 'When sampling', short: 'min(1, p/q)', dur: 11 },
@@ -36,7 +36,7 @@ const COMPARE: Record<string, [string, string]> = {
 
 const CAPS: Record<string, [string, string]> = {
   idea: ['A large model’s decode step is limited by reading its weights, so checking five tokens in one pass costs about as much as producing one. Speculative decoding uses that: a small draft model guesses the next few tokens cheaply, and the large model verifies all the guesses at once.', 'draft k tokens · verify in 1 pass'],
-  round: [`A real round: distilgpt2 (6 layers) guesses ${K} tokens one after another; GPT-2 small (12 layers) runs once over all of them and writes down its own choice at each position. Guesses are kept up to the first disagreement, and GPT-2’s choice there is added, so every round gains at least one token.`, 'keep the agreeing prefix + 1 token from the target'],
+  round: [`distilgpt2 (6 layers) drafts ${K} tokens in sequence. GPT-2 small (12 layers) checks them in one pass. Keep matching tokens up to the first disagreement, then take GPT-2’s choice. Each round adds at least one token.`, 'keep the agreeing prefix + 1 token from the target'],
   run: [`The whole run: ${spec.output.length} new tokens from ${spec.targetPasses} passes of GPT-2 instead of ${spec.output.length}, and the text is exactly what GPT-2 alone would have written greedily, because every token was checked by GPT-2.`, `${spec.output.length} tokens · ${spec.targetPasses} target passes · same text`],
   sampling: ['When sampling instead of picking the top token, a drafted token x is accepted with probability min(1, p(x)/q(x)), where p is the target’s probability and q the draft’s. If rejected, the replacement is drawn from what p has in excess of q. The tokens that come out follow the target’s distribution exactly.', 'accept x with probability min(1, p(x) / q(x))'],
   speedup: ['If each guess is accepted with probability α, one target pass yields (1 − α^(k+1)) / (1 − α) tokens on average. The draft must also be cheap: distilgpt2, half of GPT-2’s size, makes this run slower; real systems use drafts 10 to 100 times smaller.', 'tokens per pass = (1 − α^(k+1)) / (1 − α)'],
@@ -45,7 +45,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountSpeculative(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'A real run: distilgpt2 drafts for GPT-2 small, and every number shown comes from the two models.',
+      formulaHint: 'The numbers come from a run in which distilgpt2 drafted tokens and GPT-2 small checked them.',
       eyebrow: 'Serving · Decoding',
       title: 'Speculative Decoding',
       subtitle: 'draft with a small model, verify with the large one',
@@ -144,7 +144,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const fa = eout(clamp((p - 0.86) / 0.08))
     ctx.font = F.mono(13, 500); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.ink, fa)
     ctx.fillText(`${r.accepted} accepted + 1 from GPT-2 = ${r.accepted + 1} new tokens from one GPT-2 pass`, x0, yO + 70)
-    mk.formula = { segs: [['keep drafted tokens while they equal GPT-2’s pick', C.ink2], ['   ·   ', C.mute], ['at the first mismatch, take GPT-2’s token and stop', C.ink]], note: `Round ${RI + 1} of the real run. GPT-2 computes its choice at every position in the same pass (its causal mask means position i only sees the guesses before it), so one pass checks all ${K}.` }
+    mk.formula = { segs: [['keep drafted tokens while they equal GPT-2’s pick', C.ink2], ['   ·   ', C.mute], ['at the first mismatch, take GPT-2’s token and stop', C.ink]], note: `In round ${RI + 1}, GPT-2 checks all ${K} guesses in one pass. The causal mask hides each guess from the position predicting it.` }
   }
 
   /* ---------- scene 3: the whole run ---------- */

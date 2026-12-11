@@ -23,7 +23,7 @@ const PHASES = [
   { id: 'reward', name: 'RLHF: a reward model', short: 'Reward', dur: 9 },
   { id: 'rl', name: 'RLHF: sample, score, shift', short: 'RL', dur: 14 },
   { id: 'dpo', name: 'DPO: no reward model', short: 'DPO', dur: 11 },
-  { id: 'run', name: 'A real DPO run', short: 'Train', dur: 11 },
+  { id: 'run', name: 'DPO on GPT-2 small', short: 'Train', dur: 11 },
   { id: 'effect', name: 'Where the probability went', short: 'Effect', dur: 9 },
 ]
 
@@ -98,14 +98,14 @@ const CAPS: Record<string, [string, string]> = {
   reward: [`Classic RLHF first trains a reward model on such pairs: a network that reads a prompt and an answer and outputs one score, trained so that the preferred answer scores higher. Here it scores six possible next tokens after “${PROMPT}”; these scores are made up for the example.`, 'P(chosen ≻ rejected) = σ(r_chosen − r_rejected)'],
   rl: [`Then reinforcement learning: the model samples an answer, the reward model scores it, and probability moves toward what scores well. A penalty on drifting from the start (the outlined bars) holds it back, so it settles at π_ref · exp(r / β) rather than on the single best token. Change β to loosen or tighten that pull.`, 'max E[r] − β · KL(π ‖ π_ref)'],
   dpo: [`DPO drops the reward model and the sampling. Its loss looks at each pair directly: how much more likely the model makes the chosen answer than the reference does, against the same for the rejected one, and it pushes that gap open. β again sets how far it may go.`, '−log σ(β [Δ log π(chosen) − Δ log π(rejected)])'],
-  run: [`A real run on GPT-2 small: rank-4 adapters, the frozen model as reference, β = ${BETA}, ${N} steps on the three pairs. Each answer sits at its log-probability; the gap opens until the loss falls from ${St[0].loss.toFixed(3)} to ${last.loss.toFixed(3)}. Most of the gap comes from the rejected answers falling.`, `loss ${St[0].loss.toFixed(3)} → ${last.loss.toFixed(3)}`],
+  run: [`We trained rank-4 adapters on three answer pairs with GPT-2 small as the frozen reference (β = ${BETA}). After ${N} steps, loss fell from ${St[0].loss.toFixed(3)} to ${last.loss.toFixed(3)}. The gap in log probabilities widened mostly because the rejected answers became less likely.`, `loss ${St[0].loss.toFixed(3)} → ${last.loss.toFixed(3)}`],
   effect: [`Where the probability went, for the next token after “${P[0].prompt}”: GPT-2 spread it over floor, bed, couch and more; after ${N} steps nearly all of it is on “mat”. With three pairs the model simply memorized them. Real runs use many thousands of pairs, and β and the reference keep them from drifting this far.`, 'rejected pushed down more than chosen pulled up'],
 }
 
 export function mountDpo(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'A real DPO run on GPT-2 small, exported offline; the preference pairs are made up for it.',
+      formulaHint: 'We trained GPT-2 small offline with DPO on preference pairs written for this example.',
       eyebrow: 'Training · After pretraining',
       title: 'RLHF & DPO',
       subtitle: 'learning which of two answers is better',

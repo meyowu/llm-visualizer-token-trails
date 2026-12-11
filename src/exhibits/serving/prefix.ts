@@ -69,7 +69,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountPrefixCaching(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: `Real prompts, tokenized by ${X.model}’s tokenizer; the matching is computed in the page.`,
+      formulaHint: `${X.model}’s tokenizer split these prompts. Your browser checks which blocks match.`,
       eyebrow: 'Serving · Memory',
       title: 'Prefix Caching',
       subtitle: 'reusing the KV cache of a prompt seen before',

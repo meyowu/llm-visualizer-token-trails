@@ -195,7 +195,7 @@ const CAPS: Record<string, [string, string]> = {
   origin: ['Qwen3’s flagship models learned to think in four post-training stages, two of them reinforcement learning. One stage trains both modes into one model; its non-thinking samples “retain an empty thinking block”, which is why prefilling an empty block turns thinking off. Qwen3-1.7B was distilled from the larger models instead.', 'flagships: 4 stages · 1.7B: distilled'],
 }
 
-const HINT = `Real runs of ${MODEL}: every token, probability and cut shown comes from them.`
+const HINT = `The tokens, probabilities and stopping points come from recorded ${MODEL} responses.`
 
 export function mountReasoning(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {

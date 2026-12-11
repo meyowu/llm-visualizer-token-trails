@@ -34,7 +34,7 @@ export function mountFoundations(root: HTMLElement, _nav: Nav): () => void {
     formula: true,
     eyebrow: 'Warm-up',
     title: 'Foundations',
-    subtitle: 'the four pieces of math the rest uses',
+    subtitle: 'four calculations used in the diagrams',
     specs: [{ label: 'shown', value: 'small examples' }, { label: 'takes', value: '≈ 30 s' }],
   })
   const stage = new Stage(frame.stageHost, 1040, 470, 'Foundations: a dot product as a similarity score, a matrix product as many dot products laid out row against column, softmax turning scores into probabilities, and a one-hot row times a matrix picking out one row.')
@@ -127,7 +127,7 @@ export function mountFoundations(root: HTMLElement, _nav: Nav): () => void {
     ctx.strokeStyle = rgba(C.ink, lit); ctx.lineWidth = 2; ctx.strokeRect(RB.x - 1, RB.y + 2 * c - 1, 3 * c + 2, c + 2)
     ctx.font = F.small; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink2, lit); ctx.fillText('← row 2', RB.x + 3 * c + 10, RB.y + 2.5 * c)
     mk.drawMat({ r: RC, vals: [Wm[2]], kind: 'score', alpha: fin, name: 'onehot · M', shape: '1 × 3', label: 'bottom', reveal: g.rev })
-    mk.formula = { segs: [['[0, 0, 1, 0] · M  =  row 2 of M  =  ', C.mute], [`[${Wm[2].map(fmtF).join(', ')}]`, C.ink]], note: 'Every term with a 0 vanishes, so the product just picks out one row. That is all an embedding lookup is: onehot(id) · W_E = row id of W_E, done as an index in practice.' }
+    mk.formula = { segs: [['[0, 0, 1, 0] · M  =  row 2 of M  =  ', C.mute], [`[${Wm[2].map(fmtF).join(', ')}]`, C.ink]], note: 'Only one row has a nonzero multiplier. An embedding lookup gives the same result as onehot(id) · W_E by reading row id of W_E directly.' }
   }
 
   function draw() {

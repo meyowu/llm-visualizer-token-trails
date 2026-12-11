@@ -58,7 +58,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountMultiAgent(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: `A real run: ${M.model} plays the orchestrator and every worker; the handoffs, lookups, reports and token counts are from the run.`,
+      formulaHint: `${M.model} handled both coordination and worker tasks. The handoffs, lookups, reports and token counts come from that session.`,
       eyebrow: 'Agents · Orchestration',
       title: 'Multi-agent Handoff',
       subtitle: 'an orchestrator, workers with their own contexts',
