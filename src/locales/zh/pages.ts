@@ -15,7 +15,7 @@ export const pages: Record<string, string> = {
   'Token and position embeddings, visualized': '词元嵌入与位置嵌入图解',
   'How GPT-2 turns token ids into vectors: a one-hot row times the embedding matrix is a lookup, plus a learned position vector, into the residual stream.': 'GPT-2 如何把词元 id 变成向量：one-hot 行乘以嵌入矩阵就是按行查表，再加上学到的位置向量，相加后进入残差流。',
   'LayerNorm and the residual stream, visualized': 'LayerNorm 与残差流图解',
-  'The pre-LN residual stream every block adds to, and LayerNorm step by step: subtract the mean, divide by the spread, then scale and shift.': '每个块都往上累加的 Pre-LN 残差流，以及 LayerNorm 的每一步：减去均值、除以标准差、再缩放和平移。',
+  'Animated pre-LN residual stream and LayerNorm step by step on live number lines (mean, std, γ, β), plus how it compares to RMSNorm.': 'Pre-LN 残差流与 LayerNorm 动画拆解：在数轴上一步步看均值、标准差、γ、β，并对比 RMSNorm。',
   'Self-attention explained: Q, K, V, softmax': '自注意力详解：Q、K、V 与 softmax',
   'Causal self-attention animated cell by cell: Q, K and V projections, QKᵀ scores, scaling, the causal mask, softmax, the weighted sum and output.': '逐个单元格动画演示因果自注意力：Q、K、V 投影，QKᵀ 分数，缩放，因果掩码，softmax，加权求和与输出投影。',
   'Transformer MLP explained: up, GELU, down': 'Transformer 的 MLP：升维、GELU、降维',

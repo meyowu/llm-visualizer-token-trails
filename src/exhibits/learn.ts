@@ -85,7 +85,7 @@ const LEARN: Record<string, Learn> = {
     ],
   },
   layernorm: {
-    refs: [["Ba et al. 2016, Layer Normalization", "https://arxiv.org/abs/1607.06450"], ["Xiong et al. 2020, On Layer Normalization in the Transformer Architecture (pre-LN vs post-LN)", "https://arxiv.org/abs/2002.04745"]],
+    refs: [["Ba et al. 2016, Layer Normalization", "https://arxiv.org/abs/1607.06450"], ["Xiong et al. 2020, On Layer Normalization in the Transformer Architecture (pre-LN vs post-LN)", "https://arxiv.org/abs/2002.04745"], ["Zhang & Sennrich 2019, Root Mean Square Layer Normalization", "https://arxiv.org/abs/1910.07467"]],
     code: {
       lines: [
         'class Block(nn.Module):',
