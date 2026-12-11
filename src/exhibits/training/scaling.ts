@@ -18,7 +18,7 @@ const PHASES = [
   { id: 'tokens', name: 'Which tokens got easier', short: 'Per token', dur: 9 },
   { id: 'fit', name: 'Parameters and data together', short: 'L(N, D)', dur: 10 },
   { id: 'compute', name: 'Spending a compute budget', short: 'Compute', dur: 11 },
-  { id: 'models', name: 'Where real models sit', short: 'Models', dur: 10 },
+  { id: 'models', name: 'Where published models sit', short: 'Models', dur: 10 },
 ]
 
 const Mo = S.models
@@ -72,7 +72,7 @@ export function mountScaling(root: HTMLElement, nav: Nav): () => void {
   loadBpe()
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'We measured loss on three GPT-2 models and plotted the Chinchilla curves using the published fit and model sizes.',
+      formulaHint: 'Losses measured on three GPT-2 models; Chinchilla curves plotted from the published fit and model sizes.',
       eyebrow: 'Training',
       title: 'Scaling laws',
       subtitle: 'loss against parameters, data and compute',
@@ -83,7 +83,7 @@ export function mountScaling(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'Scaling laws: GPT-2 small, medium and large lose less on the same unseen text as they grow, close to a power law; Chinchilla’s fit of loss against parameters and training tokens; the best model size for a compute budget; and where real models sit against the 20 tokens per parameter rule.',
+    aria: 'Scaling laws: GPT-2 small, medium and large losses on unseen text follow a power law alongside Chinchilla’s loss fit, compute-optimal sizes and published models compared against the 20-tokens-per-parameter rule.',
     phases: PHASES, learn: 'scaling', tokens: words(['N', 'D']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['compute', 10],
     scenes,

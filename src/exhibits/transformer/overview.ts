@@ -58,13 +58,13 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
   const frame = createFrame(root, {
     eyebrow: 'Inside the model',
     title: 'Forward pass',
-    subtitle: 'decoder-only Transformer · GPT-2 small, real run',
+    subtitle: 'decoder-only Transformer · GPT-2 small',
     specs: [
       { label: 'shown', value: 'real GPT-2' }, { label: 'layers', value: '12' }, { label: 'd_model', value: '768' },
       { label: 'heads', value: '12' }, { label: 'vocab', value: '50,257' }, { label: 'params', value: '124M' },
     ],
   })
-  const stage = new Stage(frame.stageHost, 980, 460, 'Animation of a GPT-2 small forward pass with real numbers: the prompt is tokenized and embedded, flows through attention and MLP blocks, and the last position is turned into next-token probabilities; the most likely token is appended and the pass repeats.')
+  const stage = new Stage(frame.stageHost, 980, 460, 'GPT-2 small forward pass: the prompt is tokenized and embedded, flows through 12 attention and MLP blocks, and outputs next-token probabilities before appending the top pick.')
   const ctx = stage.ctx
   const player = new Player(PHASES, frame.controls, { playing: !reduced })
   teach(player, 'overview')
@@ -177,7 +177,7 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
     ctx.fillText('Ġ space · Ċ newline', G.xTok, G.labY + 32)
     ctx.textAlign = 'center'; ctx.fillText('dims 1–16 of 768', (G.xEmb0 + G.xEmb1) / 2, G.labY + 32)
     ctx.textAlign = 'left'
-    ctx.fillText(lensMode ? 'last position, after block n' : 'GPT-2 small, real run · T = 1', G.xDist0, G.labY + 32)
+    ctx.fillText(lensMode ? 'last position, after block n' : 'GPT-2 small · T = 1', G.xDist0, G.labY + 32)
     ctx.globalAlpha = 1
   }
   function drawSentence(pT: number, pS: number, endFade: number, isLast: boolean, now: number) {
@@ -601,7 +601,7 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
       case 'tokenize': return S.passIdx === 0
         ? { t: "GPT-2's byte-level BPE splits the text into tokens, each an id in a 50,257-entry vocabulary; Ġ marks a token that starts with a space. Click the tokens to see the merges.", s: `ids [${V.seq.map((t) => t.id).join(', ')}]` }
         : { t: 'The token picked in the last pass is appended and the whole sequence runs again. Real systems keep a KV cache (the keys and values of earlier positions) so those are not recomputed.', s: `${N} tokens · +${V.seq[N - 1].id}` }
-      case 'embed': return { t: "Each id selects its row of the embedding matrix W_E, and the row of W_P for its position is added; the strips show the first 16 of the 768 real numbers. Click a strip to see the lookup.", s: `[${N} × 768]` }
+      case 'embed': return { t: 'Each ID selects a row of W_E and adds the W_P row for its position; the strips show the first 16 of GPT-2’s 768 dimensions. Click a strip to inspect the lookup.', s: `[${N} × 768]` }
       case 'attn': return { t: 'Each query scores the keys at its own and earlier positions. The scores determine how much each value contributes. Hover over a lane to see the weights, browse the 144 heads below or click attn for the matrix products.', s: `12 heads × [${N} × ${N}]` }
       case 'mlp': return { t: 'The MLP works on each position alone: it expands the 768 numbers to 3,072 neurons, applies GELU, and projects back. ln_1 and ln_2, the thin panes, normalise the stream before attn and mlp read it. Click mlp for the products.', s: `[${N} × 768] → [${N} × 3072]` }
       case 'stack': return { t: 'The next eleven blocks have the same structure, each with its own weights. The logit lens on the right shows what GPT-2 would predict if it stopped after each block. The colours and bars trace how much each position contributed.', s: '12 blocks ≈85M params · embeddings ≈39M (W_E, reused as W_U)' }

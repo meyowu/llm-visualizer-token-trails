@@ -35,11 +35,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  tasks: ['T5 treats every task the same way: text in, text out. A short prefix names the task, and the answer is always generated as text, even a label (“negative”) or a score (“3.6”). These are real outputs of T5-small.', 'prefix: input → output text'],
-  spans: ['T5 is pretrained by span corruption: about 15% of the tokens, in spans of 3 on average, are dropped and replaced by sentinel tokens, and the decoder writes out only what was dropped, each span after its sentinel. The last lines are T5-small’s real output.', 'input with sentinels → the missing spans'],
+  tasks: ['T5 frames every task as text in, text out. A short prefix names the task, and T5-small generates every answer as text, even a classification label (“negative”) or a numeric score (“3.6”).', 'prefix: input → output text'],
+  spans: ['T5 pretrains with span corruption: roughly 15% of tokens (in spans averaging 3 tokens) are replaced by sentinel tokens, and the decoder reconstructs only the dropped spans. The bottom lines show T5-small’s output.', 'input with sentinels → the missing spans'],
   blocks: ['T5 is an encoder–decoder like the 2017 Transformer, with changes that became standard: LayerNorm before each sub-layer and scale-only (no mean, no β: an RMSNorm), no bias terms anywhere, and position as a learned bias on the attention scores instead of added sinusoids.', '6 + 6 layers · d_model 512 · 60M'],
   buckets: ['Instead of a vector per position, T5 sorts each query–key pair by distance into one of 32 buckets: one per distance up to 7, then wider and wider, and everything from 91 on shares the last. The encoder keeps separate buckets for keys before and after the query; the decoder only looks back.', '32 buckets · exact below 8 · log-spaced to 128'],
-  bias: ['Each bucket has one learned number per head, added to the attention score of every pair in that bucket and shared by all layers: T5’s relative position bias. These are T5-small’s real biases: some encoder heads lean toward earlier tokens, some toward later ones, and one strongly avoids its own position. Hover the cells.', 'score = q · k + b[bucket(j − i), head]'],
+  bias: ['T5 assigns one learned relative position bias per distance bucket and head, shared across all layers and added directly to attention scores. In T5-small, some encoder heads favour earlier tokens, others later ones, and one strongly avoids its own slot. Hover any cell.', 'score = q · k + b[bucket(j − i), head]'],
 }
 
 export function mountT5(root: HTMLElement, nav: Nav): () => void {
@@ -101,7 +101,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const { W } = stage
     const xo = 640, rowH = 60, y0 = top + 46
     title('input · the prefix names the task', pad, top + 12, eout(clamp(p / 0.05)))
-    title('output · t5-small, real', xo, top + 12, eout(clamp(p / 0.05)))
+    title('output · t5-small', xo, top + 12, eout(clamp(p / 0.05)))
     t5.tasks.forEach((t, r) => {
       const a = eout(clamp((p - 0.03 - r * 0.14) / 0.06)), y = y0 + r * rowH
       if (a <= 0) return
@@ -160,7 +160,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     // the real model on the docs example
     const qa = ra(0.58)
     if (qa > 0) {
-      title('t5-small, real', pad, yr[0] - 34, qa)
+      title('t5-small', pad, yr[0] - 34, qa)
       const piece = (s: string) => (/^<extra_id_\d+>$/.test(s) ? { s } : strip(s).trim())
       const srcItems = t5.spans.src.filter((s) => s !== '</s>').map(piece), outItems = t5.spans.out.filter((s) => s !== '</s>').map(piece)
       caption('input', pad, yr[0] + 4, qa, C.mute, 'left'); caption('output', pad, yr[1] + 4, ra(0.68), C.mute, 'left')
@@ -313,8 +313,8 @@ function scenes({ stage, ctx, mk, k }: Env) {
       const blk = blocks.find((b) => b.key === f.key)!, d = f.j - SPAN
       mk.formula = !blk.bi && d > 0
         ? { segs: [[`decoder head ${f.i + 1}, j − i = ${d}`, C.ink], ['  →  masked', C.ink2]], note: 'Later tokens are hidden from the decoder.' }
-        : { segs: [[`${blk.bi ? 'encoder' : 'decoder'} head ${f.i + 1}, j − i = ${d}`, C.ink], ['  →  bucket ', C.mute], [String(bucket(d, blk.bi)), C.ink2], ['  →  b = ', C.mute], [fmtF(blk.B[bucket(d, blk.bi)][f.i]), C.ink]], note: `Added to this head’s score for every pair at this distance${Math.abs(d) >= 8 ? ' (and to all distances in the same bucket)' : ''}, in all 6 layers. Real T5-small weights.` }
-    } else mk.formula = { segs: [['score(i, j) = q_i · k_j + b[bucket(j − i), head]', C.ink]], note: 'Filled cells are positive (the head is drawn toward that distance), outlined cells negative. Real T5-small weights, from the first layer, where T5 computes the bias once and reuses it in every layer.' }
+        : { segs: [[`${blk.bi ? 'encoder' : 'decoder'} head ${f.i + 1}, j − i = ${d}`, C.ink], ['  →  bucket ', C.mute], [String(bucket(d, blk.bi)), C.ink2], ['  →  b = ', C.mute], [fmtF(blk.B[bucket(d, blk.bi)][f.i]), C.ink]], note: `T5-small bias added to this head’s score for every pair at this distance${Math.abs(d) >= 8 ? ' (and all distances in the same bucket)' : ''} across all 6 layers.` }
+    } else mk.formula = { segs: [['score(i, j) = q_i · k_j + b[bucket(j − i), head]', C.ink]], note: 'Filled cells are positive (attracted to that offset) and outlined cells negative. T5-small computes these biases in layer 1 and reuses them in every layer.' }
   }
 
   return { tasks: sceneTasks, spans: sceneSpans, blocks: sceneBlocks, buckets: sceneBuckets, bias: sceneBias }

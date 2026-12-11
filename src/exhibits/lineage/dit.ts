@@ -63,10 +63,10 @@ const COMPARE: Record<string, [string, string]> = {
 
 const CAPS: Record<string, [string, string]> = {
   blocks: ['DiT keeps the Transformer block but changes what flows through it: noisy image patches instead of tokens, no mask, and the noise in each patch as the output. The timestep and class label are not tokens; they set each LayerNorm’s scale and shift and gate each sub-layer (adaLN-Zero).', '28 × 1,152 · 675M · 256 patches'],
-  noise: ['Diffusion trains a model to undo noise. A clean image is mixed with Gaussian noise, a little at t = 1 and completely by t = 1,000; the model sees the noisy image and t and predicts the noise that was added. This is the exact mix on a toy image, with DiT’s schedule.', 'x_t = √ᾱ_t · x_0 + √(1 − ᾱ_t) · ε'],
+  noise: ['Diffusion models learn to undo noise. A clean image is blended with Gaussian noise, lightly at t = 1 and completely by t = 1,000, and the model predicts the added noise from the noisy image and timestep (shown with DiT’s schedule).', 'x_t = √ᾱ_t · x_0 + √(1 − ᾱ_t) · ε'],
   latent: ['DiT works on a compressed image: a pretrained autoencoder turns 256 × 256 × 3 pixels into a 32 × 32 × 4 latent, and 2 × 2 patches of it make 256 tokens of 16 numbers. Smaller patches mean more tokens, more compute and better images.', '256² × 3 → 32² × 4 → 256 tokens'],
-  adaln: ['In GPT-2, LayerNorm’s γ and β are fixed after training. In DiT a small network computes them, and a gate on each sub-layer’s output, from the timestep and the class, separately for every block. These are real DiT-XL/2 values; some sub-layers are almost switched off.', 'x + α · f(LN(x) · (1 + γ) + β)'],
-  sample: ['Generating an image starts from pure noise and removes a little at a time: 250 steps, each a full pass through all 28 blocks, twice with classifier-free guidance. Here each step uses the true noise, as a perfect model would; the real model only estimates it.', '250 passes × 118.6 GFLOPs'],
+  adaln: ['While GPT-2 fixes LayerNorm’s γ and β after training, DiT predicts them (along with an output gate per sub-layer) from the timestep and class label in every block. In DiT-XL/2, some sub-layers are nearly switched off.', 'x + α · f(LN(x) · (1 + γ) + β)'],
+  sample: ['Image generation starts from pure noise and denoises over 250 steps, running all 28 blocks twice per step under classifier-free guidance. This animation subtracts the true noise as an ideal model would; in practice DiT estimates it.', '250 passes × 118.6 GFLOPs'],
 }
 
 export function mountDit(root: HTMLElement, nav: Nav): () => void {
@@ -283,8 +283,8 @@ function scenes({ stage, ctx, mk, k }: Env) {
     }
     if (f) {
       const i = f.j, rows = lines.map(([b, kk, , , lab]) => `${lab} ${fmtF(meanAbs(b, cls, kk)[i])}`)
-      mk.formula = { segs: [[`t = ${ts[i] + 1}`, C.ink], ['   ', C.mute], [rows.join(' · '), C.ink2]], note: 'Mean absolute gate over the block’s 1,152 channels, for the class golden retriever. The “no class” label used for guidance gives nearly the same numbers. Real DiT-XL/2.' }
-    } else mk.formula = { segs: [['(β₁, γ₁, α₁, β₂, γ₂, α₂) = W_b · SiLU(emb(t) + emb(class)) + b_b', C.ink]], note: 'One 1,152 × 6,912 matrix per block. The gates α started at zero, so each block began as the identity; after training, block 14’s MLP gate is largest on nearly clean images and block 28’s MLP gate is almost zero. Real DiT-XL/2 values.' }
+      mk.formula = { segs: [[`t = ${ts[i] + 1}`, C.ink], ['   ', C.mute], [rows.join(' · '), C.ink2]], note: 'Mean absolute gate across DiT-XL/2’s 1,152 channels for the class golden retriever; the unconditional guidance label gives nearly identical values.' }
+    } else mk.formula = { segs: [['(β₁, γ₁, α₁, β₂, γ₂, α₂) = W_b · SiLU(emb(t) + emb(class)) + b_b', C.ink]], note: 'One 1,152 × 6,912 projection per block in DiT-XL/2. Gates α start at zero so blocks begin as identities; after training, block 14’s MLP gate peaks on nearly clean images while block 28’s stays near zero.' }
   }
 
   /* ---------- scene 5: sampling ---------- */

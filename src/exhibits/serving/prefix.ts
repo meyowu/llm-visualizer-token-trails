@@ -69,7 +69,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountPrefixCaching(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: `${X.model}’s tokenizer split these prompts. Your browser checks which blocks match.`,
+      formulaHint: `Prompts tokenized by ${X.model}’s tokenizer; block matching runs live in the page.`,
       eyebrow: 'Serving · Memory',
       title: 'Prefix Caching',
       subtitle: 'reusing the KV cache of a prompt seen before',
@@ -80,14 +80,14 @@ export function mountPrefixCaching(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 430],
-    aria: 'Prefix caching on real Qwen3-1.7B prompts: six requests sharing a system prompt and tool schemas, the KV cache kept in hashed blocks of 16 tokens, a timestamp that breaks the match when it comes first, an agent run whose calls extend one prompt, and the prefill and memory it saves.',
+    aria: 'Prefix caching on Qwen3-1.7B prompts: six requests sharing a system prompt and tool schemas, hashed 16-token KV blocks, a leading timestamp breaking reuse, an agent extending one prefix and the prefill compute saved.',
     phases: PHASES, learn: 'prefix', tokens: words(['shared', 'question']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     hints: {
       shared: 'Grey is read from the cache; colour is computed.',
       blocks: 'Each cell is a block of 16 tokens and the first characters of its key.',
       order: 'The chips are the tokens where the two requests part.',
-      agent: 'The real calls of the Context engineering run.',
-      save: 'Arithmetic on Qwen3-1.7B’s sizes, not a measurement.',
+      agent: 'Prompts from the Context engineering trace.',
+      save: 'Estimated from Qwen3-1.7B’s dimensions rather than timed.',
     },
     still: ['agent', 10],
     scenes,

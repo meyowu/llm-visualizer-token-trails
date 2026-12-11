@@ -57,9 +57,9 @@ const COMPARE: Record<string, [string, string]> = {
 
 const CAPS: Record<string, [string, string]> = {
   blocks: ['BERT-base has exactly GPT-2 small’s shape: 12 layers, 768 wide, 12 heads. What differs is the direction: there is no causal mask, so every token sees the whole sentence, and it is trained to fill in hidden words instead of predicting the next one. Like the 2017 Transformer, it normalises after each residual add.', '12 × 768 · 110M · encoder-only'],
-  masks: ['Two real heads. GPT-2’s clearest previous-token head can only look back. BERT’s layer 3 head 1 is its mirror image: nearly all of its attention goes to the next token, which a causal mask would forbid. Hover the cells.', 'causal triangle · full square'],
+  masks: ['GPT-2’s strongest previous-token head can only look backwards, whereas BERT’s layer 3 head 1 is its mirror image: nearly all of its attention lands on the next token, a connection a causal mask forbids. Hover any cell.', 'causal triangle · full square'],
   inputs: ['BERT reads one or two sentences at a time: [CLS] first and [SEP] after each sentence. Each input vector is the sum of a WordPiece token embedding, a segment embedding (sentence A or B) and a learned position embedding. WordPiece splits rare words: mailman → mail ##man.', 'token + segment + position'],
-  mlm: ['In training, 15% of the tokens are chosen and hidden (mostly as [MASK]), and BERT predicts them from both sides: masked language modelling. These are real predictions from BERT-base, next to GPT-2’s guesses from only the words before the blank. Use the arrows below to switch sentences.', 'predict [MASK] from both sides'],
+  mlm: ['During pretraining, 15% of tokens are masked and BERT predicts them using context from both sides (masked language modelling). Compare BERT-base’s bidirectional predictions with GPT-2’s left-only guesses using the arrows below.', 'predict [MASK] from both sides'],
   use: ['BERT is built to read, not to write: with no left-to-right order it has no natural way to generate text. Instead a small classifier is trained on top, on the final [CLS] vector for a label per sentence (such as sentiment) or on each token’s vector for tagging.', 'label = softmax(h_CLS · W)'],
 }
 
@@ -198,8 +198,8 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
       const g = f.key === 'g', A = g ? GPT.A : bert.ahead.A, L = g ? gl : bl, v = A[f.i][f.j]
       mk.formula = g && f.j > f.i
         ? { segs: [[`GPT-2  A[${f.i},${f.j}]`, C.ink], ['  =  ', C.mute], ['0  (masked)', C.ink]], note: `‘${L[f.i]}’ may not look at the later ‘${L[f.j]}’.` }
-        : { segs: [[`${g ? 'GPT-2' : 'BERT'}  A[${f.i},${f.j}]`, C.ink], ['  =  ', C.mute], [fmtF(v), C.ink]], note: `‘${L[f.i]}’ puts ${Math.round(v * 100)}% of this head’s attention on ‘${L[f.j]}’. Real weights.` }
-    } else mk.formula = { segs: [['GPT-2  A[i, j] = 0 for j > i', C.ink2], ['     ·     ', C.mute], ['BERT  no mask', C.ink]], note: `Real attention: GPT-2 small on its own continuation of “The cat sat on the”, BERT-base on “The cat sat on the floor.” Both heads found by the export as the strongest of their kind.` }
+        : { segs: [[`${g ? 'GPT-2' : 'BERT'}  A[${f.i},${f.j}]`, C.ink], ['  =  ', C.mute], [fmtF(v), C.ink]], note: `‘${L[f.i]}’ puts ${Math.round(v * 100)}% of this head’s attention on ‘${L[f.j]}’.` }
+    } else mk.formula = { segs: [['GPT-2  A[i, j] = 0 for j > i', C.ink2], ['     ·     ', C.mute], ['BERT  no mask', C.ink]], note: `Attention weights from GPT-2 small on its continuation of “The cat sat on the” and BERT-base on “The cat sat on the floor.” Each head is the strongest of its kind in that model.` }
   }
 
   /* ---------- scene 3: what goes in ---------- */
@@ -238,7 +238,7 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
       caption('sentence B', x0 + ((iSep + n) / 2 + 0.5) * dx, y0 - 26, ba, C.ink2)
       caption('mailman → mail ##man', x0 + (iMail + 1) * dx, rows[3] + cs + 40, ba, C.ink2)
     }
-    mk.formula = { segs: [['input = E_token[id] + E_segment[A or B] + E_position[i]', C.ink], ['     ·     ', C.mute], ['then LayerNorm', C.ink2]], note: 'The tokens are BERT’s real WordPiece split (lower-cased, ## marks a piece inside a word). The small vectors are toy: 4 numbers where BERT has 768. GPT-2 adds only the token and position rows.' }
+    mk.formula = { segs: [['input = E_token[id] + E_segment[A or B] + E_position[i]', C.ink], ['     ·     ', C.mute], ['then LayerNorm', C.ink2]], note: 'Tokens show BERT’s WordPiece split (lower-cased, with ## marking word continuations); the vectors use 4 dimensions here instead of BERT’s 768. GPT-2 adds only token and position embeddings.' }
   }
 
   /* ---------- scene 4: fill in the blank, real predictions ---------- */
@@ -277,7 +277,7 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
     const la = eout(clamp((local - 0.3) / 0.1)), by = ys + 118
     bars(W / 2 - 440, by, 'bert · both sides', ex.top, la, true)
     bars(W / 2 + 60, by, `gpt-2 · after “${lo.left}”`, lo.top.map((t) => ({ t: t.s, p: t.p })), la, false)
-    mk.formula = { segs: [[`BERT  p(“${ex.top[0].t}” | both sides) = ${fmt(ex.top[0].p * 100)}%`, C.ink], ['     ·     ', C.mute], [`GPT-2  top guess after “${lo.left}”: ${lo.top[0].s} ${fmt(lo.top[0].p * 100)}%`, C.ink2]], note: 'Real outputs of bert-base-uncased and GPT-2 small. In pretraining, of the 15% of tokens chosen, 80% become [MASK], 10% a random token and 10% stay as they are, so the model cannot rely on seeing [MASK].' }
+    mk.formula = { segs: [[`BERT  p(“${ex.top[0].t}” | both sides) = ${fmt(ex.top[0].p * 100)}%`, C.ink], ['     ·     ', C.mute], [`GPT-2  top guess after “${lo.left}”: ${lo.top[0].s} ${fmt(lo.top[0].p * 100)}%`, C.ink2]], note: 'Predictions from bert-base-uncased and GPT-2 small. Of the 15% of tokens selected in pretraining, 80% become [MASK], 10% a random token and 10% stay unchanged so BERT cannot rely solely on [MASK].' }
   }
 
   /* ---------- scene 5: a classifier on [CLS] ---------- */
@@ -300,8 +300,8 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
     mk.drawMat({ r: rZ, vals: CLS.z, kind: 'score', alpha: ha, name: 'z', shape: '1 × 2', label: 'bottom', reveal: g.rev, labelW: 80 })
     mk.hit('z', rZ, 1, 2)
     const fs = mk.resolve({ z: { g, K: 8 } })
-    if (fs) mk.gemmOverlay({ A: rH, Av: CLS.h, B: rW, Bv: CLS.Wc, C: rZ, f: fs, names: ['z', 'h_CLS', 'W'], note: `The score for “${fs.j ? 'negative' : 'positive'}”. A trained classifier head reads the [CLS] vector; toy numbers, and in practice BERT itself is fine-tuned together with this small matrix.` })
-    else mk.formula = { segs: [['p(label) = softmax(h_CLS · W)', C.ink]], note: 'The [CLS] position has no word of its own; during fine-tuning its final vector learns to summarise the sentence for the task. Toy numbers.' }
+    if (fs) mk.gemmOverlay({ A: rH, Av: CLS.h, B: rW, Bv: CLS.Wc, C: rZ, f: fs, names: ['z', 'h_CLS', 'W'], note: `Sample score for “${fs.j ? 'negative' : 'positive'}”. A classifier head reads the [CLS] vector; in practice BERT is fine-tuned end to end alongside this small matrix.` })
+    else mk.formula = { segs: [['p(label) = softmax(h_CLS · W)', C.ink]], note: 'The [CLS] slot holds no input word of its own; during fine-tuning its output vector learns to summarise the sentence for classification (sample values shown).' }
     const pa = eout(clamp((p - 0.65) / 0.1))
     if (pa > 0) {
       const px = rZ.x + 2 * c + 44

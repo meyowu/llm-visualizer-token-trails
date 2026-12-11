@@ -82,14 +82,14 @@ const CAPS: Record<string, [string, string]> = {
   count: [`Count how often each pair of neighbouring symbols occurs, inside words only and weighted by how often each word appears. The most frequent pair here is ${show(TR.firstCounts[0][0])}, ${TR.firstCounts[0][1]} times.`, 'count pairs within words'],
   merge: [`Replace that pair everywhere with one new symbol, add it to the vocabulary, and count again. Each merge is a rule, kept in order. Watch the sample words fall from bytes into larger pieces as ${TR.merges.length} merges are learned.`, `${TR.merges.length} merges · vocabulary ${256 + TR.merges.length}`],
   vocab: [`More merges mean fewer tokens per word, so a context holds more text, but every new token needs a row in the embedding matrix and in the output layer. GPT-2 stopped at 50,000 merges; LLaMA 3 has about 128,000 tokens.`, 'fewer tokens per word vs a bigger vocabulary'],
-  gpt2: [`GPT-2’s first merges, from its real merges.txt (learned on 40 GB of web text), start much like ours: a space joined to a common letter, “h e”, “i n”. Encoding a new word replays the merges in this order.`, 'GPT-2: 50,000 merges, 50,257 tokens'],
+  gpt2: [`GPT-2’s first merges from merges.txt (trained on 40 GB of web text) look much like this glossary’s: a space joined to a common letter, “h e” and “i n”. Encoding a new word replays these merges in order.`, 'GPT-2: 50,000 merges, 50,257 tokens'],
 }
 
 export function mountBpeTrain(root: HTMLElement, nav: Nav): () => void {
   loadGpt2()
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'Your browser learns BPE merges from the glossary. Compare them with the rules from GPT-2’s tokenizer.',
+      formulaHint: 'BPE merges are learned live from this glossary and compared with GPT-2’s tokenizer.',
       eyebrow: 'Training',
       title: 'Learning the tokenizer',
       subtitle: 'byte-pair encoding: count pairs, merge, repeat',
@@ -100,7 +100,7 @@ export function mountBpeTrain(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'Learning a byte-pair-encoding tokenizer on this site’s glossary: starting from bytes, counting adjacent pairs, merging the most frequent pair again and again; tokens per word fall as the vocabulary grows; GPT-2’s first real merges look much the same.',
+    aria: 'Training a byte-pair-encoding tokenizer on this site’s glossary: starting from bytes, counting adjacent pairs and repeatedly merging the most frequent pair shrinks tokens per word and produces early merges similar to GPT-2’s.',
     phases: PHASES, learn: 'bpetrain', tokens: words(['a', 'b']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['merge', 12],
     scenes,

@@ -62,9 +62,9 @@ const COMPARE: Record<string, [string, string]> = {
 
 const CAPS: Record<string, [string, string]> = {
   blocks: ['ViT-B/16 has GPT-2 small’s width and depth, arranged like BERT (no mask), but its tokens are image patches: the vocabulary lookup becomes one matrix product on raw pixels, and the output is one class for the whole image, read from a [CLS] token.', '12 × 768 · 86M · 197 tokens'],
-  patches: ['A 224 × 224 image is cut into a 14 × 14 grid of 16 × 16 patches. Read row by row, the 196 patches become the token sequence; each one is 16 × 16 × 3 = 768 numbers of red, green and blue. (A toy grey image here.)', '224² → 14 × 14 patches → 196 tokens'],
-  embed: ['Each flattened patch is multiplied by one learned matrix, the same for every patch. This replaces GPT-2’s vocabulary lookup and equals a 16 × 16 convolution with stride 16. On the right, the top principal components of ViT-B/16’s real 768 filters.', 'x = patches · W_patch (768 × 768)'],
-  positions: ['A learned [CLS] token goes in front, and each of the 197 slots gets a learned position vector, a plain 1D list. Yet in the real model each patch position’s vector is most like its neighbours’ and its own row’s and column’s: training rediscovered the 2D grid. Hover a small map.', 'x = [CLS; patches] + P (197 × 768)'],
+  patches: ['A 224 × 224 image is sliced into a 14 × 14 grid of 16 × 16 patches. Read row by row, those 196 patches form the token sequence, each holding 16 × 16 × 3 = 768 RGB values (illustrated with a grayscale sample).', '224² → 14 × 14 patches → 196 tokens'],
+  embed: ['Every flattened patch is projected through one shared learned matrix, replacing GPT-2’s vocabulary lookup with the equivalent of a stride-16 convolution. On the right are the top principal components of ViT-B/16’s 768 learned filters.', 'x = patches · W_patch (768 × 768)'],
+  positions: ['A learned [CLS] token goes first, and all 197 slots receive learned 1D position vectors. Even without explicit 2D coordinates, ViT-B/16’s trained embeddings become most similar to neighbouring patches and same-row or same-column slots, rediscovering the 2D grid. Hover any map.', 'x = [CLS; patches] + P (197 × 768)'],
   head: ['All 197 tokens pass through 12 encoder layers, every patch attending to every patch. For classification only the [CLS] output is used, mapped to 1,000 ImageNet classes. ViT needed very large pretraining sets (up to 300M images) to beat convolutional networks.', 'class = head(LN(x_CLS))'],
 }
 
@@ -220,7 +220,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const ra = eout(clamp((p - 0.55) / 0.12))
     if (ra > 0) {
       const fx0 = rE.x + 8 * c + 70, ts = Math.min(40, (W - pad - fx0) / 7 - 6)
-      title('real vit-b/16 filters', fx0, top + 14, ra)
+      title('vit-b/16 filters', fx0, top + 14, ra)
       caption(`top 28 principal components, ${Math.round(explained.reduce((a, b) => a + b, 0) * 100)}% of the variance`, fx0, top + 32, ra, C.ink2, 'left')
       ctx.save(); ctx.globalAlpha = ra; ctx.imageSmoothingEnabled = false
       tiles.forEach((cv, i) => ctx.drawImage(cv, fx0 + (i % 7) * (ts + 6), top + 48 + Math.floor(i / 7) * (ts + 6), ts, ts))
@@ -272,8 +272,8 @@ function scenes({ stage, ctx, mk, k }: Env) {
     }
     const hv = f?.key === 'big' ? f.i * GRID + f.j : null
     mk.formula = hv !== null
-      ? { segs: [[`cos(P[${sel + 1}], P[${hv + 1}])`, C.ink], ['  =  ', C.mute], [fmtF(posSim(sel, hv)), C.ink]], note: `Positions ${sel + 1} and ${hv + 1} are ${Math.abs(Math.floor(sel / GRID) - Math.floor(hv / GRID))} rows and ${Math.abs((sel % GRID) - (hv % GRID))} columns apart. Real ViT-B/16 weights.` }
-      : { segs: [['sim(i, j) = P_i · P_j / (‖P_i‖ ‖P_j‖)', C.ink]], note: 'Real ViT-B/16 position embeddings. Nothing told the model that position 15 sits under position 1; it learned it, because neighbouring patches look alike. Each small map is one position; its own spot is brightest.' }
+      ? { segs: [[`cos(P[${sel + 1}], P[${hv + 1}])`, C.ink], ['  =  ', C.mute], [fmtF(posSim(sel, hv)), C.ink]], note: `ViT-B/16 positions ${sel + 1} and ${hv + 1} sit ${Math.abs(Math.floor(sel / GRID) - Math.floor(hv / GRID))} rows and ${Math.abs((sel % GRID) - (hv % GRID))} columns apart.` }
+      : { segs: [['sim(i, j) = P_i · P_j / (‖P_i‖ ‖P_j‖)', C.ink]], note: 'ViT-B/16 position embeddings. Nothing told the model that position 15 sits beneath position 1; it learned that geometry because neighbouring patches correlate. Each thumbnail highlights similarity for one slot.' }
   }
 
   /* ---------- scene 5: only [CLS] is classified ---------- */

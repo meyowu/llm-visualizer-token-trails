@@ -55,9 +55,9 @@ const COMPARE: Record<string, [string, string]> = {
 const CAPS: Record<string, [string, string]> = {
   blocks: ['Mamba-130m is GPT-2 small’s size, but it has no attention. Each of its 24 blocks is one mixer: a widening projection, a short causal convolution, a selective state-space scan and a gate. Tokens exchange information only through a state carried from left to right.', '24 × 768 · 130M · no attention'],
   cost: ['To predict the next token, attention compares it with every earlier token and keeps all their keys and values, so the KV cache grows with every token. Mamba carries a fixed-size state instead: each new token costs the same, and past about 38 tokens its state is smaller than GPT-2’s cache.', 'KV cache n × 36 KiB · state 1.3 MiB'],
-  scan: ['The state is a small vector per channel (16 numbers in Mamba). At each token it is decayed by Ā and the input is written in through B̄; C reads the output. Here one toy channel with a 4-number state and the same step size Δ for every token, as in the earlier S4 models.', 'h_t = Ā h_{t−1} + B̄ x_t · y_t = C h_t'],
-  select: ['Mamba makes the step size Δ, and B and C, depend on the current token. A large Δ writes the token in strongly and forgets more of the past; a small one lets it pass and keeps the memory. Right: real Δ from Mamba-130m; in its middle layers the names get the largest steps.', 'Δ_t = softplus(W x_t) · Ā_t = exp(Δ_t A)'],
-  predict: ['Real next-token guesses for the same prompt from GPT-2 small, with attention, and Mamba-130m, without it: two models of about the same size, trained on different web text. Both reach for places a cat might sit.', 'same prompt, two architectures'],
+  scan: ['Each channel carries a small state vector (16 numbers in Mamba). Every token decays the old state by Ā, writes the input through B̄ and reads out via C, shown on one example channel with a 4-number state and fixed step size Δ (as in S4).', 'h_t = Ā h_{t−1} + B̄ x_t · y_t = C h_t'],
+  select: ['Mamba makes Δ, B and C depend on the current token: a large Δ writes the token strongly and forgets more past state, while a small Δ preserves memory. On the right, Mamba-130m’s middle layers assign the largest steps to names.', 'Δ_t = softplus(W x_t) · Ā_t = exp(Δ_t A)'],
+  predict: ['Next-token predictions for the same prompt from GPT-2 small (with attention) and Mamba-130m (without attention). Despite similar sizes and different training corpora, both rank plausible places for a cat to sit.', 'same prompt, two architectures'],
 }
 
 export function mountMamba(root: HTMLElement, nav: Nav): () => void {
@@ -77,7 +77,7 @@ export function mountMamba(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'Mamba compared with GPT-2: no attention; each block runs a selective state-space scan that carries a fixed-size state from token to token, with a step size that depends on the input; real step sizes and next-token guesses from Mamba-130m.',
+    aria: 'Mamba compared with GPT-2: instead of attention, each block runs a selective state-space scan over a fixed-size state with input-dependent step sizes, illustrated with Mamba-130m values and predictions.',
     phases: PHASES, learn: 'mamba', tokens: TOKS, compare: COMPARE, caps: CAPS,
     still: ['select', 11],
     hints: {
@@ -190,7 +190,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const x0 = pad + 40, dx = Math.max(60, ...TOKS.map((tk) => chipW(tk.text) + 10)), yS = top + 70, yT = yS + NS * cs + 44, yY = yT + 42
     const vmax = Math.max(...[...FIXED.hs, ...SEL.hs].flat().map(Math.abs))
     const shown = Math.min(T, Math.floor(clamp((p - 0.06) / (sel ? 0.45 : 0.7)) * T + 1))
-    title(sel ? 'one toy channel, Δ from mamba-130m layer 11' : 'one toy channel, the same Δ for every token', x0, top + 12, 1)
+    title(sel ? 'one example channel, Δ from mamba-130m layer 11' : 'one example channel, fixed Δ for every token', x0, top + 12, 1)
     caption('state h, 4 numbers', x0 - 30, yS + NS * cs + 18, 1, C.mute, 'left')
     for (let t = 0; t < T; t++) {
       const x = x0 + t * dx, a = t < shown ? 1 : 0.15
@@ -231,7 +231,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const ha = eout(clamp((p - 0.5) / 0.12))
     if (ha <= 0) return
     const n = mamba.toks.length, cw = 12, ch = 12, hx = W - pad - n * cw - 10, hy = top + 70
-    title('real Δ · mamba-130m', hx, top + 12, ha)
+    title('mean Δ · mamba-130m', hx, top + 12, ha)
     caption('rows: layers 1–24,', hx, top + 30, ha, C.mute, 'left')
     caption('each scaled to its max', hx, top + 46, ha, C.mute, 'left')
     mamba.meanDelta.forEach((row, l) => {
@@ -249,7 +249,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     if (f) {
       ctx.strokeStyle = rgba(C.ink, 1); ctx.lineWidth = 2; ctx.strokeRect(hx + f.j * cw - 1, hy + f.i * ch - 1, cw + 1, ch + 1)
       const v = mamba.meanDelta[f.i][f.j]
-      mk.formula = { segs: [[`layer ${f.i + 1}, ‘${mamba.toks[f.j].replace(/^Ġ/, '')}’`, C.ink], ['  mean Δ  ', C.mute], [fmtF(v), C.ink]], note: `Averaged over the layer’s 1,536 channels; the largest in this layer is ${fmtF(Math.max(...mamba.meanDelta[f.i]))}. Real Mamba-130m on “${mamba.text}”.` }
+      mk.formula = { segs: [[`layer ${f.i + 1}, ‘${mamba.toks[f.j].replace(/^Ġ/, '')}’`, C.ink], ['  mean Δ  ', C.mute], [fmtF(v), C.ink]], note: `Averaged over Mamba-130m’s 1,536 channels on “${mamba.text}”; the peak in this layer is ${fmtF(Math.max(...mamba.meanDelta[f.i]))}.` }
     }
   }
 
@@ -274,7 +274,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     }
     bars(pad + 60, 'gpt-2 small · attention', '124M, trained on WebText', GPT.map((r) => ({ s: r.sym, p: r.p })), 0.1)
     bars(W / 2 + 40, 'mamba-130m · no attention', '130M, trained on the Pile', mamba.next, 0.3)
-    mk.formula = { segs: [['GPT-2 ', C.ink2], [`${GPT[0].sym} ${fmt(GPT[0].p * 100)}%`, C.ink], ['     ·     ', C.mute], ['Mamba ', C.ink2], [`${mamba.next[0].s} ${fmt(mamba.next[0].p * 100)}%`, C.ink]], note: 'Real outputs of both models; they were trained on different text with different byte-level BPE tokenizers, so the probabilities are not directly comparable. The Mamba paper reports its 3B model matching Transformers twice its size.' }
+    mk.formula = { segs: [['GPT-2 ', C.ink2], [`${GPT[0].sym} ${fmt(GPT[0].p * 100)}%`, C.ink], ['     ·     ', C.mute], ['Mamba ', C.ink2], [`${mamba.next[0].s} ${fmt(mamba.next[0].p * 100)}%`, C.ink]], note: 'Both models were trained on different corpora with different byte-level BPE tokenizers, so raw probabilities are not directly comparable. The Mamba paper reports its 3B model matching Transformers twice its size.' }
   }
 
   return { blocks: sceneBlocks, cost: sceneCost, scan: sceneScan, select: sceneSelect, predict: scenePredict }

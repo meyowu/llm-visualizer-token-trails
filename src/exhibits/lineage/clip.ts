@@ -40,8 +40,8 @@ const COMPARE: Record<string, [string, string]> = {
 
 const CAPS: Record<string, [string, string]> = {
   towers: ['CLIP has two encoders. The text one is shaped like GPT-2 (causal, 12 layers) but outputs one vector, read at the end-of-text token, instead of next-token scores. The image one is a Vision Transformer. Each vector is projected to 512 numbers and scaled to length 1.', 'image → ViT → 512 · text → Transformer → 512'],
-  space: ['These are real CLIP embeddings of four drawn images and their captions. On their first principal component, all images sit on one side and all captions on the other (the known “modality gap”); on the second, the heart’s picture and caption sit at one end and the triangle’s at the other, while the square and the star, pictures and captions alike, fall close together in between.', 'length-1 vectors · dot product = cosine'],
-  matrix: ['Training takes a batch of image–caption pairs and computes every image against every caption: one matrix product. The loss pushes the diagonal (the true pairs) up and everything else down, along rows and along columns. Real CLIP numbers; hover the cells.', 'S = I · Tᵀ · softmax both ways'],
+  space: ['CLIP ViT-B/32 embeddings of four drawn shapes and their captions. Along the first principal component, images cluster on one side and text on the other (the “modality gap”); along the second, matching shapes and captions line up from heart to triangle.', 'length-1 vectors · dot product = cosine'],
+  matrix: ['Training scores every image against every caption in a batch with one matrix product, pushing the true diagonal pairs up and mismatched pairs down along both rows and columns. Hover any cell to inspect CLIP’s scores.', 'S = I · Tᵀ · softmax both ways'],
   zeroshot: ['Because labels are just text, CLIP classifies without training for the task: write one caption per class, embed them, and pick the most similar. CLIP was never trained on these shapes, yet all eight answers here are right.', 'class = argmax cos(image, “a photo of a …”)'],
   scale: ['The raw cosines are close together (0.2 to 0.4). CLIP multiplies them by a learned scale, the inverse of a temperature, before the softmax. It starts at 14.3 and training pushes it to its cap of 100, which turns small gaps into confident answers.', 'softmax(100 · cos)'],
 }
@@ -63,7 +63,7 @@ export function mountClip(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 500],
-    aria: 'CLIP compared with GPT-2: an image encoder and a text encoder map pictures and captions into one shared space, trained so that each image is most similar to its own caption; real CLIP similarities for four drawn shapes.',
+    aria: 'CLIP compared with GPT-2: separate image and text encoders project pictures and captions into a shared embedding space, illustrated with CLIP ViT-B/32 similarities for four drawn shapes.',
     phases: PHASES, learn: 'clip', tokens: TOKS, compare: COMPARE, caps: CAPS,
     still: ['matrix', 11],
     hints: {
@@ -140,7 +140,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
   function sceneSpace(p: number) {
     const { W, H } = stage, avail = H - top - bot
     const fin = eout(clamp(p / 0.08)), cs = 18, x0 = pad + 170
-    title('first 8 of 512 dims, real', x0, top + 12, fin)
+    title('first 8 of 512 dims', x0, top + 12, fin)
     const rowY = (r: number) => top + 36 + r * 42
     for (let r = 0; r < 2 * N; r++) {
       const a = fin * eout(clamp((p - 0.04 - r * 0.04) / 0.08)), isImg = r < N, j = r % N, y = rowY(r)
@@ -181,7 +181,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
         ctx.font = F.mono(11); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(hue(j), ma); raw(() => ctx.fillText(clip.captions[j].text, X(tx) - 14, tY[j]))
       }
     }
-    mk.formula = { segs: [['‖i‖ = ‖t‖ = 1', C.ink2], ['     ·     ', C.mute], ['i · t = cos(angle between them)', C.ink]], note: 'Real CLIP ViT-B/32 embeddings. The map is a projection of 512 dimensions onto the two directions along which these 8 vectors vary most; the horizontal one separates the two kinds of input, the vertical one the four items.' }
+    mk.formula = { segs: [['‖i‖ = ‖t‖ = 1', C.ink2], ['     ·     ', C.mute], ['i · t = cos(angle between them)', C.ink]], note: 'CLIP ViT-B/32 embeddings projected from 512 dimensions onto their top two principal components: the horizontal axis separates images from text, while the vertical axis separates the four shapes.' }
   }
 
   /* ---------- scene 3: the contrastive matrix ---------- */
@@ -224,8 +224,8 @@ function scenes({ stage, ctx, mk, k }: Env) {
       caption('a 32,768 × 32,768 matrix every step', rR.x, top + 76, la, C.ink2, 'left')
     }
     const fs = mk.resolve({ s: { g, K: SHOW } })
-    if (fs && mk.focus?.key !== 'x') mk.gemmOverlay({ A: { x: rI.x, y: rS.y + (cS - c) / 2, c }, Av: Ivals, B: { x: rS.x + (cS - c) / 2, y: rT.y, c }, Bv: TcolT, C: rS, f: fs, names: ['S', 'I', 'Tᵀ'], note: tf('{} image · {}. Only {} of the {} terms are drawn; the other {} are added as one number. Real CLIP values.', t(LABELS[fs.i]), `“${clip.captions[fs.j].text}”`, 8, 512, 504), more: { n: 512 - SHOW, sum: rest }, fmtC: fmtF })
-    else mk.formula = { segs: [['S = I · Tᵀ', C.ink], ['     ·     ', C.mute], ['loss = ½ (CE over rows + CE over columns), targets on the diagonal', C.ink2]], note: 'Each image should pick out its own caption among the batch, and each caption its own image. Real CLIP ViT-B/32 numbers for four drawn shapes.' }
+    if (fs && mk.focus?.key !== 'x') mk.gemmOverlay({ A: { x: rI.x, y: rS.y + (cS - c) / 2, c }, Av: Ivals, B: { x: rS.x + (cS - c) / 2, y: rT.y, c }, Bv: TcolT, C: rS, f: fs, names: ['S', 'I', 'Tᵀ'], note: tf('{} image · {}. Only {} of the {} CLIP dimensions are drawn; the remaining {} are summed into one term.', t(LABELS[fs.i]), `“${clip.captions[fs.j].text}”`, 8, 512, 504), more: { n: 512 - SHOW, sum: rest }, fmtC: fmtF })
+    else mk.formula = { segs: [['S = I · Tᵀ', C.ink], ['     ·     ', C.mute], ['loss = ½ (CE over rows + CE over columns), targets on the diagonal', C.ink2]], note: 'Each image should match its own caption across the batch, and vice versa. Scores come from CLIP ViT-B/32 on four drawn shapes.' }
   }
 
   /* ---------- scene 4: zero-shot classification ---------- */
@@ -257,8 +257,8 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const f = mk.focus && (mk.focus.key === 'zs' || mk.focus.key === 'zc') ? mk.focus : null
     if (f) {
       const d = f.key === 'zs' ? clip.shapes : clip.colours, P = softmax(d.sim[f.i].map((v) => v * clip.scale))
-      mk.formula = { segs: [[tf('{} image · {}', t(LABELS[f.i]), `“${d.texts[f.j]}”`), C.ink], ['   cos ', C.mute], [fmtF(d.sim[f.i][f.j]), C.ink2], ['  →  p ', C.mute], [fmtF(P[f.j]), C.ink]], note: 'The probability is a softmax of 100 × cosine over the four prompts. Real CLIP ViT-B/32.' }
-    } else mk.formula = { segs: [['p(class | image) = softmax over classes of 100 · cos(i, t_class)', C.ink]], note: 'The classes are written as captions and embedded once. Swapping in new classes needs no training, only new captions. Real CLIP ViT-B/32 on four drawn shapes.' }
+      mk.formula = { segs: [[tf('{} image · {}', t(LABELS[f.i]), `“${d.texts[f.j]}”`), C.ink], ['   cos ', C.mute], [fmtF(d.sim[f.i][f.j]), C.ink2], ['  →  p ', C.mute], [fmtF(P[f.j]), C.ink]], note: 'Probabilities come from applying softmax to 100 × cosine across the four CLIP ViT-B/32 prompts.' }
+    } else mk.formula = { segs: [['p(class | image) = softmax over classes of 100 · cos(i, t_class)', C.ink]], note: 'Classes are embedded once as text prompts; swapping in new labels requires only new captions, with no retraining (CLIP ViT-B/32 on four drawn shapes).' }
   }
 
   /* ---------- scene 5: the learned temperature ---------- */

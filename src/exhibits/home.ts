@@ -53,7 +53,7 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
       <div class="home-mark" aria-hidden="true"></div>
       <div class="home-title" aria-hidden="true">Token Trails</div>
       <p class="home-tag">${t('Follow the tokens through AI systems')}</p>
-      <p class="home-line">${t('What comes after “The cat sat on the”? Compare GPT-2’s top guesses and trace their probabilities back through the model.')}</p>
+      <p class="home-line">${t('What comes after “The cat sat on the”? Trace GPT-2’s probabilities layer by layer, then explore modern architectures, training, serving and agents.')}</p>
       <div class="home-go">
         <a class="st-go home-start" href="${routeHref('start')}">${t('Start the tour →')}</a>
         ${resume ? `<a class="st-go st-resume home-resume" href="${routeHref(resume.route, `phase=${resume.phase}`)}">${t('Resume')}: ${t(pageName(resume.route) ?? resume.route.split('/').pop() ?? '')} ›</a>` : ''}

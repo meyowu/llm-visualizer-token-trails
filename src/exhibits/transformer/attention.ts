@@ -375,11 +375,11 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
   }
 
   const CAPS: Record<string, [string, string]> = {
-    qkv: ['X (after ln_1) is multiplied by W_Q, W_K and W_V; GPT-2 adds biases, the toy leaves them out. A query is what a token looks for, a key what it offers, a value what it hands over when chosen. GPT-2 does all three in one GEMM, X · W_qkv.', 'GPT-2 [N×768]·[768×2304] + b · 3.5 MFLOPs / token'],
+    qkv: ['X (after ln_1) is multiplied by W_Q, W_K and W_V; GPT-2 adds biases, which this small example omits. A query is what a token looks for, a key what it offers and a value what it passes on when selected. GPT-2 computes all three in one GEMM, X · W_qkv.', 'GPT-2 [N×768]·[768×2304] + b · 3.5 MFLOPs / token'],
     scores: ["Q times K transposed. Row i, column j is the dot product of token i's query with token j's key: how much i should attend to j. Each head works in its own slice of d_model / heads numbers (64 in GPT-2, 4 here). The grid is N × N: 25 cells here, over a million per head at 1,024 tokens, so doubling the context quadruples this step.", 'GPT-2 12 × [N×64]·[64×N]'],
     scale: ['Divide by √d_head. Dot products grow with dimension; scaling keeps softmax from saturating from the start.', 'toy ÷ 2 · GPT-2 ÷ 8'],
     mask: ['Position i predicts token i + 1, so it may only look at positions ≤ i: the upper triangle is set to −∞. In training every position is predicted at once, and without the mask each could just read the next word.', 'causal: j > i → −∞'],
-    softmax: ["Softmax each row, turning scores into weights that sum to 1; −∞ becomes 0 after exp. Each row is one token's attention distribution. These toy weights are random, so the pattern means nothing; the Forward pass shows GPT-2's real heads.", 'A = softmax(S / √d + mask)'],
+    softmax: ['Softmax normalises each row into weights summing to 1, turning −∞ into 0. Each row is one token’s attention distribution. These small example weights are random; see Forward pass for GPT-2’s trained heads.', 'A = softmax(S / √d + mask)'],
     av: ['Weight the rows of V by attention and sum them. Output row i blends the values of every visible token, and its color blends with them. The panel on the right breaks down the current row.', 'GPT-2 12 × [N×N]·[N×64]'],
     out: ["Concatenate the heads' outputs, multiply by W_O to mix them, and add the result back to the residual stream. Several small heads can each follow a different relation for the cost of one big one. In code: (B, T, 768) is split into (B, 12, T, 64) for attention and merged back here.", 'GPT-2 [N×768]·[768×768] + b · 1.2 MFLOPs / token'],
   }

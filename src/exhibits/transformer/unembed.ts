@@ -93,7 +93,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
     formula: true,
     eyebrow: 'Inside the model · Unembed & Sampling',
     title: 'Unembed & Sampling',
-    subtitle: 'LM head · tied to W_E · real run',
+    subtitle: 'LM head · tied to W_E · GPT-2 small',
     back: { label: 'Forward pass', onClick: () => nav('anatomy?phase=unembed') }, // back to the step that opens this view
     specs: [
       { label: 'shown', value: 'real GPT-2' },
@@ -102,7 +102,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
       { label: 'LM head', value: 'W_Eᵀ, tied' },
     ],
   })
-  const stage = new Stage(frame.stageHost, 1040, 470, 'Unembedding and sampling with numbers from a real GPT-2 small run: the last position passes through ln_f, is scored against every vocabulary embedding to give logits, which are divided by the temperature, turned into probabilities by softmax, and sampled.')
+  const stage = new Stage(frame.stageHost, 1040, 470, 'GPT-2 small unembedding and sampling: the final position passes through ln_f, projects against the vocabulary embeddings to produce logits, scales by temperature, applies softmax and samples a token.')
   const ctx = stage.ctx
   const player = new Player(PHASES, frame.controls, { playing: !reduced })
   teach(player, 'unembed')

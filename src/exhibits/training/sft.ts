@@ -63,7 +63,7 @@ const COMPARE: Record<string, [string, string]> = {
 const CAPS: Record<string, [string, string]> = {
   chat: [`A model never sees chat bubbles. The chat template turns the conversation into one token sequence, with special tokens around each turn: <|im_start|>, the role, the text, <|im_end|>. SFT trains on many such sequences; this one has ${N} tokens, ${answer.length} of them the answer.`, `${N} tokens · ${answer.length} in the answer`],
   grade: [`Training reads the whole sequence and, at every position, asks the model for the next token, exactly as in pretraining. Only the answer’s guesses are graded: their −log p is added up into the loss, while the prompt and template are masked. Before any tuning, Qwen3-1.7B-Base pays ${S.answerLoss.base.toFixed(2)} nats per answer token.`, `loss = mean −log p over the ${answer.length} answer tokens`],
-  before: [`What that training does, over many thousands of such examples: the same prompt, before and after. The base model treats the chat as a transcript to continue and writes the speaker label itself; the tuned model just answers. (Qwen’s real post-training used far more than SFT.)`, 'base: continue the text · tuned: answer it'],
+  before: [`Over thousands of examples, instruction tuning changes how the model responds to the same prompt: the base model continues it like a transcript and writes the next speaker label itself, whereas the tuned model answers directly. (Qwen’s full post-training also goes beyond SFT.)`, 'base: continue the text · tuned: answer it'],
   sharp: [`Training on answers also makes a model very sure of its own phrasing. On the answer written for this page, the tuned model gives most tokens a probability near 1, but where the page’s wording leaves its own it drops to nearly 0. Per token it pays ${S.cross.tuned[1].toFixed(2)} nats on its own answer and ${S.answerLoss.tuned.toFixed(2)} on this one.`, 'post-training sharpens the distribution'],
   untrained: [`Masked tokens get no gradient, so nothing holds the model’s guesses there in place. After post-training most of these tokens became more likely, but a few fell off a cliff: Qwen3 now gives “assistant” after <|im_start|> a probability of about 1 in ${odds(T[ASSIST_TOK].tuned!)}. It never has to predict it: the program writes the template.`, 'no loss, no training signal'],
 }
@@ -71,7 +71,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountSft(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: `We recorded the probabilities from ${S.base} and ${S.model} offline.`,
+      formulaHint: `Probabilities recorded offline from ${S.base} and ${S.model}.`,
       eyebrow: 'Training · After pretraining',
       title: 'SFT',
       subtitle: 'instruction tuning: the loss, on answers only',
@@ -220,7 +220,7 @@ function scenes({ stage, mk, k }: Env) {
     const sweep = clamp((p - 0.04) / 0.74), pos = 1 + sweep * (N - 1), done = sweep >= 1
     const cur = Math.min(N - 1, Math.floor(pos)), sub = done ? 1 : pos - cur
     const ha = eout(clamp(p / 0.05))
-    title(`bar: the probability ${S.base} gave the real next token`, pad, top + 6, 1)
+    title(`bar: the probability ${S.base} gave the actual next token`, pad, top + 6, 1)
     ALL.forEach((i) => {
       const l = L[i], a = done || i <= cur ? 1 : 0.3
       chip(i, l.x, l.y, a, !done && i === cur)

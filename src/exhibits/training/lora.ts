@@ -16,7 +16,7 @@ const PHASES = [
   { id: 'idea', name: 'Freeze W, learn A · B', short: 'W + AB', dur: 11 },
   { id: 'count', name: 'How few weights train', short: 'Params', dur: 9 },
   { id: 'train', name: 'Fine-tuning GPT-2', short: 'Train', dur: 11 },
-  { id: 'rank', name: 'Is a real change low-rank?', short: 'Rank', dur: 11 },
+  { id: 'rank', name: 'Are weight updates low-rank?', short: 'Rank', dur: 11 },
   { id: 'merge', name: 'Merge it, or swap it', short: 'Serve', dur: 8 },
 ]
 
@@ -61,7 +61,7 @@ export function mountLora(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'LoRA: a frozen weight matrix plus a low-rank product of two thin matrices; a real rank-4 run on GPT-2 small against full fine-tuning; how low-rank a narrow fine-tune’s change is compared with Qwen3’s post-training; merging or swapping adapters.',
+    aria: 'LoRA adapters: adding a low-rank product A · B to a frozen matrix, comparing rank-4 LoRA against full fine-tuning on GPT-2 small, measuring update rank against Qwen3 post-training and merging adapters for serving.',
     phases: PHASES, learn: 'lora', tokens: words(['a', 'b', 'c', 'd', 'e', 'f']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     hints: { idea: 'Hover or tap a cell of A · B for its sum.' },
     still: ['train', 10.5],
@@ -86,7 +86,7 @@ function scenes({ stage, mk, k }: Env) {
     mk.hit('d', rD, 6, 8)
     const fs = mk.resolve({ d: { g, K: 2 } })
     if (fs) mk.gemmOverlay({ A: rA, Av: TA, B: rB, Bv: TB, C: rD, f: fs, names: ['ΔW', 'A', 'B'], note: 'Each cell of ΔW is a sum of just r products. Every row of ΔW is a mix of the same r rows of B: that is what rank r means.' })
-    else mk.formula = { segs: [['ΔW = A · B', C.ink], ['   ', C.mute], ['d·r + r·k numbers instead of d·k', C.ink2]], note: 'Toy numbers. In the real run below, W is 768 × 2,304 and r = 4: 12,288 trainable numbers per matrix instead of 1,769,472.' }
+    else mk.formula = { segs: [['ΔW = A · B', C.ink], ['   ', C.mute], ['d·r + r·k numbers instead of d·k', C.ink2]], note: 'Sample dimensions. In the GPT-2 run below, W is 768 × 2,304 and r = 4, giving 12,288 trainable parameters per matrix instead of 1,769,472.' }
     caption('toy numbers', rW.x, rW.y - 20, fin, C.mute, 'left')
   }
 

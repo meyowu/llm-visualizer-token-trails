@@ -58,7 +58,7 @@ export function mountDistill(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'Knowledge distillation: the one-hot label against GPT-2 small’s real next-token distribution, the distribution at three temperatures, distilgpt2’s distribution against its teacher’s with the KL loss, the KL per position on an unseen text, and the two ways current models are distilled.',
+    aria: 'Knowledge distillation: comparing a one-hot target with GPT-2 small’s next-token distribution across temperatures, distilgpt2’s KL loss against its teacher and common distillation recipes.',
     phases: PHASES, learn: 'distill', tokens: words(['The', 'cat', 'sat', 'on', 'the']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     hints: { text: 'Hover or tap a bar for that position’s token and both losses.' },
     still: ['match', 9],

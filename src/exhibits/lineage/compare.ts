@@ -108,8 +108,8 @@ export function mountCompare(root: HTMLElement, nav: Nav): () => void {
     ]
   }
   const CAPS: Record<string, [string, string]> = {}
-  const HEADS = 'The query heads at the top read from the key and value heads below. GQA shares a KV head across queries. Latent attention caches a compact vector per token, compressed attention groups tokens into blocks and linear attention keeps a fixed-size state.'
-  const MLP = 'In a dense MLP, every token uses the same network. In a mixture of experts, the router selects a few smaller networks per token. Shared experts process every token. The highlighted cells show which experts handled this one.'
+  const HEADS = 'The query heads at the top read from the key and value heads below. GQA shares one KV head across several queries, latent attention caches a compact vector per token, compressed attention groups tokens into blocks and linear attention keeps a fixed-size state.'
+  const MLP = 'In a dense MLP, every token passes through the same network; in a mixture of experts, the router picks a few smaller networks per token while shared experts process every token. Highlighted cells mark the experts active for this token.'
   function captions() {
     const a = A(), b = B()
     if (!b) {
@@ -118,8 +118,8 @@ export function mountCompare(root: HTMLElement, nav: Nav): () => void {
       CAPS.layers = [tf('One column per layer: its attention above, its MLP below. {}: {}.', a.name, join(patternText(a))), tf('{} layers', a.layers)]
       CAPS.heads = [HEADS, tf('per token: {}', fmtBytes(2 * growing(a)))]
       CAPS.mlp = [MLP, tf('width per token: {}', nf(tokenWidth(a)))]
-      CAPS.params = [tf('{} has {} parameters. Each token uses {} of them. Hatched areas mark experts that stay in memory but skip this token.', a.name, fmtParams(a.params.total), fmtParams(a.params.active)), tf('{} per token', fmtParams(a.params.active))]
-      CAPS.kv = [tf('For a sequence of {} tokens at 16-bit precision, {} needs {} of cache. The curves flatten for sliding windows and fixed states. Full and latent attention add an entry per token. Compressed attention adds one per block.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
+      CAPS.params = [tf('{} has {} parameters and uses {} per token; hatched areas mark experts that stay in memory but skip this token.', a.name, fmtParams(a.params.total), fmtParams(a.params.active)), tf('{} per token', fmtParams(a.params.active))]
+      CAPS.kv = [tf('For a {}-token sequence at 16-bit precision, {} needs {} of cache. Sliding-window and linear layers flatten out, whereas full and latent attention add an entry per token and compressed attention adds one per block.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
       return
     }
     const n = Math.min(32768, a.context, b.context)
@@ -127,8 +127,8 @@ export function mountCompare(root: HTMLElement, nav: Nav): () => void {
     CAPS.layers = [tf('One column per layer: its attention above, its MLP below. {}: {}. {}: {}.', a.name, join(patternText(a)), b.name, join(patternText(b))), tf('{} layers · {} layers', a.layers, b.layers)]
     CAPS.heads = [HEADS, tf('per token: {} · {}', fmtBytes(2 * growing(a)), fmtBytes(2 * growing(b)))]
     CAPS.mlp = [MLP, tf('width per token: {} · {}', nf(tokenWidth(a)), nf(tokenWidth(b)))]
-    CAPS.params = [tf('{} has {} parameters and uses {} per token. {} has {} and uses {} per token. Hatched experts stay in memory but skip this token.', a.name, fmtParams(a.params.total), fmtParams(a.params.active), b.name, fmtParams(b.params.total), fmtParams(b.params.active)), tf('{} · {} per token', fmtParams(a.params.active), fmtParams(b.params.active))]
-    CAPS.kv = [tf('For a sequence of {} tokens at 16-bit precision, {} needs {} of cache and {} needs {}. The curves flatten for sliding windows and fixed states. Full and latent attention add an entry per token. Compressed attention adds one per block.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n)), b.name, fmtBytes(kvBytes(b, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
+    CAPS.params = [tf('{} has {} parameters ({} per token), while {} has {} ({} per token); hatched experts stay in memory but skip this token.', a.name, fmtParams(a.params.total), fmtParams(a.params.active), b.name, fmtParams(b.params.total), fmtParams(b.params.active)), tf('{} · {} per token', fmtParams(a.params.active), fmtParams(b.params.active))]
+    CAPS.kv = [tf('For a {}-token sequence at 16-bit precision, {} needs {} of cache and {} needs {}. Sliding-window and linear layers flatten out, whereas full and latent attention add an entry per token and compressed attention adds one per block.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n)), b.name, fmtBytes(kvBytes(b, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
   }
   /** The table: label, and each model's value as English pieces (the second empty when the model stands alone). */
   function diffRows(): [string, string, string, string[], string[]][] {

@@ -104,11 +104,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  sgd: [`A toy loss over two weights, with a valley 100 times steeper across than along. Plain gradient descent steps against the gradient. A step size that is safe across the valley is tiny along it, so it zigzags and crawls: loss ${lossAt(P_SGD)[20].toFixed(2)} after 20 steps.`, 'w ← w − η · g'],
+  sgd: [`A two-weight loss surface shaped like a valley 100 times steeper across than along. Plain gradient descent steps against the gradient, so a step size safe across the walls crawls along the floor: loss ${lossAt(P_SGD)[20].toFixed(2)} after 20 steps.`, 'w ← w − η · g'],
   momentum: [`Momentum keeps a running sum of past gradients. The zigzags across the valley cancel out and the steady push along it adds up, so it moves further per step.`, 'v ← β v + g ·  w ← w − η v'],
   adam: [`Adam divides each weight’s step by a running size of its own gradients. Steep and shallow directions then move at a similar pace, set by η, whatever their scale. It is the default for Transformers.`, 'w ← w − η · m̂ / (√v̂ + ε)'],
   decay: [`Weight decay pulls every weight a little toward zero each step, which keeps them from growing without need. AdamW applies it directly to the weight instead of through the gradient, so Adam’s scaling does not weaken it.`, 'w ← w − η (m̂/(√v̂+ε) + λ w)'],
-  muon: [`Adam scales each weight alone; Muon takes a weight matrix’s update as a whole and evens out its directions, so weak ones move about as far as strong ones. On GPT-2’s real gradient, five Newton–Schulz steps lift each direction toward 1. Kimi K2 and DeepSeek-V4 trained most of their matrices this way.`, 'O ≈ U Vᵀ of G = U Σ Vᵀ · 5 matrix steps'],
+  muon: [`Adam scales each weight individually, whereas Muon evens out the update directions of a whole weight matrix so weak directions move nearly as far as strong ones. On this GPT-2 gradient slice, five Newton–Schulz steps push each singular value toward 1; Kimi K2 and DeepSeek-V4 trained most of their hidden matrices this way.`, 'O ≈ U Vᵀ of G = U Σ Vᵀ · 5 matrix steps'],
   schedule: [`The step size changes over training. LLaMA 2 warmed up linearly for ${WARM.toLocaleString('en-US')} steps (Adam’s running averages start noisy), then followed a cosine down to 10% of its peak of 3 × 10⁻⁴ over about half a million steps.`, 'warmup 2,000 · cosine to 10%'],
   memory: [`Adam keeps two numbers per weight, m and v, usually in 32 bits, beside a 32-bit master copy of the weights. Training a model needs several times the memory of running it.`, '≈ 16 bytes per weight vs 2 to serve'],
 }
@@ -116,7 +116,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountOptimizer(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'The example uses two weights so we can plot the loss. Each optimizer computes its own updates. Schedule and memory figures come from full-size models.',
+      formulaHint: 'The example uses two weights so the loss surface can be plotted. Each optimizer computes its updates live, while schedule and memory figures come from full-size models.',
       eyebrow: 'Training',
       title: 'Optimizer',
       subtitle: 'SGD, momentum, Adam, AdamW, Muon, and the schedule',
@@ -127,7 +127,7 @@ export function mountOptimizer(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'Optimizers on a toy loss surface with a narrow valley: gradient descent zigzags, momentum moves further, Adam scales each weight’s step; AdamW adds weight decay; a warmup and cosine learning-rate schedule; and the memory Adam’s state needs for a real model.',
+    aria: 'Comparing optimizers on a narrow loss valley: gradient descent zigzags, momentum moves faster, Adam scales each coordinate, AdamW decouples weight decay, and a warmup-cosine schedule governs the step size alongside Adam’s memory footprint.',
     phases: PHASES, learn: 'optimizer', tokens: words(['x', 'y']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['adam', 10],
     scenes,
@@ -240,7 +240,7 @@ function scenes({ stage, mk, k }: Env) {
     const X = XS[k].map((r, i) => r.map((v, j) => lerp(v, XS[k + 1][i][j], u)))
     const S = SIG[k].map((v, i) => lerp(v, SIG[k + 1][i], u)), done = Math.min(NS_STEPS, f)
     title('gradient G · 8 × 8 of 3,072 × 768', gx, y0 - 30, 1)
-    caption('block 12 MLP · real GPT-2', gx, y0 - 12, 1, C.mute, 'left')
+    caption('block 12 MLP · GPT-2 small', gx, y0 - 12, 1, C.mute, 'left')
     cells(G, gx, y0, c, C.tok[0], 1)
     const a1 = eout(clamp((p - 0.08) / 0.1))
     ctx.font = F.mono(16); ctx.fillStyle = rgba(C.mute, a1); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('→', gx + 8 * c + 45, y0 + 4 * c)

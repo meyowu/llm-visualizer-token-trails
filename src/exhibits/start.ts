@@ -64,11 +64,11 @@ export function mountStart(root: HTMLElement, nav: Nav): () => void {
       </section>
       <section class="st-train">
         <h2>${t(`Where do the numbers come from?`)}</h2>
-        <p>${t(`Every weight in GPT-2 comes from <b>training</b> on about 40 GB of web text. The model predicted the next token at each position. After each batch, the optimizer adjusted the weights to reduce the loss described on the Next-token loss page. The tokenizer learned its merge rules separately by counting adjacent pairs of symbols.`)}</p>
+        <p>${t(`Every weight in GPT-2 comes from <b>training</b> on about 40 GB of web text: the model predicts each next token, and after every batch the optimizer adjusts the weights to lower the loss shown on the Next-token loss page. The tokenizer learns its merge rules separately by counting adjacent pairs of symbols.`)}</p>
       </section>
       <section class="st-real">
         <h2>${t(`Which numbers come from GPT-2?`)}</h2>
-        <p>${t(`Forward pass and Unembed use results recorded from GPT-2 small. For the cell-by-cell matrix animations, we use a smaller example with 8 numbers per token instead of 768. Look for <code>shown: toy</code> next to GPT-2’s dimensions.`)}</p>
+        <p>${t(`Forward pass and Unembed show numbers recorded from GPT-2 small. The cell-by-cell matrix animations use a smaller example with 8 numbers per token instead of 768; look for <code>shown: toy</code> next to GPT-2’s dimensions.`)}</p>
       </section>
     </div>`
 

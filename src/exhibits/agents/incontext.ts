@@ -39,7 +39,7 @@ const COMPARE: Record<string, [string, string]> = {
 const CAPS: Record<string, [string, string]> = {
   zero: [`With only “${Q}:” to go on, GPT-2 small favours a newline or “The”. It gives “ Cairo” a probability of ${pct(CAP.rows[0].p)}.`, `p( Cairo | “${Q}:” ) = ${pct(CAP.rows[0].p)}`],
   shots: [`One country–capital example raises the probability of “ Cairo” to ${pct(CAP.rows[1].p)}. GPT-2’s weights stay fixed. With one example, the correct capital ranks first for ${icl.curve[1].top1} of ${icl.countries} countries.`, 'examples in the context, weights fixed'],
-  program: [`Keep the question, change the examples, and the model computes a different function: capital, language or continent. Each is GPT-2’s real top guess after two examples. This is in-context learning: the prompt acts as the program.`, 'same weights · same question · three tasks'],
+  program: [`Keep the question and swap the examples, and GPT-2 switches tasks between capital, language and continent. Each top prediction shown comes after just two examples: in-context learning lets the prompt steer the task without touching weights.`, 'same weights · same question · three tasks'],
   copy: [`Part of how: in ${layerHead}, the last “:” puts ${pct(HEAD.share)} of its attention on the words that followed the earlier colons, the answers. It looks for what came after this token before and copies from there. Heads that do this are called induction heads.`, `${layerHead}: attention from the last “:”`],
   bias: [`Copying also brings bias. With two “Europe” labels among three examples, GPT-2 says “ Europe” for ${Q}; “ Africa” drops to ${pct(T.continent.rows[3].p)}. With capitals, the last example (Rome) pulls in “ Rome” and “ Milan”. More examples do not help here: ${icl.curve[1].top1}, ${icl.curve[2].top1}, ${icl.curve[3].top1}, ${icl.curve[4].top1} of ${icl.countries} right with 1 to 4.`, 'majority and recency bias'],
   instruct: [`Given only the instruction, GPT-2 keeps writing text like its training data. ${icl.tuned.model} was instruction-tuned: trained further on instructions and answers in a chat template. It answers “${icl.tuned.answer}” with no examples. Examples still help to pin down a format, at ${extra} tokens for three here, paid on every call.`, 'the instruction is the program'],
@@ -172,7 +172,7 @@ function scenes({ stage, mk, k }: Env) {
     const ba = eout(clamp((p - 0.4) / 0.12))
     HEAD.answers.forEach((j) => caption('after “:”', cx(j), y + 30, ba, C.mute))
     const segs = HEAD.answers.map((j) => [`${symbolText(toks[j]).trim()} ${pct(HEAD.row[j])}`, C.ink] as [string, typeof C.ink])
-    mk.formula = { segs: [...segs.flatMap((s, i) => (i ? [[' + ', C.mute] as [string, typeof C.ink], s] : [s])), ['  =  ', C.mute], [pct(HEAD.share), C.ink2]], note: 'Real attention weights. The latest example gets the most. An induction head matches the current token (“:”) with its earlier copies and attends to the token after each one; later layers turn that into “ Cairo”.' }
+    mk.formula = { segs: [...segs.flatMap((s, i) => (i ? [[' + ', C.mute] as [string, typeof C.ink], s] : [s])), ['  =  ', C.mute], [pct(HEAD.share), C.ink2]], note: 'GPT-2’s attention weights give the most weight to the latest example. An induction head matches the current “:” with earlier colons and attends to the token after each one; later layers turn that into “ Cairo”.' }
   }
 
   /* ---------- 5: bias ---------- */

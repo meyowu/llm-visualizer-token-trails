@@ -155,11 +155,11 @@ export function mountLoss(root: HTMLElement, _nav: Nav): () => void {
   }
 
   const CAPS: Record<string, [string, string]> = {
-    shift: ['Training reads real text. Every position predicts the token after it, so one sentence is five examples scored at once; the causal mask keeps each position from seeing its answer.', 'inputs = tokens[:-1] · targets = tokens[1:]'],
+    shift: ['Training runs directly on text. Every position predicts the token after it, so one sentence gives five training targets at once while the causal mask hides each answer.', 'inputs = tokens[:-1] · targets = tokens[1:]'],
     predict: ['For each example, how much probability does GPT-2 small give the right next token? It knows little from “The” alone and much more by “on the”.', 'p(target | context)'],
     loss: ['The loss for one example is −log p: 0 for a certain right answer, large for a surprised one. Training minimises the average over billions of tokens, the cross-entropy.', 'loss = −(1/N) Σ log p(target)'],
     grad: ['The gradient of the loss with respect to the logits is simple: the probabilities minus a one-hot of the target. It says: raise the right token, lower the rest by as much as they took.', '∂L/∂z = p − y'],
-    step: ['Stepping against the gradient raises the right token’s probability and lowers the loss. Here the logits are stepped directly as a toy; real training reaches them through the weights, one batch at a time.', 'z ← z − η (p − y)'],
+    step: ['Stepping against the gradient raises the target token’s probability and lowers the loss. This simplified step updates the logits directly; in full training, backpropagation carries the update through the weights one batch at a time.', 'z ← z − η (p − y)'],
   }
   if (reduced && player.t === 0) player.t = player.start('loss') + 5
   player.describe = (i) => CAPS[PHASES[i].id]

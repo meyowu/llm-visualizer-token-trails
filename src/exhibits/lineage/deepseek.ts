@@ -87,7 +87,7 @@ const CAPS: Record<string, [string, string]> = {
   mla: ['MLA squeezes each token’s vector into a latent c of 512 numbers (2 here) and caches only that. Every head’s keys and values are rebuilt from c by up-projections. Position goes into a separate 64-number RoPE key shared by all heads, which is cached too. Hover the cells.', 'c = h · W_DKV · K = c · W_UK · V = c · W_UV'],
   cache: ['Per token and layer, full multi-head attention would cache 2 × 128 heads × 128 numbers; MLA caches 512 + 64. Over 61 layers that is 3.8 MiB against 69 KiB per token, 57 times less, which is what makes a 128K-token context affordable.', '(512 + 64) × 61 layers × 2 bytes'],
   moe: ['DeepSeekMoE splits the experts into many small ones: 256 routed experts, 8 chosen per token, plus one shared expert every token uses. Scores are sigmoids, normalised over the chosen 8. More, smaller experts give far more combinations to specialise.', '1 shared + top 8 of 256 routed'],
-  balance: ['To keep experts evenly used without an extra loss term, each expert has a bias that is added to its score only when choosing experts. After each step, an overloaded expert’s bias goes down and an idle one’s goes up. Shown with 16 toy experts and 64 tokens.', 'choose by s_i + b_i · weight by s_i'],
+  balance: ['To balance load without an auxiliary loss, each expert gets a routing bias added only during selection. After each step, overloaded experts lower their bias and underused ones raise theirs (shown with 16 experts and 64 tokens).', 'choose by s_i + b_i · weight by s_i'],
 }
 
 export function mountDeepseek(root: HTMLElement, nav: Nav): () => void {
@@ -217,11 +217,11 @@ function scenes({ stage, ctx, mk, k }: Env) {
         caption('MHA: K and V', tx, ty + 30, cb, C.mute, 'left')
         ctx.font = F.mono(13, 500); ctx.textAlign = 'left'; ctx.fillStyle = rgba(C.ink2, cb)
         ctx.fillText('2 × 2 × 4 = 16', tx, ty + 50)
-        caption('real, per layer: 32,768', tx, ty + 68, cb, C.mute, 'left')
+        caption('DeepSeek-V3 per layer: 32,768', tx, ty + 68, cb, C.mute, 'left')
         caption('MLA: c (+ RoPE key)', tx, ty + 104, cb, C.mute, 'left')
         ctx.font = F.mono(13, 500); ctx.fillStyle = rgba(C.ink, cb)
         ctx.fillText('2', tx, ty + 124)
-        caption('real, per layer: 512 + 64 = 576', tx, ty + 142, cb, C.mute, 'left')
+        caption('DeepSeek-V3 per layer: 512 + 64 = 576', tx, ty + 142, cb, C.mute, 'left')
       }
     }
     const fs = mk.resolve({ c: { g: g1, K: DM }, k: { g: g2, K: DC }, v: { g: g3, K: DC } })
@@ -301,7 +301,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       mk.formula = r >= 0
         ? { segs: [[`E${e + 1}`, C.ink], ['  s = σ(u · e)  =  ', C.mute], [fmtF(MOE.s[e]), C.ink2], ['  →  weight  ', C.mute], [fmtF(MOE.w[r]), C.ink]], note: `Rank ${r + 1} of 8 for ‘cat’: it runs, and its output counts ${Math.round(MOE.w[r] * 100)}%.` }
         : { segs: [[`E${e + 1}`, C.ink], ['  s = σ(u · e)  =  ', C.mute], [fmtF(MOE.s[e]), C.ink2]], note: 'Not in the top 8 for ‘cat’: this expert does not run for it.' }
-    } else mk.formula = { segs: [['y = x + shared(x) + Σ over top 8:  g_i · E_i(x)', C.ink], ['     ·     ', C.mute], ['g_i = s_i / Σ s_j', C.ink2]], note: 'Toy affinities for one token (‘cat’). Each expert has a learned centroid e_i; the score is a sigmoid of its dot product with the token. The shared expert holds knowledge every token needs, so the routed ones can specialise.' }
+    } else mk.formula = { segs: [['y = x + shared(x) + Σ over top 8:  g_i · E_i(x)', C.ink], ['     ·     ', C.mute], ['g_i = s_i / Σ s_j', C.ink2]], note: 'Sample affinities for one token (‘cat’). Each expert has a learned centroid e_i scored by sigmoid(x · e_i); the shared expert handles common patterns so routed experts can specialise.' }
   }
 
   /* ---------- scene 5: balancing with a bias ---------- */

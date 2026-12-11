@@ -70,7 +70,7 @@ export function mountStructuredOutput(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 430],
-    aria: 'Structured output with real runs of GPT-2 small and Qwen3-1.7B: asked for JSON in words, the schema as an automaton, the vocabulary mask at one step, how much each step was masked, and valid output that is still wrong.',
+    aria: 'Structured output on GPT-2 small and Qwen3-1.7B: prompting for JSON without constraints, compiling a schema into an automaton, masking the vocabulary at each step and seeing how valid JSON can still hold a wrong answer.',
     phases: PHASES, learn: 'structured', tokens: words(['schema', 'token']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     hints: {
       ask: 'The replies are the models’ own text, unedited.',
@@ -216,7 +216,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
   /* ---------- 5: valid is not true ---------- */
   function sceneTruth(p: number) {
     const cols = [pad, pad + 170, pad + 380, pad + 610]
-    const heads = ['field', 'GPT-2 small', Q.model, 'the real GPT-2 small']
+    const heads = ['field', 'GPT-2 small', Q.model, 'actual GPT-2 small']
     heads.forEach((h, i) => runs([[i === 1 || i === 2 ? h : t(h), C.mute]], cols[i], top + 10, 1, F.small))
     ctx.strokeStyle = rgba(C.faint, 1); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad, top + 24.5); ctx.lineTo(stage.W - pad, top + 24.5); ctx.stroke()
     ;(['name', 'layers', 'attention'] as const).forEach((f, i) => {

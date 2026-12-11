@@ -49,10 +49,10 @@ export function mountTextDiffusion(root: HTMLElement, nav: Nav): () => void {
   const lo = D.curve[0], hi = D.curve[D.curve.length - 1], best = D.curve.reduce((b, c) => (median(c.ppl) < median(b.ppl) ? c : b)), c25 = D.guess.cases[0], c85 = D.guess.cases[D.guess.cases.length - 1]
   const right = (c: typeof c25) => c.out.filter((o) => o.right).length
   const CAPS: Record<string, [string, string]> = {
-    order: [tf('GPT-2 writes left to right, one token per pass: {} passes for {} tokens. A masked diffusion model starts from {} [MASK] tokens and fills them in over a few steps, a few at a time and in any order. Below is a real run of MDLM in {} steps, at {} tokens where it was trained on {}; its text is rough.', L, L, L, T, L, D.model.trainedLength.toLocaleString('en-US')), tf('{} tokens · {} steps', L, T)],
-    train: [tf('Training hides a random share of a text’s tokens and asks for all of them at once, from both sides. Here the trained model guesses a real sentence: with {} hidden it gets {} of {} right, with {} hidden {} of {}.', pct(c25.rate), right(c25), c25.out.length, pct(c85.rate), right(c85), c85.out.length), 'loss: −log p per hidden token, × 1 / t'],
+    order: [tf('GPT-2 writes left to right, one token per pass ({} passes for {} tokens). MDLM starts from {} [MASK] tokens and fills several per step in any order, shown over {} steps at {} tokens (trained at {}, so short samples read roughly).', L, L, L, T, L, D.model.trainedLength.toLocaleString('en-US')), tf('{} tokens · {} steps', L, T)],
+    train: [tf('Training hides a random fraction of tokens and predicts all of them at once from both sides. On this test sentence, MDLM gets {} of {} right with {} hidden, and {} of {} right with {} hidden.', right(c25), c25.out.length, pct(c25.rate), right(c85), c85.out.length, pct(c85.rate)), 'loss: −log p per hidden token, × 1 / t'],
     step: [tf('Every pass gives a distribution at every masked position. Going from t = {} to {}, each masked token is unmasked with probability {}: it is sampled from its distribution and never changed again. Step {} of {} of the run is shown.', MID.t.toFixed(2), MID.s.toFixed(2), pct((MID.t - MID.s) / MID.t), D.attn.frame + 1, T), 'P(unmask) = (t − s) / t'],
-    attn: [tf('GPT-2 masks attention so a token sees only what is to its left. This model has no such mask: every position reads both sides, masked or not. Real attention of layer {} of {}, averaged over its {} heads, on the input of that step.', D.attn.layer, D.model.layers, D.model.heads), tf('{} × {} weights, every row sums to 1', L, L)],
+    attn: [tf('Unlike GPT-2’s causal mask, MDLM attends bidirectionally: every position reads both sides, masked or unmasked. Shown here is layer {} of {}, averaged across its {} heads on that step’s input.', D.attn.layer, D.model.layers, D.model.heads), tf('{} × {} weights, every row sums to 1', L, L)],
     steps: [tf('With fewer steps, MDLM fills more blanks at once, so those choices cannot influence each other. From {} to {} steps, median perplexity under {} drops from {} to {}. At {} steps it reaches {}. Repeating words can also lower perplexity because GPT-2 finds them predictable.', lo.steps, best.steps, SCORER, Math.round(median(lo.ppl)).toLocaleString('en-US'), Math.round(median(best.ppl)).toLocaleString('en-US'), hi.steps, Math.round(median(hi.ppl)).toLocaleString('en-US')), 'tokens per step ≈ length / steps'],
   }
 
@@ -148,7 +148,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       else maskChip(b, i, a0)
     })
     const yb = bx[bx.length - 1].y + 40
-    label(tf('a real run of MDLM, seed {}', D.run.seed), pad, yb, a0)
+    label(tf('MDLM sample, seed {}', D.run.seed), pad, yb, a0)
     // how many tokens each step unmasked
     const gy = yb + 34, gh = 70, gw = Math.min(26, (W - 2 * pad - 160) / T - 4), most = Math.max(...D.run.frames.map((fr) => fr.reveal.length), 1)
     title('unmasked per step', pad, gy + 12, a0)

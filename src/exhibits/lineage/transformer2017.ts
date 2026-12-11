@@ -454,7 +454,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     for (let l = 0; l <= Math.floor(ga); l++) { ctx.fillStyle = rgba(C.ink, ca); ctx.beginPath(); ctx.arc(X(l), Y(NORMS[l]), 2.4, 0, 7); ctx.fill() }
     const ea = clamp((ga - 11.5) * 2)
     caption(`GPT-2 ${fmt(NORMS[12])}`, X(12) + 10, Y(NORMS[12]) + 4, ca * ea, C.ink, 'left')
-    caption('pre-LN, real', X(12) + 10, Y(NORMS[12]) + 20, ca * ea, C.mute, 'left')
+    caption('pre-LN (GPT-2)', X(12) + 10, Y(NORMS[12]) + 20, ca * ea, C.mute, 'left')
     const pa = eout(clamp((p - 0.72) / 0.12)), flat = Math.sqrt(768)
     if (pa > 0) {
       ctx.setLineDash([5, 4]); ctx.strokeStyle = rgba(C.ink2, pa); ctx.lineWidth = 1.6
@@ -462,7 +462,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       caption(`post-LN ${fmt(flat)}`, X(12) + 10, Y(flat) + 4, pa, C.ink2, 'left')
       caption('= √768, γ = 1', X(12) + 10, Y(flat) + 20, pa, C.mute, 'left')
     }
-    mk.formula = { segs: [['pre-LN  x + f(LN(x))', C.ink2], ['     ·     ', C.mute], ['post-LN  LN(x + f(x))', C.ink]], note: 'Because its main path is never normalised, GPT-2 adds one final LayerNorm, ln_f, before the output. The GPT-2 line is real: the mean length of its residual stream on “The cat sat on the floor”, after the embedding and after each block (the first position left out). Post-LN resets the length after every sub-layer; the dashed line assumes γ = 1 at GPT-2’s width.' }
+    mk.formula = { segs: [['pre-LN  x + f(LN(x))', C.ink2], ['     ·     ', C.mute], ['post-LN  LN(x + f(x))', C.ink]], note: 'Because its residual path is never normalised, GPT-2 adds a final LayerNorm (ln_f) before the output. The solid curve plots GPT-2’s mean residual norm on “The cat sat on the floor” after embedding and each block (excluding position 0), while the dashed post-LN curve assumes γ = 1 at GPT-2’s width.' }
   }
 
   /* ---------- scene 7: sinusoids vs learned positions ---------- */
@@ -495,7 +495,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     heat(rP, PEV, 1, fin, (j) => clamp(pw * MAP * 1.2 - j), row)
     if (wa > 0) {
       mathRun([['W', false], ['P', true]], rW.x, y0 - 30, wa, 19)
-      caption('learned · GPT-2, real', rW.x + 34, y0 - 30, wa, C.ink2, 'left')
+      caption('learned · GPT-2', rW.x + 34, y0 - 30, wa, C.ink2, 'left')
       caption('dims 0–63 of 768', rW.x, y0 + MAP * c + 20, wa, C.mute, 'left')
       heat(rW, WP, wpMax, wa, () => 1, row)
     }

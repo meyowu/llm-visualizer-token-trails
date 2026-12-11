@@ -74,7 +74,7 @@ export function mountContext(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 420],
-    aria: 'Context engineering on a real Qwen3-1.7B run: the context by part, six file headers read in one reply, a follow-up answered from the full context, from one with old tool results cleared and from a compacted summary, and the tokens each used.',
+    aria: 'Context engineering with Qwen3-1.7B: inspecting context composition, reading six file headers in one turn, comparing full context against cleared tool results and a compacted summary, and counting the tokens each uses.',
     phases: PHASES, learn: 'context', tokens: words(['system', 'tools', 'question', 'results']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['clear', 9],
     scenes,

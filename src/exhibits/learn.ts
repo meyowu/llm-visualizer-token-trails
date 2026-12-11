@@ -523,7 +523,7 @@ const LEARN: Record<string, Learn> = {
     },
     checks: [
       { phase: 'kinds', q: 'A sliding-window layer has a window of 1,024 tokens. How many keys and values does it hold at 100,000 tokens?', options: ['1,024 tokens’ worth: it stops growing at its window', '100,000 tokens’ worth', 'None', '100,000 ÷ 1,024 tokens’ worth'], answer: 0, why: 'The layer only attends to the last 1,024 tokens, so older keys and values can be dropped; its cache is flat from then on.' },
-      { phase: 'reach', q: 'If most layers only see a window, how can the last token use something written 100,000 tokens earlier?', options: ['Through the layers that still reach everything: full, compressed or linear ones', 'It cannot', 'The window grows during generation', 'The tokenizer repeats old tokens'], answer: 0, why: 'Window layers handle what is nearby; the few full layers, or a compressed or linear layer’s summary of the past, carry what is far away.' },
+      { phase: 'reach', q: 'If most layers only see a window, how can the last token use something written 100,000 tokens earlier?', options: ['Through the layers that still reach everything: full, compressed or linear ones', 'It cannot reach that far', 'The window grows during generation', 'The tokenizer repeats old tokens'], answer: 0, why: 'Window layers handle what is nearby; the few full layers, or a compressed or linear layer’s summary of the past, carry what is far away.' },
     ],
     recap: [
       'A KV cache grows with layers × tokens when every layer keeps every token; at a million tokens that is tens to hundreds of GiB for one sequence.',
@@ -579,7 +579,7 @@ const LEARN: Record<string, Learn> = {
     recap: [
       'A KV cache keeps every earlier token’s keys and values, so each new token computes only its own.',
       'Prefill runs the prompt in one pass; each decode step attends one new query over the whole cache.',
-      'The cache grows with every token and layer, and decoding is limited by memory bandwidth, not arithmetic.',
+      'The cache grows with every token and layer, and decoding is limited by memory bandwidth rather than compute.',
     ],
   },
   flashattention: {
@@ -603,11 +603,11 @@ const LEARN: Record<string, Learn> = {
       at: { memory: [], standard: [0, 1], online: [7, 8, 9], tiles: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], io: [2, 12] },
     },
     checks: [
-      { phase: 'tiles', q: 'Does FlashAttention give a different (approximate) result from ordinary attention?', options: ['No: it is exact, only the order of the arithmetic changes', 'Yes: it drops small attention weights', 'Yes: it uses lower precision', 'Only for long sequences'], answer: 0, why: 'The online softmax rescales partial sums exactly; the output matches ordinary attention up to floating-point rounding.' },
+      { phase: 'tiles', q: 'Does FlashAttention give a different (approximate) result from ordinary attention?', options: ['No: it is exact, only the order of operations changes', 'Yes: it drops small attention weights', 'Yes: it uses lower precision', 'Only for long sequences'], answer: 0, why: 'The online softmax rescales partial sums exactly; the output matches ordinary attention up to floating-point rounding.' },
       { phase: 'io', q: 'What does FlashAttention avoid storing?', options: ['The N × N score and weight matrices', 'The keys and values', 'The model weights', 'The output'], answer: 0, why: 'Each tile of scores lives only in SRAM, so attention’s memory grows with N rather than N².' },
     ],
     recap: [
-      'GPU arithmetic is fast; moving data between HBM and the chip is the bottleneck.',
+      'GPU compute is fast; moving data between HBM and on-chip SRAM is the bottleneck.',
       'FlashAttention computes attention in tiles held in SRAM, with an online softmax that rescales running sums.',
       'The result is exact, the N × N matrices are never stored, and much less data crosses to HBM.',
     ],
@@ -709,7 +709,7 @@ const LEARN: Record<string, Learn> = {
       at: { why: [7], static: [0, 1], continuous: [2, 3, 4, 5, 6, 7], compare: [4, 5, 6], chunked: [8, 9] },
     },
     checks: [
-      { phase: 'why', q: 'Why does a decode step for 32 sequences take about as long as one for a single sequence?', options: ['Both read all the weights once, and that reading dominates the time', 'The GPU runs 32 copies of the model', 'Longer batches skip layers', 'It does not: it takes 32 times as long'], answer: 0, why: 'Decoding is memory-bound: the weights are read once per step whatever the batch size, and the extra arithmetic fits in the time the read takes.' },
+      { phase: 'why', q: 'Why does a decode step for 32 sequences take about as long as one for a single sequence?', options: ['Both read all the weights once, and that reading dominates the time', 'The GPU runs 32 copies of the model', 'Longer batches skip layers', 'It does not: it takes 32 times as long'], answer: 0, why: 'Decoding is memory-bound: weights are read once per step regardless of batch size, so extra compute for more sequences fits within the same read time.' },
       { phase: 'continuous', q: 'What does continuous batching change?', options: ['A finished request leaves and a waiting one joins after every step', 'Every request gets its own GPU', 'Requests are sorted by length first', 'The batch size grows every step'], answer: 0, why: 'Scheduling at the level of single iterations keeps every slot doing useful work and lets new requests start almost at once.' },
     ],
     recap: [
@@ -868,8 +868,8 @@ const LEARN: Record<string, Learn> = {
     ],
     recap: [
       'A ReAct agent alternates Thought, Action and Observation lines in one growing context.',
-      'The model only writes text; the program stops it, parses the action, runs the tool and appends the real result.',
-      'Every step lengthens the context, so caching the prefix between calls matters, and the stop string keeps results real.',
+      'The model only writes text; the host program stops generation, parses the action, runs the tool and appends the actual result.',
+      'Every turn lengthens the context so prefix caching matters, and the stop string stops the model from inventing tool output.',
     ],
   },
   toolcalling: {
@@ -1118,7 +1118,7 @@ const LEARN: Record<string, Learn> = {
     recap: [
       'Loss falls smoothly as a power law in parameters, data and compute; three GPT-2 sizes show it on unseen text.',
       'Chinchilla’s fit L = E + A/N^α + B/D^β puts the compute-optimal point near 20 training tokens per parameter.',
-      'Real models trade that off: GPT-3 was under-trained, LLaMA 3 is over-trained on purpose to be cheap to serve.',
+      'Production models deliberately trade this off: GPT-3 was under-trained, whereas LLaMA 3 was over-trained to keep inference cheap.',
     ],
   },
   lora: {

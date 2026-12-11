@@ -57,10 +57,10 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  why: ['A decode step reads every weight of the model to produce one token per sequence. Reading them takes the same time whether one sequence or dozens share the step, so a batch multiplies tokens per second almost for free, until the arithmetic catches up with memory.', 'step time ≈ max(weights / bandwidth, FLOPs / peak)'],
+  why: ['A decode step reads every weight in the model to produce one token per sequence. Because weight reads take the same time for one sequence or dozens, batching multiplies throughput nearly for free until compute catches up with memory bandwidth.', 'step time ≈ max(weights / bandwidth, FLOPs / peak)'],
   static: ['With static batching the server starts a batch and runs it until its longest request is done. Finished requests keep their slot doing nothing (hatched), and new requests wait for the whole batch to end.', 'a batch lasts as long as its longest request'],
   continuous: ['Continuous (iteration-level) batching, from the Orca paper, reschedules after every step: a finished request leaves at once and a waiting one takes its slot on the next step, with its prompt’s prefill folded into that step.', 'refill free slots after every step'],
-  compare: ['Same requests, same four slots. Refilling every step keeps the slots busy with real work, so requests hardly wait to start, finish much sooner on average, and the whole queue is done in fewer steps.', 'waiting ↓ · latency ↓ · throughput ↑'],
+  compare: ['Same requests, same four slots. Refilling freed slots after every step eliminates idle padding, cutting queue wait times, lowering average latency and finishing the batch in fewer steps.', 'waiting ↓ · latency ↓ · throughput ↑'],
   chunked: ['A new request’s prefill can be long: run in one step, its 512 prompt tokens make that step compute-bound and three times as slow, stalling every other request’s next token. Chunked prefill splits it into pieces small enough to hide under the memory-bound step time.', 'prefill in chunks of 128, mixed with decodes'],
 }
 
@@ -122,7 +122,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     if (ra > 0) {
       ctx.setLineDash([3, 4]); ctx.strokeStyle = rgba(C.ink2, ra); ctx.beginPath(); ctx.moveTo(lx(ridge), cy0); ctx.lineTo(lx(ridge), cy1); ctx.stroke(); ctx.setLineDash([])
       caption(`from about ${Math.round(ridge)} sequences`, cx1 + 20, cy0 + 150, ra, C.ink2, 'left')
-      caption('the arithmetic, not memory,', cx1 + 20, cy0 + 166, ra, C.ink2, 'left')
+      caption('compute, not memory,', cx1 + 20, cy0 + 166, ra, C.ink2, 'left')
       caption('sets the pace', cx1 + 20, cy0 + 182, ra, C.ink2, 'left')
     }
     mk.formula = { segs: [[`weights 16 GB ÷ 2 TB/s = ${WEIGHT_MS.toFixed(1)} ms`, C.ink2], ['     ·     ', C.mute], [`each token 16 GFLOPs ÷ 312 TFLOP/s = ${(FLOP_MS * 1000).toFixed(0)} µs`, C.ink2]], note: 'A step’s time is the larger of the two: reading the weights once, or doing the arithmetic for every token in the batch. Below about 156 sequences the reading dominates, so each extra sequence is nearly free. The KV cache reads, ignored here, grow with the batch too.' }

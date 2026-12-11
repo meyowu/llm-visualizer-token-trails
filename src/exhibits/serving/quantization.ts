@@ -33,9 +33,9 @@ const COMPARE: Record<string, [string, string]> = {
 
 const CAPS: Record<string, [string, string]> = {
   formats: ['Models train in 32- or 16-bit floating point. Serving them in 8 or 4 bits makes the weights 2 to 4 times smaller, so a model fits on fewer GPUs and each decode step, which is limited by reading the weights, runs faster.', '32 → 16 → 8 → 4 bits per weight'],
-  round: ['The simplest scheme, absmax: divide by a scale so the largest weight lands on the largest integer, round, and multiply back when computing. int8 has 255 levels, int4 only 15, so the rounding error is much larger. A real column of GPT-2’s weights.', 'q = round(w / s) · s = max|w| / (2^(b−1) − 1)'],
-  scales: ['One scale for a whole matrix is set by its single largest weight, which makes the grid coarse for everything else. A scale per output channel, or per group of 128 weights, follows the local range. Real GPT-2, all linear layers quantized and rerun.', 'per tensor · per channel · per group of 128'],
-  outliers: ['One GPT-2 activation is 30 times the typical size. If all values share one int4 scale, most round to zero. LLM.int8 keeps outlier dimensions in 16 bits. Many 4-bit systems quantize only the weights.', 'one large value stretches the whole grid'],
+  round: ['The simplest scheme, absmax, scales weights so the largest magnitude lands on the top integer, rounds and rescales during compute. Because int8 has 255 levels while int4 has only 15, 4-bit rounding error is far larger, shown on a column of GPT-2 weights.', 'q = round(w / s) · s = max|w| / (2^(b−1) − 1)'],
+  scales: ['One scale per matrix is dictated by its single largest weight, leaving a coarse grid for the rest. Using a scale per output channel or per group of 128 weights tracks local ranges much better, measured across all quantized linear layers of GPT-2.', 'per tensor · per channel · per group of 128'],
+  outliers: ['One GPT-2 activation is 30 times the typical size, so sharing a single int4 scale rounds most values to zero. LLM.int8 keeps outlier dimensions in 16 bits, while most 4-bit serving quantizes only the weights.', 'one large value stretches the whole grid'],
   effect: ['On this paragraph, GPT-2 small’s perplexity barely changes with per-channel int8. It rises slightly with int4 in groups of 128 and sharply with one int4 scale per matrix. GPTQ and AWQ can reduce the error.', 'perplexity on a paragraph · next-token guesses'],
 }
 
@@ -146,7 +146,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const rms = Math.sqrt(errSum / SHOW), wrms = Math.sqrt(vals.reduce((s, v) => s + v * v, 0) / SHOW)
     ctx.fillStyle = rgba(C.ink, 1); ctx.fillText(`rounding error: ${Math.round((rms / wrms) * 100)}%`, rx, top + 140)
     caption('of the weights’ typical size', rx, top + 158, 1, C.mute, 'left')
-    caption('bars: the real weights', rx, top + 196, 1, C.mute, 'left')
+    caption('bars: GPT-2 weights', rx, top + 196, 1, C.mute, 'left')
     caption('dots: after rounding', rx, top + 212, 1, C.mute, 'left')
     const f = mk.focus?.key === 'w' ? mk.focus : null
     if (f && f.j < SHOW) {
@@ -174,7 +174,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const tx = mx, ty = my + rows * cs + 62, rs = ['int8 · per tensor', 'int8 · per channel', 'int4 · per tensor', 'int4 · per channel', 'int4 · groups of 128']
     const ra = eout(clamp((p - 0.4) / 0.1))
     if (ra > 0) {
-      title('real gpt-2 · all linear weights quantized', tx, ty - 12, ra)
+      title('gpt-2 · all linear weights quantized', tx, ty - 12, ra)
       ctx.font = F.mono(11); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.mute, ra)
       ctx.fillText('weight error', tx + 200, ty + 10); ctx.fillText(`perplexity (fp32: ${RES('fp32').ppl})`, tx + 400, ty + 10)
       rs.forEach((n, i) => {

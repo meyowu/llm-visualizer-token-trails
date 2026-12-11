@@ -66,10 +66,10 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  memory: ['A GPU has a little very fast memory on the chip (SRAM, next to the arithmetic units) and a lot of slower memory beside it (HBM). Moving data between them often takes longer than the arithmetic, so fast kernels keep work in SRAM.', 'SRAM 19 TB/s · HBM 1.5 TB/s'],
+  memory: ['A GPU pairs a tiny, ultra-fast on-chip memory (SRAM, right beside the compute cores) with much larger, slower memory off-chip (HBM). Moving data between them often takes longer than the math itself, so fast kernels keep intermediate work in SRAM.', 'SRAM 19 TB/s · HBM 1.5 TB/s'],
   standard: ['Ordinary attention runs as separate steps, each reading its inputs from HBM and writing its result back. Two of those results, the scores S and the weights P, are N × N: for long inputs they dominate both the traffic and the memory.', 'S, P: N × N written to HBM and read back'],
   online: ['Softmax needs a row’s maximum and sum before any weight is final. An online softmax keeps a running maximum m and sum ℓ: when a new chunk brings a larger maximum, everything so far is rescaled by e^(m_old − m_new). The result is exactly the ordinary softmax.', 'ℓ ← e^(m_old − m_new) ℓ + Σ e^(s − m_new)'],
-  tiles: ['FlashAttention loads a block of queries and streams blocks of keys and values through SRAM. Each 4 × 4 tile of scores lives only on the chip; the running m, ℓ and output are rescaled as each tile arrives, and divided by ℓ at the end. Real arithmetic, checked against ordinary attention.', 'O_i = Σ_j e^(S_ij − m) V_j / ℓ, tile by tile'],
+  tiles: ['FlashAttention loads a tile of queries and streams tiles of keys and values through SRAM, rescaling the running maximum m, denominator ℓ and partial output as each tile arrives before dividing by ℓ at the end. Every number is computed live and verified against standard attention.', 'O_i = Σ_j e^(S_ij − m) V_j / ℓ, tile by tile'],
   io: ['The N × N matrices are never stored, so attention’s memory grows with N instead of N², and much less data crosses between HBM and the chip. The paper reports 2 to 4 times faster attention and the same exact result; the backward pass recomputes the tiles instead of storing them.', 'memory O(N) · traffic ~4× lower'],
 }
 
@@ -111,7 +111,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
   /* ---------- scene 1: the memory hierarchy ---------- */
   function sceneMemory(p: number) {
     const { W } = stage
-    const rows: [string, string, number, number, string][] = [['SRAM', 'on the chip, beside the arithmetic', 19000, 20, '20 MB'], ['HBM', 'the GPU’s main memory', 1500, 40000, '40 GB'], ['CPU DRAM', 'across the PCIe bus', 12.8, 1e6, '> 1 TB']]
+    const rows: [string, string, number, number, string][] = [['SRAM', 'on the chip, beside compute cores', 19000, 20, '20 MB'], ['HBM', 'the GPU’s main memory', 1500, 40000, '40 GB'], ['CPU DRAM', 'across the PCIe bus', 12.8, 1e6, '> 1 TB']]
     const x0 = pad + 250, bwMax = W - pad - x0 - 330, lmax = Math.log10(19000 / 5)
     title('bandwidth', x0, top + 18, 1); title('size', W - pad - 250, top + 18, 1)
     rows.forEach(([name, sub, gbps, mb, size], r) => {

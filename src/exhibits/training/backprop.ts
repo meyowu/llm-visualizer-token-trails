@@ -14,7 +14,7 @@ import type { Nav } from '../registry'
  */
 
 const PHASES = [
-  { id: 'chain', name: 'Blame flows backwards', short: 'Chain rule', dur: 9 },
+  { id: 'chain', name: 'Gradients flow backwards', short: 'Chain rule', dur: 9 },
   { id: 'linear', name: 'A linear layer: dW = Xᵀ · dY', short: 'dW', dur: 12 },
   { id: 'down', name: 'Passing it down: dX = dY · Wᵀ', short: 'dX', dur: 10 },
   { id: 'blame', name: 'The causal mask, backwards', short: 'Positions', dur: 9 },
@@ -51,7 +51,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountBackprop(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
-      formulaHint: 'Real gradients of GPT-2 small on the Training sentence, computed offline in float64 and checked against finite differences.',
+      formulaHint: 'GPT-2 small gradients on the Training sentence, computed offline in float64 and verified with finite differences.',
       eyebrow: 'Training',
       title: 'Backprop',
       subtitle: 'the chain rule, from the loss back to every weight',

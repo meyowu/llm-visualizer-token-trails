@@ -45,8 +45,8 @@ const COMPARE: Record<string, [string, string]> = {
 
 const CAPS: Record<string, [string, string]> = {
   loop: ['GPT-2 writes one token at a time, and each new token attends to every earlier one. Those tokens’ keys and values never change once computed, so a serving system keeps them in a KV cache instead of recomputing the whole prefix at every step.', 'K, V rows computed: n(n + 1) / 2 → n'],
-  prefill: ['The prompt is processed in one pass: all its tokens go through each layer together, as matrix products, and every layer writes their keys and values to the cache. These are real GPT-2 values for one head (the first 8 of its 64 numbers).', 'K, V = X · W_K, X · W_V for the whole prompt'],
-  step: [`Each decode step runs one token through the model. It computes its own q, k and v, appends k and v to the cache, and attends over all the cached keys: one row of scores instead of a matrix. Real GPT-2 numbers from layer ${KV.layer + 1}, head ${KV.head + 1}; hover the cells.`, 'q · Kᵀ → softmax → · V'],
+  prefill: ['Prefill runs the entire prompt in one parallel pass, writing every layer’s keys and values to the cache. Values shown come from one GPT-2 attention head (the first 8 of its 64 dimensions).', 'K, V = X · W_K, X · W_V for the whole prompt'],
+  step: [`Each decode step processes one token, computes its q, k and v, appends k and v to the cache and attends over all cached keys in a single row of scores. Values come from GPT-2 layer ${KV.layer + 1}, head ${KV.head + 1}; hover any cell.`, 'q · Kᵀ → softmax → · V'],
   size: ['The cache holds two vectors (K and V) per token, per layer, per key/value head. It grows with every token of every sequence being served, and at long contexts it outgrows the model’s weights; grouped-query attention, latent attention and paging all attack it.', '2 × layers × kv heads × d_head × 2 bytes'],
   bound: ['Prefill does many operations for each byte it reads, so it is limited by compute. A decode step reads every weight, and the cache, to produce a single token, so it is limited by memory bandwidth; serving many sequences in one batch is how a GPU’s compute gets used.', 'FLOPs per byte ≈ tokens per weight read'],
 }
@@ -66,7 +66,7 @@ export function mountKvCache(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'The KV cache: generation keeps the keys and values of all earlier tokens so each new token computes only its own; prefill fills the cache in one pass and each decode step attends over it. Real GPT-2 numbers for one attention head.',
+    aria: 'KV cache during prefill and decode: caching past keys and values lets each new token compute only its own projections, shown with one GPT-2 attention head.',
     phases: PHASES, learn: 'kvcache', tokens: TOKS, compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['step', 12],
     hints: {
@@ -141,7 +141,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const f = mk.focus && (mk.focus.key === 'k' || mk.focus.key === 'v') ? mk.focus : null
     if (f) {
       const m = f.key === 'k' ? KV.k : KV.v
-      mk.formula = { segs: [[`${f.key.toUpperCase()}[${TOKS[f.i].text.trim()}, ${f.j}]`, C.ink], ['  =  ', C.mute], [fmtF(m[f.i][f.j]), C.ink]], note: `Real GPT-2: layer ${KV.layer + 1}, head ${KV.head + 1}, number ${f.j + 1} of 64.` }
+      mk.formula = { segs: [[`${f.key.toUpperCase()}[${TOKS[f.i].text.trim()}, ${f.j}]`, C.ink], ['  =  ', C.mute], [fmtF(m[f.i][f.j]), C.ink]], note: `GPT-2 small: layer ${KV.layer + 1}, head ${KV.head + 1}, dimension ${f.j + 1} of 64.` }
     } else mk.formula = { segs: [['K = LN(X) · W_K + b', C.ink2], ['     ·     ', C.mute], ['V = LN(X) · W_V + b', C.ink2], ['     ·     ', C.mute], ['for all 5 prompt tokens at once', C.ink]], note: 'Prefill is one ordinary forward pass over the prompt; the only extra work is keeping K and V. It also produces the first new token.' }
   }
 
@@ -180,8 +180,8 @@ function scenes({ stage, ctx, mk, k }: Env) {
     caption('← appended', rKt.x + N * c + 10, rKt.y + (SHOW * c) / 2, fin * app, C.ink2, 'left')
     const fs = mk.resolve({ s: { g: g1, K: SHOW }, o: { g: g2, K: N } })
     const f = mk.focus
-    if (fs?.key === 's') mk.gemmOverlay({ A: rQ, Av: [q.slice(0, SHOW)], B: rKt, Bv: Kt.map((r) => r.slice(0, SHOW)), C: rS, f: fs, names: ['s', 'q', 'Kᵀ'], note: `The new token’s query against the key of ‘${TOKS[fs.j].text.trim()}’, read from the cache. Real GPT-2, all 64 numbers counted.`, more: { n: DH - SHOW, sum: (_, j) => KV.k[j].slice(SHOW).reduce((s, v, d) => s + v * q[SHOW + d], 0) }, fmtC: fmtF })
-    else if (fs?.key === 'o') mk.gemmOverlay({ A: rW, Av: [W], B: rV, Bv: cut(KV.v), C: rO, f: fs, names: ['out', 'w', 'V'], note: 'Each cached value row, weighted by how much the new token attends to it. Real GPT-2.', fmtC: fmtF })
+    if (fs?.key === 's') mk.gemmOverlay({ A: rQ, Av: [q.slice(0, SHOW)], B: rKt, Bv: Kt.map((r) => r.slice(0, SHOW)), C: rS, f: fs, names: ['s', 'q', 'Kᵀ'], note: `The new token’s query scored against the cached key of ‘${TOKS[fs.j].text.trim()}’ across all 64 dimensions of GPT-2 small.`, more: { n: DH - SHOW, sum: (_, j) => KV.k[j].slice(SHOW).reduce((s, v, d) => s + v * q[SHOW + d], 0) }, fmtC: fmtF })
+    else if (fs?.key === 'o') mk.gemmOverlay({ A: rW, Av: [W], B: rV, Bv: cut(KV.v), C: rO, f: fs, names: ['out', 'w', 'V'], note: 'Each cached GPT-2 value row weighted by the new token’s attention score.', fmtC: fmtF })
     else if (f?.key === 'w') {
       ctx.strokeStyle = rgba(C.ink, 1); ctx.lineWidth = 2; ctx.strokeRect(rW.x + f.j * c, rW.y, c, c)
       mk.formula = { segs: [[`w[${TOKS[f.j].text.trim()}]`, C.ink], ['  =  ', C.mute], [`softmax(s / 8)`, C.mute], ['  =  ', C.mute], [fmtF(W[f.j]), C.ink]], note: `GPT-2’s own attention weight here is ${fmtF(KV.attn[f.j])}. This head spreads its attention over the whole sentence.` }
@@ -240,7 +240,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     })
     const na = eout(clamp((p - 0.8) / 0.1)), nx = cx1 + 30, ny = cy0 + 150
     caption('one decode step at batch 1 uses', nx, ny, na, C.ink2, 'left')
-    caption('under 1% of the GPU’s arithmetic:', nx, ny + 16, na, C.ink2, 'left')
+    caption('under 1% of the GPU’s compute:', nx, ny + 16, na, C.ink2, 'left')
     caption('it waits on memory, reading all', nx, ny + 32, na, C.ink2, 'left')
     caption('the weights for one token', nx, ny + 48, na, C.ink2, 'left')
     mk.formula = { segs: [['FLOPs per byte ≈ (2 FLOPs × tokens) / (2 bytes) per weight = tokens per weight read', C.ink]], note: 'A simple model of the weight matrix products in 16-bit, ignoring the cache reads (which make decode even more memory-bound) and attention’s own FLOPs. The ridge where the two limits meet is at 312 / 2.0 = 156 FLOPs per byte.' }
