@@ -54,6 +54,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountKvCache(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'cells', 'gemm', 'inspect'],
       formulaHint: '',
       eyebrow: 'Serving · Memory',
       title: 'KV Cache',

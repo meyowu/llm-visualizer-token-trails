@@ -89,6 +89,7 @@ export function mountBpeTrain(root: HTMLElement, nav: Nav): () => void {
   loadGpt2()
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens'],
       formulaHint: 'BPE merges are learned live from this glossary and compared with GPT-2’s tokenizer.',
       eyebrow: 'Training',
       title: 'Learning the tokenizer',

@@ -32,6 +32,7 @@ export function mountLayerNorm(root: HTMLElement, nav: Nav): () => void {
   const att = attention(seq)
 
   const frame = createFrame(root, {
+    legend: ['tokens', 'lanes', 'plates', 'add', 'cells', 'inspect', 'open'],
     formula: true,
     eyebrow: 'Inside the model · LayerNorm & Residual',
     title: 'LayerNorm & Residual',

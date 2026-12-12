@@ -200,6 +200,8 @@ const HINT = `The tokens, probabilities and stopping points come from recorded $
 export function mountReasoning(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['who'],
+      legendPalette: false,
       formulaHint: HINT,
       eyebrow: 'Agents · Reasoning',
       title: 'Reasoning Models',

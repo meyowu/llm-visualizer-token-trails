@@ -66,6 +66,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountBert(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'lanes', 'plates', 'add', 'cells-masked', 'gemm', 'pills', 'inspect'],
       formulaHint: '',
       eyebrow: 'Architectures · Encoder',
       title: 'BERT',

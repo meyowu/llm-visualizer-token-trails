@@ -48,6 +48,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountInContext(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'plates'],
       formulaHint: 'The probabilities were recorded offline from GPT-2 small and Qwen3-1.7B.',
       eyebrow: 'Agents · Prompting',
       title: 'In-context learning',

@@ -40,6 +40,7 @@ const loadBpe = () => (merges ??= import('../../lib/gpt2/merges.txt?raw').then((
 export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
   const reduced = reducedMotion()
   const frame = createFrame(root, {
+    legend: ['tokens', 'hover-read'],
     formula: true,
     eyebrow: 'Inside the model · Tokenizer',
     title: 'Tokenizer',

@@ -72,6 +72,7 @@ export function mountScaling(root: HTMLElement, nav: Nav): () => void {
   loadBpe()
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['gain-tok'],
       formulaHint: 'Losses measured on three GPT-2 models; Chinchilla curves plotted from the published fit and model sizes.',
       eyebrow: 'Training',
       title: 'Scaling laws',

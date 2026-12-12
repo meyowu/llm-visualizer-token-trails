@@ -258,6 +258,9 @@ h1 { margin: 10px 0 0; font: 400 46px/1 var(--serif); letter-spacing: -.02em; te
 .legend-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
 .legend-list li { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; font-size: 13px; color: var(--ink2); }
 .legend-list svg { display: block; width: 64px; height: 20px; }
+.st-read-d summary { cursor: pointer; width: max-content; font: 500 10.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
+.st-read-d summary:hover { color: var(--ink2); }
+.st-read-d .legend-list { margin-top: 12px; }
 .st-keys { font-size: 13px; color: var(--mute) !important; }
 kbd { font: 500 11px var(--mono); border: 1px solid var(--line2); border-radius: 4px; padding: 1px 5px; color: var(--ink2); }
 @media (max-width: 860px) {
@@ -345,7 +348,7 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--mute
 .theme-btn { border: 1px solid var(--line2); border-radius: 6px; background: none; padding: 4px 9px; cursor: pointer; color: var(--mute); font: 500 12px var(--mono); justify-self: start; }
 .theme-btn:hover { color: var(--ink); border-color: var(--mute); }
 @media (pointer: coarse) {
-  .back, .chap, .cat, .toggle button, .cycle, .resample, .compare, .stepper button, .step, .theme-btn, .rail-btn, .steps summary, .legend-d summary, .stage-zoom, .dock .seg { min-height: 40px; }
+  .back, .chap, .cat, .toggle button, .cycle, .resample, .compare, .stepper button, .step, .theme-btn, .rail-btn, .steps summary, .legend-d summary, .st-read-d summary, .stage-zoom, .dock .seg { min-height: 40px; }
   .steps li button { min-height: 36px; }
   .legend-opts input { width: 20px; height: 20px; }
   .legend-opts { min-height: 40px; }

@@ -90,6 +90,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
   let R = load(S.preset, seq)
 
   const frame = createFrame(root, {
+    legend: ['tokens', 'lanes', 'plates', 'cells', 'gemm', 'inspect'],
     formula: true,
     eyebrow: 'Inside the model · Unembed & Sampling',
     title: 'Unembed & Sampling',

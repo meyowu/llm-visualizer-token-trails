@@ -53,6 +53,8 @@ const CAPS: Record<string, [string, string]> = {
 export function mountReact(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['who'],
+      legendPalette: false,
       formulaHint: `${react.model} used a lookup tool and a calculator. The trace includes the tool results and the model’s probabilities.`,
       eyebrow: 'Agents · Loops',
       title: 'ReAct Loop',

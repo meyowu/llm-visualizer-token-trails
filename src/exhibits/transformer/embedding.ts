@@ -41,6 +41,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
   setPrompt(0)
 
   const frame = createFrame(root, {
+    legend: ['tokens', 'lanes', 'cells', 'inspect', 'open'],
     formula: true,
     eyebrow: 'Inside the model · Embedding',
     title: 'Embedding',

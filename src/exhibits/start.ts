@@ -58,9 +58,11 @@ export function mountStart(root: HTMLElement, nav: Nav): () => void {
         <a class="st-go" href="${routeHref('anatomy')}">${t(`Start the tour →`)}</a>
       </section>
       <section class="st-read">
-        <h2>${t(`How to read the pictures`)}</h2>
-        ${legendList()}
-        <p class="st-keys">${t(`<kbd>Space</kbd> plays or pauses. Use <kbd>←</kbd> and <kbd>→</kbd> to change steps. The animation pauses after each step unless you select <b>Auto</b>.`)}</p>
+        <details class="st-read-d">
+          <summary>${t(`How to read the pictures`)}</summary>
+          ${legendList()}
+          <p class="st-keys">${t(`<kbd>Space</kbd> plays or pauses. Use <kbd>←</kbd> and <kbd>→</kbd> to change steps. The animation pauses after each step unless you select <b>Auto</b>.`)}</p>
+        </details>
       </section>
       <section class="st-train">
         <h2>${t(`Where do the numbers come from?`)}</h2>

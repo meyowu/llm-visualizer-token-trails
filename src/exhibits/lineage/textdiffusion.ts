@@ -58,6 +58,7 @@ export function mountTextDiffusion(root: HTMLElement, nav: Nav): () => void {
 
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'hover-read'],
       formulaHint: '',
       eyebrow: 'Architectures · Vision & diffusion',
       title: 'Diffusion language model',

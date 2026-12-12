@@ -71,6 +71,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountVit(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'lanes', 'plates', 'add', 'cells', 'gemm', 'pills', 'inspect'],
       formulaHint: '',
       eyebrow: 'Architectures · Vision & diffusion',
       title: 'Vision Transformer',

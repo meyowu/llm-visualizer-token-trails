@@ -1,6 +1,6 @@
 import { withTerms } from './glossary'
 import { t } from './i18n'
-import { legendList } from './legend'
+import { legendList, type LegendId } from './legend'
 import { pref } from './prefs'
 import { C, type RGB } from './theme'
 
@@ -24,6 +24,12 @@ export interface FrameOptions {
   formula?: boolean
   /** How to inspect this view, shown faintly in the formula strip. */
   formulaHint?: string
+  /** Which visual-language entries appear on this page (omit for the full site legend). */
+  legend?: LegendId[]
+  /** Show the colour-blind palette switch inside the legend (defaults to true). */
+  legendPalette?: boolean
+  /** Header numbers note: 'toy' (drawn vs real GPT-2), 'compare' (model vs GPT-2), or false (auto-inferred from specs if omitted). */
+  legendNote?: 'toy' | 'compare' | false
 }
 
 /** One run of the formula line: text, its colour (C.ink / C.ink2 / C.mute or a token hue), optional alpha. */
@@ -55,6 +61,13 @@ export const rich = (s: string) =>
 
 const specsHtml = (specs: Spec[]) => specs.map((s) => `<div><dt>${rich(t(s.label))}</dt><dd>${rich(t(s.value))}${s.real ? `<small>${rich([t(s.realLabel ?? 'GPT-2'), t(s.real)].filter(Boolean).join(' '))}</small>` : ''}</dd></div>`).join('')
 
+function inferLegendNote(specs: Spec[]): 'toy' | 'compare' | false {
+  const hasGpt2 = specs.some((s) => s.real && (s.realLabel ?? 'GPT-2') === 'GPT-2')
+  if (!hasGpt2) return false
+  if (specs.some((s) => s.realLabel === 'vs' || s.realLabel === 'trained on')) return 'compare'
+  return 'toy'
+}
+
 const ROLE = (c: RGB) => (c === C.ink ? 'f-ink' : c === C.ink2 ? 'f-ink2' : c === C.mute ? 'f-mute' : '')
 
 export function createFrame(root: HTMLElement, o: FrameOptions): Frame {
@@ -78,24 +91,37 @@ export function createFrame(root: HTMLElement, o: FrameOptions): Frame {
     </section>
     <section class="controls" aria-label="${t('Playback')}"></section>`
   if (o.back) root.querySelector('.back')!.addEventListener('click', o.back.onClick)
-  // how to read the pictures, under the controls; open by itself on a first visit
+  // how to read the pictures, under the controls; collapsed by default
   const legend = document.createElement('details')
   legend.className = 'legend-d'
-  legend.innerHTML = `<summary>${t('How to read the pictures')}</summary>${legendList()}<label class="legend-opts"><input type="checkbox"> ${t('Colour-blind-safe token colours')}</label><p class="legend-note">${t('In the header, a plain number is what the drawing uses and “GPT-2 768” is the real model’s size.')}</p>`
+  const showPalette = o.legendPalette !== false
+  const noteKind = o.legendNote !== undefined ? o.legendNote : inferLegendNote(o.specs)
+  const noteText =
+    noteKind === 'toy'
+      ? 'In the header, a plain number is what the drawing uses and the fainter “GPT-2” figure is the real model’s size.'
+      : noteKind === 'compare'
+        ? 'In the header, the plain number is this model’s size and the fainter “GPT-2” figure is GPT-2 small for comparison.'
+        : ''
+  legend.innerHTML =
+    `<summary>${t('How to read the pictures')}</summary>` +
+    legendList(o.legend) +
+    (showPalette ? `<label class="legend-opts"><input type="checkbox"> ${t('Colour-blind-safe colours')}</label>` : '') +
+    (noteText ? `<p class="legend-note">${t(noteText)}</p>` : '')
   root.querySelector('.controls')!.appendChild(legend)
-  const cvd = legend.querySelector('input')!
-  cvd.checked = document.documentElement.dataset.palette === 'cvd'
-  cvd.addEventListener('change', () => {
-    if (cvd.checked) document.documentElement.dataset.palette = 'cvd'
-    else delete document.documentElement.dataset.palette
-    pref.set('palette', cvd.checked ? 'cvd' : '')
-  })
+  const cvd = legend.querySelector<HTMLInputElement>('input')
+  if (cvd) {
+    cvd.checked = document.documentElement.dataset.palette === 'cvd'
+    cvd.addEventListener('change', () => {
+      if (cvd.checked) document.documentElement.dataset.palette = 'cvd'
+      else delete document.documentElement.dataset.palette
+      pref.set('palette', cvd.checked ? 'cvd' : '')
+    })
+  }
   // what a keyboard or touch inspection finds, read out to screen readers
   const live = document.createElement('p')
   live.className = 'sr-live'
   live.setAttribute('aria-live', 'polite')
   root.appendChild(live)
-  if (!pref.get('legend-seen')) { legend.open = true; pref.set('legend-seen', '1') }
   const q = <T extends HTMLElement>(s: string) => root.querySelector(s) as T
   const title = q('.cap-title b'), short = q('.cap-title em'), text = q('.cap-text'), shape = q('.cap-shape'), sub = q('.titlebar .sub')
   const fLine = root.querySelector('.f-line'), fNote = root.querySelector('.f-note'), fHint = root.querySelector<HTMLElement>('.f-hint')

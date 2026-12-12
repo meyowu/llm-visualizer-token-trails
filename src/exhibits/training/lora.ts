@@ -50,6 +50,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountLora(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['cells', 'gemm', 'inspect'],
       formulaHint: 'The first diagram uses sample values. The rest use an offline fine-tuning run on GPT-2 small and a direct comparison of Qwen3 weights.',
       eyebrow: 'Training · After pretraining',
       title: 'LoRA',

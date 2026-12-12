@@ -34,6 +34,7 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
   const S = { head: 0, brk: 0 }
 
   const frame = createFrame(root, {
+    legend: ['tokens', 'lanes', 'plates', 'add', 'cells-masked', 'gemm', 'inspect'],
     formula: true,
     eyebrow: 'Inside the model · Attention',
     title: 'Attention',

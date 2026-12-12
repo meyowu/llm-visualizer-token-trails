@@ -42,6 +42,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountLlama(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'lanes', 'plates', 'add', 'cells', 'pills'],
       formulaHint: '',
       eyebrow: 'Architectures · Decoder-only',
       title: 'LLaMA',

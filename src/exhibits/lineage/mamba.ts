@@ -63,6 +63,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountMamba(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'lanes', 'plates', 'add', 'pills', 'inspect'],
       formulaHint: '',
       eyebrow: 'Architectures · Beyond attention',
       title: 'Mamba',

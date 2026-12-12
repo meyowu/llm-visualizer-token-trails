@@ -75,6 +75,8 @@ const CAPS: Record<string, [string, string]> = {
 export function mountHarness(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['who'],
+      legendPalette: false,
       formulaHint: `${H.model} worked through the task using fact sheets and a checker written for this example.`,
       eyebrow: 'Agents · Long tasks',
       title: 'Long-running Harness',

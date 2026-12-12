@@ -43,6 +43,7 @@ export function mountLoss(root: HTMLElement, _nav: Nav): () => void {
   const curve = traj.map((z) => -Math.log(soft(z)[target]))
 
   const frame = createFrame(root, {
+    legend: ['tokens'],
     formula: true,
     formulaHint: '',
     eyebrow: 'Training',

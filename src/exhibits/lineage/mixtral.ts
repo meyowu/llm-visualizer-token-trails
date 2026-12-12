@@ -64,6 +64,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountMixtral(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'lanes', 'plates', 'add', 'cells', 'hatch-moe', 'gemm', 'pills', 'inspect'],
       formulaHint: '',
       eyebrow: 'Architectures · Decoder-only',
       title: 'Mixtral',

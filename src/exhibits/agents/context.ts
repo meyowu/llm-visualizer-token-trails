@@ -63,6 +63,8 @@ const CAPS: Record<string, [string, string]> = {
 export function mountContext(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['who'],
+      legendPalette: false,
       formulaHint: `In this session, ${X.model} read the headers of the scripts that export data for this site.`,
       eyebrow: 'Agents · Context',
       title: 'Context Engineering',

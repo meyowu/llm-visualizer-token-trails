@@ -64,6 +64,7 @@ export function mountHybrid(root: HTMLElement, nav: Nav): () => void {
 
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['hatch-hyp', 'hover-read'],
       formulaHint: '',
       eyebrow: 'Architectures · Long context',
       title: 'Hybrid attention',

@@ -51,6 +51,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountBackprop(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'plates', 'cells-masked', 'gemm', 'inspect'],
       formulaHint: 'GPT-2 small gradients on the Training sentence, computed offline in float64 and verified with finite differences.',
       eyebrow: 'Training',
       title: 'Backprop',

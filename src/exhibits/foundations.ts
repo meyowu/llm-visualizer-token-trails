@@ -31,6 +31,7 @@ const Wm: M = [[0.3, -0.7, 0.2], [0.9, 0.1, -0.4], [-0.5, 0.6, 0.8], [0.2, 0.4, 
 export function mountFoundations(root: HTMLElement, _nav: Nav): () => void {
   const reduced = reducedMotion()
   const frame = createFrame(root, {
+    legend: ['cells', 'gemm', 'inspect'],
     formula: true,
     eyebrow: 'Warm-up',
     title: 'Foundations',

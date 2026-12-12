@@ -71,6 +71,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountSft(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens'],
       formulaHint: `Probabilities recorded offline from ${S.base} and ${S.model}.`,
       eyebrow: 'Training · After pretraining',
       title: 'SFT',

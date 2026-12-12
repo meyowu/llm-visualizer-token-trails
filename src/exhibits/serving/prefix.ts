@@ -69,6 +69,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountPrefixCaching(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['cache-col'],
       formulaHint: `Prompts tokenized by ${X.model}’s tokenizer; block matching runs live in the page.`,
       eyebrow: 'Serving · Memory',
       title: 'Prefix Caching',

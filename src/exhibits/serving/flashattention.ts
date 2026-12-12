@@ -76,6 +76,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountFlashAttention(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'cells', 'inspect'],
       formulaHint: '',
       eyebrow: 'Serving · Kernels',
       title: 'FlashAttention',

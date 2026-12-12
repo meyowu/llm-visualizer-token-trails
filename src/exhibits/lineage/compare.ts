@@ -151,6 +151,7 @@ export function mountCompare(root: HTMLElement, nav: Nav): () => void {
 
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['hatch-moe', 'hover-read'],
       formulaHint: '',
       eyebrow: 'Architectures · Models',
       title: 'Architecture',

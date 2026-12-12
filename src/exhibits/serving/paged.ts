@@ -67,6 +67,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountPagedAttention(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['hatch-mem'],
       formulaHint: 'Use the timeline to step through a simulation of memory allocation and block tables.',
       eyebrow: 'Serving · Memory',
       title: 'PagedAttention',

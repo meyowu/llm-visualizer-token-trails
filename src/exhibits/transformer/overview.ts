@@ -56,6 +56,7 @@ function makeView(pr: Preset, k: number): View {
 export function mountOverview(root: HTMLElement, nav: Nav): () => void {
   const reduced = reducedMotion(), here = readAddress().route
   const frame = createFrame(root, {
+    legend: ['tokens', 'lanes', 'plates', 'add', 'open'],
     eyebrow: 'Inside the model',
     title: 'Forward pass',
     subtitle: 'decoder-only Transformer · GPT-2 small',

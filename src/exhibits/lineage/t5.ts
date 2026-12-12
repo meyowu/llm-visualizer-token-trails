@@ -45,6 +45,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountT5(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'lanes', 'plates', 'add', 'cells-masked', 'pills', 'inspect'],
       formulaHint: '',
       eyebrow: 'Architectures · Encoder–decoder',
       title: 'T5',

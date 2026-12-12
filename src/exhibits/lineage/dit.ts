@@ -72,6 +72,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountDit(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['lanes', 'plates', 'add', 'pills', 'hover'],
       formulaHint: '',
       eyebrow: 'Architectures · Vision & diffusion',
       title: 'Diffusion Transformer',

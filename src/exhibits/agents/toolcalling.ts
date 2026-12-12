@@ -50,6 +50,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountToolCalling(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['who', 'tokens'],
       formulaHint: `The call, tool result and probabilities come from a recording of ${T.model} using its native tool format.`,
       eyebrow: 'Agents · Tools',
       title: 'Tool Calling',

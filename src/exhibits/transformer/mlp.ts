@@ -29,6 +29,7 @@ export function mountMlp(root: HTMLElement, nav: Nav): () => void {
   const WprojT = transpose(R.Wproj)
 
   const frame = createFrame(root, {
+    legend: ['tokens', 'lanes', 'plates', 'add', 'cells', 'gemm', 'inspect'],
     formula: true,
     eyebrow: 'Inside the model · MLP',
     title: 'MLP',

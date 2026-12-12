@@ -105,6 +105,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountDpo(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'plates'],
       formulaHint: 'GPT-2 small trained offline with DPO on three preference pairs written for this example.',
       eyebrow: 'Training · After pretraining',
       title: 'RLHF & DPO',

@@ -48,6 +48,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountDistill(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens', 'hover'],
       formulaHint: 'The measurements come from offline runs of GPT-2 small and distilgpt2. The final diagram summarizes published training methods.',
       eyebrow: 'Training · After pretraining',
       title: 'Knowledge distillation',

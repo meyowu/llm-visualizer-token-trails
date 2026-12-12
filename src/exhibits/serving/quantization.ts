@@ -42,6 +42,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountQuantization(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['hover'],
       formulaHint: '',
       eyebrow: 'Serving · Memory',
       title: 'Quantization',

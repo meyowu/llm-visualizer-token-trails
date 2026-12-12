@@ -49,6 +49,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountClip(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['lanes', 'plates', 'cells', 'gemm', 'pills', 'inspect'],
       formulaHint: '',
       eyebrow: 'Architectures · Vision & diffusion',
       title: 'CLIP',

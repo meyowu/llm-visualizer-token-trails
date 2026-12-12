@@ -45,6 +45,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountSpeculative(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['tokens'],
       formulaHint: 'The numbers come from a run in which distilgpt2 drafted tokens and GPT-2 small checked them.',
       eyebrow: 'Serving · Decoding',
       title: 'Speculative Decoding',

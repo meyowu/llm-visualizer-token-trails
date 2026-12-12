@@ -116,6 +116,7 @@ const CAPS: Record<string, [string, string]> = {
 export function mountOptimizer(root: HTMLElement, nav: Nav): () => void {
   return mountExhibit(root, nav, {
     frame: {
+      legend: ['cells'],
       formulaHint: 'The example uses two weights so the loss surface can be plotted. Each optimizer computes its updates live, while schedule and memory figures come from full-size models.',
       eyebrow: 'Training',
       title: 'Optimizer',
