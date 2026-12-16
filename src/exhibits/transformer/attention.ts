@@ -1,3 +1,4 @@
+import { getParams, setParams } from '../../core/link'
 import { createFrame, toggle } from '../../core/frame'
 import { Player } from '../../core/player'
 import { Stage, runLoop } from '../../core/stage'
@@ -31,14 +32,17 @@ const SUBS = '₀₁₂₃₄₅₆₇₈₉'
 export function mountAttention(root: HTMLElement, nav: Nav): () => void {
   const reduced = reducedMotion()
   const seq = promptTokens(), N = seq.length, R = attention(seq)
-  const S = { head: 0, brk: 0 }
+  const variants = ['trained', 'unscaled', 'unmasked']
+  const q = getParams()
+  const S = { head: q.get('head') === '2' ? 1 : 0, brk: Math.max(0, variants.indexOf(q.get('variant') ?? '')) }
+  const sync = () => setParams({ head: String(S.head + 1), variant: variants[S.brk] }, 'anatomy/attention')
 
   const frame = createFrame(root, {
     legend: ['tokens', 'lanes', 'plates', 'add', 'cells-masked', 'gemm', 'inspect'],
     formula: true,
     eyebrow: 'Inside the model · Attention',
     title: 'Attention',
-    subtitle: 'causal self-attention · block 1 · head 1',
+    subtitle: `causal self-attention · block 1 · head ${S.head + 1}`,
     back: { label: 'Forward pass', onClick: () => nav('anatomy?phase=attn') }, // back to the step that opens this view
     specs: [
       { label: 'shown', value: 'toy scale' },
@@ -52,14 +56,15 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
   const ctx = stage.ctx
   const player = new Player(PHASES, frame.controls, { playing: !reduced })
   teach(player, 'attention')
-  toggle(player.meta, 'Attention head', ['head 1', 'head 2'], 0, (i) => {
+  toggle(player.meta, 'Attention head', ['head 1', 'head 2'], S.head, (i) => {
     S.head = i
+    sync(); player.refreshSteps()
     frame.setSubtitle(`causal self-attention · block 1 · head ${i + 1}`)
   })
   const prog = (id: string) => player.prog(id)
   // "break it": recompute this head without the ÷√d scale or without the causal mask
   const BREAKS = ['as trained', 'no ÷√d', 'no mask']
-  toggle(player.meta, 'Break it', BREAKS, 0, (i) => { S.brk = i })
+  toggle(player.meta, 'Variants', BREAKS, S.brk, (i) => { S.brk = i; sync(); player.refreshSteps() })
   function broken(h: Head): Head {
     if (!S.brk) return h
     const noMask = S.brk === 2, Ss = S.brk === 1 ? h.S : h.Ss
@@ -256,7 +261,9 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
         ? { segs: [['no mask', C.ink], ['    (broken)', C.mute]], note: 'Every token now sees every other one, later ones included.' + breakNote() }
         : { segs: [['S′[i,j]  =  −∞', C.ink], ['    when j > i', C.mute]], note: 'Token i sees only itself and earlier tokens. exp(−∞) = 0, so these weights become 0.' }
     } else if (pc > 0) {
-      mk.formula = { segs: [['S′  =  S / √d_head  =  S / ', C.ink], [String(Math.sqrt(TOY.dh)), C.ink]], note: `After scaling, the ${tl(N - 1)} row goes from [${h.S[N - 1].map(fmt).join(', ')}] to [${h.Ss[N - 1].map(fmt).join(', ')}].` }
+      mk.formula = S.brk === 1
+        ? { segs: [['S′ = S', C.ink]], note: 'Scaling is off. The raw dot products are unchanged.' }
+        : { segs: [['S′  =  S / √d_head  =  S / ', C.ink], [String(Math.sqrt(TOY.dh)), C.ink]], note: `After scaling, the ${tl(N - 1)} row goes from [${h.S[N - 1].map(fmt).join(', ')}] to [${h.Ss[N - 1].map(fmt).join(', ')}].` }
     }
   }
 
@@ -386,12 +393,20 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
   }
 
   if (reduced && player.t === 0) player.t = player.start('av') + 4
-  player.describe = (i) => CAPS[PHASES[i].id]
+  function describe(id: string): [string, string] {
+    if (id === 'scale' && S.brk === 1) return ['Scaling is off. The raw dot products are unchanged.', 'S′ = S']
+    if (id === 'mask' && S.brk === 2) return ['The causal mask is off. Each position can see future tokens.', 'no mask']
+    if (id === 'softmax' && S.brk) return [S.brk === 1
+      ? 'Softmax uses the unscaled scores. Larger gaps give more weight to the highest score.'
+      : 'Softmax assigns weight to every position, including later tokens.', S.brk === 1 ? 'A = softmax(S + mask)' : 'A = softmax(S / √d)']
+    return CAPS[id]
+  }
+  player.describe = (i) => describe(PHASES[i].id)
   const stop = runLoop((dt) => {
     player.tick(dt)
     draw()
     player.updateUI()
-    const cur = player.cur(), [t, s] = CAPS[cur.id]
+    const cur = player.cur(), [t, s] = describe(cur.id)
     frame.setCaption(cur.name, cur.short ?? cur.name, t, s)
   }, () => !player.playing)
   return () => { stop(); player.destroy(); stage.destroy() }

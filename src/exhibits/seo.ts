@@ -6,6 +6,7 @@
  */
 export const SEO: Record<string, [title: string, description: string]> = {
   home: ['Token Trails · How language models work', 'What comes after “The cat sat on the”? Follow the prompt through GPT-2, then see how language models train, generate text and use tools.'],
+  explore: ['Explore language models', 'Explore animated explanations of model internals, architectures, training, serving and agents.'],
   start: ['How LLMs work: next-token prediction', 'Choose a prompt and compare GPT-2’s guesses for the next token. See how its 124M parameters split across embeddings, attention and MLPs.'],
   foundations: ['Dot products, matrix multiplication and softmax', 'Multiply a row by a column, turn scores into probabilities with softmax and see why a one-hot vector selects a single row.'],
   glossary: ['Language model glossary', 'Look up over 100 terms used in the diagrams, including BPE, attention, KV cache, LoRA and RAG.'],

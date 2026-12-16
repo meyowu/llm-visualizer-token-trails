@@ -367,7 +367,7 @@ test('storage restrictions leave a working player', async (t) => {
     'Storage.prototype.getItem = Storage.prototype.setItem = () => { throw new Error("storage denied") }',
   ].join('\n') })
   assert.equal(await phase(p), 'softmax')
-  await click(p, '.transport .step:last-child')
+  await click(p, '.transport .skip-fwd')
   assert.equal(await phase(p), 'onehot')
   assert.deepEqual(p.errors, [])
 })
@@ -398,5 +398,115 @@ test('returning to the visible route cancels both superseded loads', async (t) =
   })
   await p.idle()
   assert.equal(await p.evaluate(() => location.pathname), '/foundations/')
+  assert.deepEqual(p.errors, [])
+})
+
+test('an unscaled head keeps its formula and settings through a language switch', async (t) => {
+  const p = await open(t, '/anatomy/attention/?phase=scale')
+  await click(p, '.tune')
+  await click(p, '.toggle[aria-label="Attention head"] button:nth-child(2)')
+  await click(p, '.toggle[aria-label="Variants"] button:nth-child(2)')
+  await waitFor(p, () => document.querySelector('.f-line')?.textContent === 'S′ = S')
+  // The old player can still paint one frame after the language changes and before remount.
+  await p.evaluate(() => { window.beforeSwitch = document.querySelector('.view') })
+  await click(p, '.locale')
+  await waitFor(p, () => !window.beforeSwitch.isConnected && document.documentElement.lang === 'zh-CN'
+    && document.querySelector('.f-note')?.textContent.includes('关闭缩放'))
+  assert.deepEqual(await p.evaluate(() => [
+    new URLSearchParams(location.search).get('variant'), new URLSearchParams(location.search).get('head'),
+    document.querySelector('.settings').hidden, document.querySelector('.f-line').textContent,
+  ]), ['unscaled', '2', false, 'S′ = S'])
+  assert.deepEqual(p.errors, [])
+})
+
+test('a sampling link restores the prompt and cutoff independently of saved preferences', async (t) => {
+  const p = await open(t, '/anatomy/unembed/?phase=sample')
+  await click(p, '.toggle[aria-label="Prompt"] button:last-child')
+  await click(p, '.toggle[aria-label="Sampling strategy"] button:nth-child(3)')
+  const path = await p.evaluate(() => {
+    const k = document.querySelector('.temp input:not(#un-temp)')
+    k.value = '20'
+    k.dispatchEvent(new Event('input'))
+    localStorage.clear()
+    return location.pathname + location.search
+  })
+  const fresh = await open(t, path)
+  assert.deepEqual(await fresh.evaluate(() => [
+    new URLSearchParams(location.search).get('prompt'),
+    document.querySelector('.toggle[aria-label="Prompt"] button:last-child').getAttribute('aria-pressed'),
+    document.querySelector('.toggle[aria-label="Sampling strategy"] [aria-pressed=true]').textContent,
+    document.querySelector('.temp input:not(#un-temp)').value,
+  ]), ['count', 'true', 'top-k', '20'])
+  assert.deepEqual([...p.errors, ...fresh.errors], [])
+})
+
+test('one swap updates the visible pair just once after switching languages', async (t) => {
+  const p = await open(t, '/models/gpt2/?b=kimi-k3&phase=kv')
+  for (let i = 0; i < 3; i++) {
+    await p.evaluate(() => { window.previousPair = document.querySelector('.pairTools') })
+    await click(p, '.locale')
+    await waitFor(p, () => !window.previousPair.isConnected && document.querySelector('.swapPair'))
+    assert.deepEqual(await p.evaluate(() => {
+      const observer = new MutationObserver(() => {})
+      observer.observe(document.querySelector('.pairTools'), { childList: true })
+      const [first, second] = [...document.querySelectorAll('.modelSlot strong')].map(el => el.textContent)
+      document.querySelector('.swapPair').click()
+      const writes = observer.takeRecords().length
+      observer.disconnect()
+      return [writes, document.querySelector('.slotA strong').textContent === second,
+        document.querySelector('.slotB strong').textContent === first, new URLSearchParams(location.search).get('phase')]
+    }), [1, true, true, 'kv'])
+  }
+  assert.deepEqual(p.errors, [])
+})
+
+test('the play button follows the scrubber at the end and back one phase', async (t) => {
+  const p = await open(t, '/anatomy/attention/?phase=mask')
+  assert.deepEqual(await p.evaluate(() => {
+    const slider = document.querySelector('.scrub'), play = document.querySelector('.play')
+    slider.value = slider.max
+    slider.dispatchEvent(new Event('input'))
+    const atEnd = play.title
+    document.querySelector('.skip-back').click()
+    return [atEnd, play.title, play.getAttribute('aria-label'), window.__ttPlayer.cur().id]
+  }), ['Replay', 'Play', 'Play', 'av'])
+  assert.deepEqual(p.errors, [])
+})
+
+test('topic filters use their own history entries and glossary links open the selected term', async (t) => {
+  const p = await open(t, '/explore/')
+  await click(p, '.filters a[data-route="explore?g=2"]')
+  await waitFor(p, () => !!document.querySelector('.resultsGrid a[href="/training/loss/"]'))
+  await click(p, '.filters a[data-route="explore?g=4"]')
+  await waitFor(p, () => !!document.querySelector('.resultsGrid a[href="/agents/react/"]'))
+  await p.evaluate(() => history.back())
+  await waitFor(p, () => !!document.querySelector('.resultsGrid a[href="/training/loss/"]'))
+  await click(p, '.find')
+  await p.evaluate(() => {
+    const input = document.querySelector('#q')
+    input.value = 'Causal mask'
+    input.dispatchEvent(new Event('input'))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+  })
+  await waitFor(p, () => !!document.querySelector('.glossDemo img')?.naturalWidth)
+  assert.deepEqual(await p.evaluate(() => [
+    document.querySelector('.definition h2').textContent.trim(), document.querySelector('.glossDemo').pathname,
+    document.querySelector('#search').open,
+  ]), ['Causal mask', '/anatomy/attention/', false])
+  assert.deepEqual(p.errors, [])
+})
+
+test('glossary lookup ranks a complete term ahead of a longer term that contains it', async (t) => {
+  const p = await open(t, '/glossary/')
+  for (const term of ['Online softmax', 'Softmax', 'Token']) {
+    const shown = await p.evaluate((name) => {
+      const input = document.querySelector('.glosshead input')
+      input.value = name
+      input.dispatchEvent(new Event('input'))
+      return [new URLSearchParams(location.search).get('term'), document.querySelector('.definition h2').textContent.trim(),
+        document.querySelector('.termlist button').textContent.trim()]
+    }, term)
+    assert.deepEqual(shown, [term, term, term])
+  }
   assert.deepEqual(p.errors, [])
 })

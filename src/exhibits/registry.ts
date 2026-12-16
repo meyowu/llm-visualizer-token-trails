@@ -118,13 +118,13 @@ export const CATEGORIES: Category[] = [
       { name: 'Next-token loss', tag: 'cross-entropy · p − y', route: 'training/loss', load: () => import('./training/loss').then((m) => m.mountLoss) },
       { name: 'Backprop', tag: 'gradients through every block', route: 'training/backprop', load: () => import('./training/backprop').then((m) => m.mountBackprop) },
       { name: 'Optimizer', tag: 'AdamW · warmup · schedule', route: 'training/optimizer', load: () => import('./training/optimizer').then((m) => m.mountOptimizer) },
-      { name: 'Learning the tokenizer', tag: 'counting pairs for BPE', route: 'training/tokenizer', load: () => import('./training/bpetrain').then((m) => m.mountBpeTrain) },
+      { name: 'Tokenizer training', tag: 'counting pairs for BPE', route: 'training/tokenizer', load: () => import('./training/bpetrain').then((m) => m.mountBpeTrain) },
       { name: 'Scaling laws', tag: 'loss vs compute', route: 'training/scaling', load: () => import('./training/scaling').then((m) => m.mountScaling) },
       { heading: 'After pretraining' },
       { name: 'SFT', tag: 'instruction tuning', route: 'training/sft', load: () => import('./training/sft').then((m) => m.mountSft) },
       { name: 'RLHF & DPO', tag: 'learning from preferences', route: 'training/dpo', load: () => import('./training/dpo').then((m) => m.mountDpo) },
       { name: 'LoRA', tag: 'low-rank adapters', route: 'training/lora', load: () => import('./training/lora').then((m) => m.mountLora) },
-      { name: 'Distillation', tag: 'a small model learns from a big one', route: 'training/distill', load: () => import('./training/distill').then((m) => m.mountDistill) },
+      { name: 'Knowledge distillation', tag: 'a small model learns from a big one', route: 'training/distill', load: () => import('./training/distill').then((m) => m.mountDistill) },
     ],
   },
   {
@@ -165,16 +165,17 @@ export const exhibitsOf = (c: Category): Exhibit[] =>
 /** The opening animation (the default route; reached again from the logo, not listed in the rail). */
 export const HOME: Exhibit = { name: 'Token Trails', tag: '', route: 'home', load: () => import('./home').then((m) => m.mountHome) }
 /** The first page of the tour, linked above the categories. */
-export const START: Exhibit = { name: 'Start here', tag: 'what this model does', route: 'start', load: () => import('./start').then((m) => m.mountStart) }
-export const FOUNDATIONS: Exhibit = { name: 'Foundations', tag: 'dot product · matmul · softmax', route: 'foundations', load: () => import('./foundations').then((m) => m.mountFoundations) }
+export const START: Exhibit = { name: 'Next-token prediction', tag: 'what this model does', route: 'start', load: () => import('./start').then((m) => m.mountStart) }
+export const FOUNDATIONS: Exhibit = { name: 'Matrix operations', tag: 'dot product · matmul · softmax', route: 'foundations', load: () => import('./foundations').then((m) => m.mountFoundations) }
+export const EXPLORE: Exhibit = { name: 'Explore', tag: 'Browse all topics', route: 'explore', load: () => import('./explore').then((m) => m.mountExplore) }
 export const GLOSSARY: Exhibit = { name: 'Glossary', tag: 'terms in plain words', route: 'glossary', load: () => import('./glossary').then((m) => m.mountGlossary) }
 
 export const ROUTES: Record<string, () => Promise<Mount>> = Object.fromEntries(
-  [HOME, START, FOUNDATIONS, GLOSSARY, ...CATEGORIES.flatMap(exhibitsOf)].filter((e) => e.route && e.load).map((e) => [e.route!, e.load!]),
+  [HOME, START, FOUNDATIONS, EXPLORE, GLOSSARY, ...CATEGORIES.flatMap(exhibitsOf)].filter((e) => e.route && e.load).map((e) => [e.route!, e.load!]),
 )
 /** The display name of a live route ('serving/kv-cache' → 'KV Cache'). */
 export const pageName = (route: string): string | undefined =>
-  [START, FOUNDATIONS, GLOSSARY, ...CATEGORIES.flatMap(exhibitsOf)].find((e) => e.route === route)?.name
+  [START, FOUNDATIONS, EXPLORE, GLOSSARY, ...CATEGORIES.flatMap(exhibitsOf)].find((e) => e.route === route)?.name
 export const DEFAULT_ROUTE = 'home'
 /** Old route prefixes that still resolve (prefix → replacement). */
 export const ALIASES: [string, string][] = [['transformer', 'anatomy']]
