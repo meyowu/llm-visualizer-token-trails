@@ -1,5 +1,5 @@
 import { F, chipW, drawChip, plate, rr, serifAt, spaced, tokText, useCtx, upper } from '../core/draw'
-import { lang, raw, setLang, t } from '../core/i18n'
+import { lang, raw, t } from '../core/i18n'
 import { otherLangHref, plainClick, routeHref } from '../core/link'
 import { lastPlace } from '../core/progress'
 import { Stage, runLoop } from '../core/stage'
@@ -56,7 +56,7 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
       <p class="home-line">${t('What comes after “The cat sat on the”? Trace GPT-2’s probabilities layer by layer, then explore modern architectures, training, serving and agents.')}</p>
       <div class="home-go">
         <a class="st-go home-start" href="${routeHref('start')}">${t('Start the tour →')}</a>
-        ${resume ? `<a class="st-go st-resume home-resume" href="${routeHref(resume.route, `phase=${resume.phase}`)}">${t('Resume')}: ${t(pageName(resume.route) ?? resume.route.split('/').pop() ?? '')} ›</a>` : ''}
+        ${resume ? `<a class="st-go st-resume home-resume" href="${routeHref(resume.route, resume.qs)}">${t('Resume')}: ${t(pageName(resume.route) ?? resume.route.split('/').pop() ?? '')} ›</a>` : ''}
         <button class="home-replay" type="button">${t('↺ Replay')}</button>
       </div>
       <p class="home-credit">${t('Made by')}</p>
@@ -272,9 +272,9 @@ export function mountHome(root: HTMLElement, nav: Nav): () => void {
   }
   window.addEventListener('keydown', onKey)
   q('.home-start').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav('start') } })
-  if (resume) q('.home-resume').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav(`${resume.route}?phase=${resume.phase}`) } })
+  if (resume) q('.home-resume').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav(`${resume.route}?${resume.qs}`) } })
   q('.home-replay').addEventListener('click', replay)
-  q('.home-lang').addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); played = true; setLang(lang === 'zh' ? 'en' : 'zh') } })
+  q('.home-lang').addEventListener('click', (e) => { if (plainClick(e)) played = true })
   q('.home-nav').addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest('a[data-route]') as HTMLAnchorElement | null
     if (a && plainClick(e)) { e.preventDefault(); nav(a.dataset.route!) }

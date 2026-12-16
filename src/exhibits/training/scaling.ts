@@ -2,7 +2,8 @@ import { F, ctx, measureRich } from '../../core/draw'
 import { raw } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
-import { Gpt2Bpe, symbolLabels } from '../../lib/gpt2/bpe'
+import { loadTokenizer, MERGE_ERROR } from '../merges'
+import { symbolLabels } from '../../lib/gpt2/bpe'
 import { scaling as S } from '../../lib/scaling/data'
 import { mountExhibit, words, type Env } from '../kit'
 import type { Nav } from '../registry'
@@ -47,11 +48,6 @@ const REAL: [string, number, number][] = [['GPT-3', 175e9, 300e9], ['Gopher', 28
 const big = (v: number) => (v >= 1e12 ? `${+(v / 1e12).toFixed(1)}T` : v >= 1e9 ? `${+(v / 1e9).toFixed(1)}B` : `${+(v / 1e6).toFixed(0)}M`)
 const sci = (v: number) => { const e = Math.floor(Math.log10(v)); return `10${[...String(e)].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('')}` }
 
-let bpe: Gpt2Bpe | null = null
-let loading: Promise<void> | null = null
-// a failed fetch is tried again on the next visit
-const loadBpe = () => (loading ??= import('../../lib/gpt2/merges.txt?raw').then((m) => { bpe = new Gpt2Bpe(m.default) }, (err) => { loading = null; throw err }))
-
 const COMPARE: Record<string, [string, string]> = {
   size: ['the loss being measured', 'training/loss?phase=loss'],
   tokens: ['per-position loss', 'training/loss?phase=predict'],
@@ -69,7 +65,6 @@ const CAPS: Record<string, [string, string]> = {
 }
 
 export function mountScaling(root: HTMLElement, nav: Nav): () => void {
-  loadBpe()
   return mountExhibit(root, nav, {
     frame: {
       legend: ['gain-tok'],
@@ -92,6 +87,7 @@ export function mountScaling(root: HTMLElement, nav: Nav): () => void {
 }
 
 function scenes({ stage, mk, k }: Env) {
+  const tokenizer = loadTokenizer(stage.signal)
   const { title, caption } = k
   const pad = 36, top = 56
   /** Log–log axes; returns the maps. */
@@ -133,9 +129,10 @@ function scenes({ stage, mk, k }: Env) {
   /* ---------- 2: per token ---------- */
   function sceneTokens(p: number) {
     const { W } = stage, sm = Mo[0].losses, lg = Mo[2].losses, gain = sm.map((v, i) => v - lg[i]), y0 = top + 40
-    if (!bpe) { caption('loading the tokenizer …', pad, y0, 1, C.mute, 'left'); return }
+    const { bpe, failed } = tokenizer
+    if (!bpe) { caption(failed ? MERGE_ERROR : 'loading the tokenizer …', pad, y0, 1, C.mute, 'left'); return }
     // every token's text; the first has nothing before it, so it has no loss and is drawn plain
-    const all = symbolLabels(bpe.encode(S.text).map((id) => bpe!.symbolOf(id))).map((s) => s.replace(/\n/g, '↵')), syms = all.slice(1)
+    const all = symbolLabels(bpe.encode(S.text).map((id) => bpe.symbolOf(id))).map((s) => s.replace(/\n/g, '↵')), syms = all.slice(1)
     title('the first sentences · shade: how much easier each token got for GPT-2 large', pad, y0 - 16, 1)
     let x = pad, y = y0 + 10
     const mx = Math.max(...gain), a = eout(clamp(p / 0.2))

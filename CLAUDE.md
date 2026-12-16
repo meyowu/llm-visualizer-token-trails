@@ -12,7 +12,9 @@ A portfolio of interactive, animated visualizations of AI concepts, built step b
 - `npm run data:opening`: regenerate `src/data/opening.json` (the home animation's slice of `gpt2.json`); run it after `scripts/gpt2-export.ts`.
 - `npm run build:artifact`: a single-file page in `dist-artifact/index.html` (via `vite-plugin-singlefile` + `scripts/artifact.mjs`, which strips the doctype/html/head/body wrappers). Publish that file to the existing preview Artifact by its `url` rather than creating a new one.
 
-There are no tests, but `npm run build` opens every page once and fails on an error. To verify a change: typecheck, then open the page and step through the phases (← / → jump between phases, Space plays/pauses). Check the console for errors.
+- `npm test` runs the Node and headless Chrome regression tests with local fixtures (Node 24+, same Chrome discovery as the build).
+
+`npm run build` opens every page once and fails on an error. To verify a change, typecheck, then open the page and step through the phases (← / → jump between phases, Space plays/pauses). Check the console for errors.
 
 ## Layout
 

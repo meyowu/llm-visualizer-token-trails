@@ -675,7 +675,7 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
     if (th) { S.head = th.head; headStep.set(th.head); linkHead(); return }
     const pl = plateAt(x, y)
     if (pl) { nav(plateLink(pl), { x: e.clientX, y: e.clientY }); return }
-    if (inMat(x, y)) { S.head = (S.head + 1) % 12; headStep.set(S.head); return }
+    if (inMat(x, y)) { S.head = (S.head + 1) % 12; headStep.set(S.head); linkHead(); return }
     const lane = laneAt(x, y)
     S.lock = lane === S.lock ? -1 : lane
   })
@@ -695,8 +695,11 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
   const linked = player.t // a link like #/anatomy?phase=mlp already placed the player
   // only coming back from a detail view (by Back too, whose address carries the ?phase= this page left there) or after a
   // language switch, unless a link names another step; used once
-  const asked = getParams().get('phase')
-  const back = saved && OWN.test(arrival.from ?? '') && (!asked || asked === saved.phase) ? saved : null
+  const q = getParams()
+  const matches = (key: string, value: string) => !q.has(key) || q.get(key) === value
+  const back = saved && OWN.test(arrival.from ?? '') && matches('phase', saved.phase)
+    && matches('prompt', PRESETS[saved.preset].key) && matches('pass', String(saved.passIdx + 1))
+    && matches('head', `${saved.layer + 1}.${saved.head + 1}`) ? saved : null
   saved = null
   if (back) {
     // coming back from a detail view: the same prompt, pass, frame and head, paused
@@ -707,7 +710,7 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
     player.setPlaying(false)
   } else {
     // a shared link's prompt, pass and head
-    const q = getParams(), qk = PRESETS.findIndex((p) => p.key === q.get('prompt'))
+    const qk = PRESETS.findIndex((p) => p.key === q.get('prompt'))
     if (qk >= 0) { S.preset = qk; presetToggle.set(qk) }
     startPreset()
     const [l, h] = (q.get('head') ?? '').split('.').map((v) => clamp(Math.round(+v) - 1, 0, 11))

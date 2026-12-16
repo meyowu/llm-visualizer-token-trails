@@ -1,6 +1,7 @@
 /** The site's frame: rail, controls, tour, legend, start page, glossary page. */
 export const ui: Record<string, string> = {
   // page chrome
+  'Could not load the tokenizer. Reload the page to try again.': '分词器加载失败，请刷新页面重试。',
   '◐ System theme': '◐ 跟随系统',
   '☀ Light': '☀ 浅色',
   '☾ Dark': '☾ 深色',

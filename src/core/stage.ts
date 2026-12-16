@@ -14,6 +14,7 @@ export class Stage {
   dpr = 1
   onResize: (() => void) | null = null
   private ro: ResizeObserver
+  private resizeFrame = 0
   private scroll: HTMLElement
   private zoomBtn: HTMLButtonElement
   /** On narrow screens: true shows the drawing at full size (scrolls), false scales it to fit. */
@@ -46,7 +47,10 @@ export class Stage {
     this.scroll.addEventListener('scroll', () => this.edges(), { passive: true })
     this.ctx = this.canvas.getContext('2d')!
     localizeCanvas(this.ctx)
-    this.ro = new ResizeObserver(() => this.resize())
+    // resize() can change the observed host's height. Write it outside the delivery cycle.
+    this.ro = new ResizeObserver(() => {
+      if (!this.resizeFrame) this.resizeFrame = requestAnimationFrame(() => { this.resizeFrame = 0; this.resize() })
+    })
     this.ro.observe(host)
     this.watchDpr()
     // a taller or shorter window changes the room for the drawing without resizing its host
@@ -145,6 +149,7 @@ export class Stage {
 
   destroy() {
     this.ro.disconnect()
+    cancelAnimationFrame(this.resizeFrame)
     this.life.abort()
   }
 }
