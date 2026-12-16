@@ -1,3 +1,4 @@
+import {renderPair} from '../../ui/modelPicker'
 import { F, fillRich, rr, serifAt } from '../../core/draw'
 import { select, type Spec } from '../../core/frame'
 import { lang, raw, t, tf } from '../../core/i18n'
@@ -222,6 +223,11 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     // of the default model's page) and an id the library does not have land on the default model's address
     setParams({ a: c.sel.a, b: c.sel.b || null }, here)
     setMeta(meta(c.A(), c.B()))
+    const host = stage.canvas.closest('.view')!.querySelector<HTMLElement>('.pairTools')!
+    renderPair(host, [c.sel.a,c.sel.b], (a,b)=>{
+      c.sel.a=a; c.sel.b=b
+      refresh(); player.refreshSteps(); poke()
+    })
     frame.setTitle(c.A().name); frame.setSpecs(c.specs()); c.captions()
     // the list leaves out the model on the page, so it is rebuilt when that changes
     pick?.remove()

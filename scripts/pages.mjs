@@ -15,7 +15,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CATEGORIES, FOUNDATIONS, GLOSSARY, HOME, START, exhibitsOf } from '../src/exhibits/registry.ts'
+import { CATEGORIES, EXPLORE, FOUNDATIONS, GLOSSARY, HOME, START, exhibitsOf } from '../src/exhibits/registry.ts'
 import { SEO } from '../src/exhibits/seo.ts'
 import { launch } from './chrome.mjs'
 
@@ -26,7 +26,7 @@ const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const shell = fs.readFileSync(new URL('index.html', dist), 'utf8')
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
-const pages = [HOME, START, FOUNDATIONS, GLOSSARY, ...CATEGORIES.flatMap(exhibitsOf)].filter((e) => e.route && e.load)
+const pages = [HOME, EXPLORE, START, FOUNDATIONS, GLOSSARY, ...CATEGORIES.flatMap(exhibitsOf)].filter((e) => e.route && e.load)
 /** Each model of src/data/models.json by id: a model page's structured data names the model it is about. */
 const MODEL_FACTS = new Map()
 const unnamed = pages.filter((e) => !SEO[e.route]).map((e) => e.route)
@@ -90,6 +90,7 @@ async function readView() {
     if (n.nodeType === Node.TEXT_NODE) return esc(n.data.replace(/[ \t\n\r]+/g, ' '))
     if (n.nodeType !== Node.ELEMENT_NODE || n.matches(SKIP)) return ''
     const inner = html(...n.childNodes), tag = n.tagName.toLowerCase()
+    if (n.matches('.glossary dl > div[id]')) return `<div id="${esc(n.id)}">${inner}</div>`
     // an identifier with a subscript keeps its class, which keeps it out of uppercase labels
     if (n.matches('span.m')) return `<span class="m">${inner}</span>`
     if (!KEEP.has(n.tagName)) return inner
@@ -120,18 +121,18 @@ async function readView() {
     lang: document.documentElement.lang,
     rail: `<ul class="start-link">${items(nav.querySelector(':scope > ul.start-link'))}</ul>${groups.join('')}`,
     crumbs: [parent, here].filter(Boolean).map((a) => ({ name: text(a.querySelector('span')), href: a.getAttribute('href') })),
-    labels: { steps: text(steps?.querySelector('summary')), code: text(view.querySelector('.code-d summary')), refs: text(view.querySelector('.refs-d summary')), start: text(view.querySelector('.home-start')) },
+    labels: { steps: text(steps?.querySelector('summary')), code: text(view.querySelector('[data-tab="code"]')), refs: text(view.querySelector('[data-tab="refs"]')), start: text(view.querySelector('.home-start')) },
     eyebrow: inside(view.querySelector('.head .eyebrow')),
     h1: inside(view.querySelector('h1')),
-    sub: inside(view.querySelector('.head .sub')),
-    specs: all('.head .specs > div').map((d) => [inside(d.querySelector('dt')), inside(d.querySelector('dd'))]),
-    lead: all('.home-cta > p:not(.home-credit)').map(inside),
+    sub: inside(view.querySelector('.settings .sub')),
+    specs: all('.settings .specs > div').map((d) => [inside(d.querySelector('dt')), inside(d.querySelector('dd'))]),
+    lead: all('.heroText > p').map(inside),
     steps: steps ? [...steps.querySelectorAll('ol > li')].map((li) => ({ name: inside(li.querySelector('button b')), text: inside(li.querySelector(':scope > p')), shape: inside(li.querySelector(':scope > code')) })) : [],
-    body: all('.start-body > :not(.st-demo)').map((el) => html(el).trim()),
+    body: all('.start-body > :not(.st-demo), .predict > *, .collection > section, .collection + .quick').map((el) => html(el).trim()),
     // the model page's numbers (details.rows-d): each row's label and value, links included
     rows: { label: text(view.querySelector('.rows-d summary')), items: all('.rows-d dl > div').map((d) => [inside(d.querySelector('dt')), inside(d.querySelector('dd'))]) },
-    code: view.querySelector('.code-d code')?.textContent ?? '',
-    refs: all('.refs-d a').map((a) => [a.textContent, a.getAttribute('href')]),
+    code: all('.codePane [data-line]').map(row=>row.textContent).join('\n'),
+    refs: all('.refsPane a').map((a) => [a.querySelector('span')?.firstChild?.textContent ?? a.textContent, a.getAttribute('href')]),
     terms: all('.glossary dl > div').map((d) => [d.id, text(d.querySelector('dt')), text(d.querySelector('dd'))]),
   }
 }
@@ -284,7 +285,7 @@ function page(e, lang, v) {
   html = set(html, /(<meta name="twitter:description" content=")[^"]*(")/, esc(v.description))
   html = set(html, /()(\s*<\/head>)/, '\n    ' + jsonLd(e, lang, v))
   html = set(html, /(<a class="brand" href=")[^"]*(")/, pathOf('home', lang))
-  html = set(html, /(<a class="lang-btn")[^>]*>[^<]*(<\/a>)/, ` href="${pathOf(route, other)}" hreflang="${other === 'zh' ? 'zh-Hans' : 'en'}" lang="${other === 'zh' ? 'zh-CN' : 'en'}">${other === 'zh' ? '中文' : 'English'}`)
+  html = set(html, /(<a class="lang-btn locale home-lang")[^>]*>[^<]*(<\/a>)/, ` href="${pathOf(route, other)}" hreflang="${other === 'zh' ? 'zh-Hans' : 'en'}" lang="${other === 'zh' ? 'zh-CN' : 'en'}">${other === 'zh' ? '中文' : 'English'}`)
   html = set(html, /(<nav class="nav"[^>]*>)(<\/nav>)/, `<div class="static-nav">${v.rail}</div>`)
   return set(html, /(<main class="main">)(<\/main>)/, article(route, lang, v))
 }

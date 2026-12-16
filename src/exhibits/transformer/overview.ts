@@ -1,3 +1,4 @@
+import { rememberOverview } from '../../ui/pass'
 import { createFrame, stepper, toggle } from '../../core/frame'
 import { t as tr } from '../../core/i18n'
 import { getParams, readAddress, setParams } from '../../core/link'
@@ -732,6 +733,7 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
   }, () => !player.playing)
   return () => {
     // kept only for a detail view of this page (or this page again, in the other language), which the address names by now
+    rememberOverview({ prompt: pr().key, pass: String(S.passIdx+1), head: `${S.layer+1}.${S.head+1}`, phase: player.cur().id })
     saved = OWN.test(readAddress().route) ? { preset: S.preset, passIdx: S.passIdx, t: player.t, phase: player.cur().id, layer: S.layer, head: S.head, lock: S.lock } : null
     stop(); player.destroy(); stage.destroy()
   }

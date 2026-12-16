@@ -1,5 +1,7 @@
 /** Page titles and descriptions for search results, tabs and share cards (src/exhibits/seo.ts). */
 export const pages: Record<string, string> = {
+  'Explore language models': '探索语言模型',
+  'Explore animated explanations of model internals, architectures, training, serving and agents.': '通过交互动画探索模型内部、架构演进、模型训练、推理服务与智能体。',
   'Token Trails · How language models work': 'Token Trails · 语言模型的工作原理',
   'What comes after {}? Follow the prompt through GPT-2, then see how language models train, generate text and use tools.': '{0} 后面接什么？从 GPT-2 的预测看起，再看语言模型怎样训练、生成文本和调用工具。',
   'How LLMs work: next-token prediction': '语言模型如何工作：预测下一个 token',

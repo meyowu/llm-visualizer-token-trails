@@ -23,8 +23,13 @@ export function markSeen(route: string, phase: string, ids: string[]) {
   const s = read(), of = ids.length, e = entry(s, route) ?? { steps: [], of }
   const steps = [...new Set([...e.steps, phase])].filter((x) => ids.includes(x))
   if (steps.join() !== e.steps.join() || e.of !== of) { s[route] = { steps, of }; pref.set('seen', JSON.stringify(s)) }
-  const q = route === 'lineage/compare' ? getParams() : null
-  pref.set('last', JSON.stringify({ route, phase, a: q?.get('a'), b: q?.get('b') }))
+  const query = getParams()
+  const fields = route === 'lineage/compare' ? ['a', 'b']
+    : route === 'anatomy' ? ['head', 'pass', 'prompt']
+    : route === 'anatomy/attention' ? ['head', 'variant']
+    : route === 'anatomy/unembed' ? ['prompt', 'T', 'strategy', 'k', 'p'] : []
+  const params = Object.fromEntries(fields.filter((key) => query.has(key)).map((key) => [key, query.get(key)]))
+  pref.set('last', JSON.stringify({ route, phase, ...params }))
 }
 /** How far the reader got on a page: steps seen and steps in all (0 of 0 if never opened). */
 export function progress(route: string) {
@@ -40,9 +45,8 @@ export function lastPlace(): { route: string; qs: string } | null {
     const last = JSON.parse(pref.get('last') ?? 'null')
     if (typeof last?.route !== 'string' || typeof last.phase !== 'string') return null
     const q = new URLSearchParams({ phase: last.phase })
-    if (last.route === 'lineage/compare') {
-      if (last.a) q.set('a', last.a)
-      if (last.b) q.set('b', last.b)
+    for (const key of ['a', 'b', 'head', 'variant', 'prompt', 'pass', 'T', 'strategy', 'k', 'p']) {
+      if (typeof last[key] === 'string') q.set(key, last[key])
     }
     return { route: last.route, qs: q.toString() }
   } catch { return null }

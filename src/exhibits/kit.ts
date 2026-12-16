@@ -90,7 +90,7 @@ export function mountExhibit(root: HTMLElement, nav: Nav, o: ExhibitOptions): ()
   const compare = document.createElement('a')
   compare.className = 'compare'
   compare.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav(o.compare[player.cur().id][1]) } })
-  player.meta.prepend(compare)
+  root.querySelector('.related')!.append(compare)
 
   let pills: { x: number; y: number; w: number; h: number; phase: string }[] = []
   let hoverPill = ''

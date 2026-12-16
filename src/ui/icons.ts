@@ -1,0 +1,55 @@
+const paths: Record<string, string> = {
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M2 12h20 M12 2c5 5 5 15 0 20 -5-5-5-15 0-20',
+  lang: 'M2 5h13M8 2v3m4 0C10 12 6 15 2 17m2-9c2 5 5 7 8 8m0 6 5-13 5 13m-8-4h6',
+  lens: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
+  next: 'M9 5l7 7-7 7',
+  prev: 'M15 5l-7 7 7 7',
+  down: 'M5 9l7 7 7-7',
+  up: 'M5 15l7-7 7 7',
+  arrow: 'M3 12H21M13 4l8 8-8 8',
+  back: 'M21 12H3m8-8-8 8 8 8',
+  book: 'M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+  moon: 'M20.9 13.3A9 9 0 0 1 10.7 3 9.1 9.1 0 1 0 20.9 13.3Z',
+  share: 'M9 5H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5M13 3h8v8M21 3l-11 11',
+  link: 'M10 14a5 5 0 0 0 7.1 0l3.3-3.3a5 5 0 0 0-7.1-7.1L11.5 5.4M14 10a5 5 0 0 0-7.1 0l-3.3 3.3a5 5 0 0 0 7.1 7.1l1.8-1.8',
+  list: 'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',
+  chevs: 'M7 8l5-5 5 5M7 16l5 5 5-5',
+  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7Z',
+  adjust:
+    'M3 6h3M10 6h11M3 18h9m4 0h5M3 12h13m4 0h1M10 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0M20 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  resize: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+  tune: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  code: 'M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',
+  layers: 'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  plus: 'M4 12h16m-8-8v16',
+  compare: 'M3 7h17l-4-4M21 17H4l4 4',
+  close: 'M5 5l14 14M5 19 19 5',
+  check: 'M4 12l5 5L20 6',
+  menu: 'M3 6h18M3 12h18M3 18h18',
+  panel: 'M3 3h18v18H3ZM15 3v18',
+  cube: 'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10',
+  play: 'M6 3L21 12 6 21Z',
+  fwd: 'M4 4l12 8L4 20zM18 4h2v16h-2z',
+  rew: 'M20 4 8 12l12 8ZM4 4h2v16H4z',
+  pause: 'M5 4h5v16H5zM14 4h5v16h-5z',
+  refresh: 'M3 11a9 9 0 1 1 1.2 6M3 4v7h7',
+  pin: 'M15 3 9 3v4l-4 5v2h14v-2l-4-5zM12 14v8',
+  bookmark: 'M5 3h14v18l-7-5-7 5z',
+  flag: 'M5 22V4q4-3 8-1t8 0v12q-4 2-8 0t-8 1',
+  star: 'M12 2l3 7 7 .6-5.6 5L18 22l-6-3.9L6 22l1.6-7.4-5.6-5L9 9z',
+  copy: 'M8 8H21V21H8zM16 5V3H3V16H5',
+  pointer: 'M4 3l17 8-7 2.5L11 21z',
+  exit: 'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6',
+  act: 'M3 12H7l3-8L14 20l3-8h4',
+  hash: 'M5 9h16M3 15h16M10 3 6 21M18 3l-4 18',
+  square: 'M4 4h16v16H4Z',
+  sort: 'M12 3v18l-6-6m6 6 6-6',
+}
+export function ico(name: string, n = 18) {
+  const fill = ['play', 'pause', 'rew', 'fwd'].includes(name)
+  return `<svg aria-hidden="true" class="icon i-${name}" viewBox="0 0 24 24" width="${n}" height="${n}" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${fill ? 0 : 1.8}" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`
+}
+
+export const escHTML = (value: string) =>
+  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)

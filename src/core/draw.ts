@@ -7,9 +7,9 @@ export function useCtx(c: CanvasRenderingContext2D) {
   ctx = c
 }
 
-export const MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace'
-export const SERIF = '"EB Garamond", Georgia, serif'
-/** Italic serif for names and math. EB Garamond runs small, so sizes are scaled up 10%. */
+export const MONO = '"DM Mono", ui-monospace, Menlo, monospace'
+export const SERIF = '"Cormorant Garamond", Georgia, serif'
+/** Italic serif for names and math. Cormorant Garamond runs small, so sizes are scaled up 10%. */
 export const serifAt = (px: number) => `italic 400 ${Math.round(px * 1.1 * 10) / 10}px ${SERIF}`
 
 export const F = {
@@ -18,8 +18,8 @@ export const F = {
   chip: `500 12.5px ${MONO}`,
   small: `400 11px ${MONO}`,
   label: `500 10.5px ${MONO}`,
-  body: '400 12px Geist, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif',
-  /** Mono at a given size; anything under 11px gets +0.5px, since small JetBrains Mono needs it to stay crisp. */
+  body: '400 12px Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif',
+  /** Mono at a given size; anything under 11px gets +0.5px, since small DM Mono needs it to stay crisp. */
   mono: (px: number, w = 400) => `${w} ${px < 11 ? px + 0.5 : px}px ${MONO}`,
 }
 

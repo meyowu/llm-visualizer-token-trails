@@ -9,9 +9,9 @@ Bundled as woff2 files from the [@fontsource](https://fontsource.org) packages, 
 
 | Font | Authors |
 | --- | --- |
-| EB Garamond | Georg Duffner, Octavio Pardo |
-| Geist | Vercel |
-| JetBrains Mono | JetBrains |
+| Cormorant Garamond | Christian Thalmann |
+| Inter | The Inter Project Authors |
+| DM Mono | The DM Mono Project Authors |
 
 ## GPT-2's tokenizer
 

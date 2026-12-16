@@ -73,19 +73,27 @@ const pctS = (p: number) => (p < 0.001 ? '<0.1%' : (p * 100).toFixed(p < 0.1 ? 1
 export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
   const reduced = reducedMotion()
   const seq: Tok[] = []
-  // temperature and strategy are remembered across visits
+  // Resolve a shared experiment before device preferences, on the same grid as the controls.
+  const q = getParams(), here = readAddress().route
+  function parameter(key: string, setting: string, init: number, min: number, max: number, ticks: number) {
+    const n = Number(q.get(key) || pref.get(setting) || init)
+    return Number.isFinite(n) ? Math.round(clamp(n, min, max) * ticks) / ticks : init
+  }
+  const strategy = STRATS.findIndex((v) => v === q.get('strategy'))
+  const saved = Number(pref.get('strategy'))
   const S = {
-    T: clamp(Number(pref.get('temperature')) || 0.8, 0.2, 2), strat: clamp(Number(pref.get('strategy')) || 0, 0, STRATS.length - 1),
-    k: clamp(Number(pref.get('top-k')) || 3, 1, 20), pp: clamp(Number(pref.get('top-p')) || 0.9, 0.5, 0.99), u: 0.22, preset: 0,
-    /** Counts of 100 random draws: the six named tokens, then everything else. */
+    T: parameter('T', 'temperature', 0.8, 0.2, 2, 20),
+    strat: strategy >= 0 ? strategy : Number.isInteger(saved) && STRATS[saved] ? saved : 0,
+    k: parameter('k', 'top-k', 3, 1, 20, 1), pp: parameter('p', 'top-p', 0.9, 0.5, 0.99, 100),
+    u: 0.22, preset: Math.max(0, presets().findIndex((p) => p.key === q.get('prompt'))),
     tally: null as number[] | null,
   }
-  // a shared link sets temperature and strategy too
-  const q = getParams()
-  if (q.has('T')) S.T = clamp(+q.get('T')! || 0.8, 0.2, 2)
-  if (q.has('strategy')) { const i = (STRATS as readonly string[]).indexOf(q.get('strategy')!); if (i >= 0) S.strat = i }
-  const here = readAddress().route
-  const linkSampling = () => setParams({ T: S.T.toFixed(2), strategy: STRATS[S.strat] }, here)
+  const linkSampling = () => setParams({
+    T: S.T.toFixed(2), strategy: STRATS[S.strat], prompt: presets()[S.preset].key,
+    k: STRATS[S.strat] === 'top-k' ? String(S.k) : null,
+    p: STRATS[S.strat] === 'top-p' ? S.pp.toFixed(2) : null,
+  }, here)
+  linkSampling()
   const stratName = () => (STRATS[S.strat] === 'top-k' ? `top-k ${S.k}` : STRATS[S.strat] === 'top-p' ? `top-p ${S.pp.toFixed(2)}` : STRATS[S.strat])
   let R = load(S.preset, seq)
 
@@ -118,7 +126,12 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
     ctx.fillStyle = rgba(C.bg); ctx.fillText(g ? lab.slice(1) : lab, x + (g ? ctx.measureText('Ġ').width : 0), y + 0.5)
   })
   /** A new draw is shown from the start of the Sample phase, so a changed setting never silently swaps the token. */
-  const redraw = () => { S.tally = null; linkSampling(); if (player.t > player.start('sample')) player.seek(player.start('sample') + 0.001) }
+  const redraw = () => {
+    S.tally = null
+    linkSampling()
+    if (player.t > player.start('sample')) player.seek(player.start('sample') + 0.001)
+    player.refreshSteps()
+  }
 
   // controls: prompt, strategy, resample, temperature
   const temp = document.createElement('label')
@@ -161,13 +174,13 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
       t[k >= 0 && k < K6 ? k : K6]++
     }
     S.tally = t
-    if (player.t < player.start('sample')) player.seek(player.start('sample') + 0.001)
+    player.seek(player.start('sample') + 0.001)
     player.setPlaying(true)
   })
   player.meta.prepend(many)
   toggle(player.meta, 'Sampling strategy', [...STRATS], S.strat, (i) => { S.strat = i; pref.set('strategy', String(i)); syncParam(); redraw() })
   syncParam()
-  toggle(player.meta, 'Prompt', presets().map((p) => PROMPT_LABELS[p.key] ?? p.text), 0, (i) => { S.preset = i; R = load(i, seq); S.tally = null })
+  toggle(player.meta, 'Prompt', presets().map((p) => PROMPT_LABELS[p.key] ?? p.text), S.preset, (i) => { S.preset = i; R = load(i, seq); S.tally = null; linkSampling(); player.refreshSteps() })
 
   /* ---------- the distribution under the current strategy ---------- */
   function sampling(T: number) {
