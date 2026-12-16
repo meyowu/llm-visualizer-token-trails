@@ -342,7 +342,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
     sentence(0, '')
     lanesIn(a, p > 0.2 && p < 0.6 ? 1 : 0)
     drawX(eout(clamp((p - 0.35) / 0.3)))
-    mk.formula = { segs: [['x  =  ln_f(h[', C.mute], [String(seq.length - 1), C.ink], ['])  =  γ ⊙ (h − μ) / σ + β', C.mute], ['   ·   μ = ', C.mute], [fmt(R.mu), C.ink2], ['   σ = ', C.mute], [fmt(R.sigma), C.ink2]], note: `h is ${tokLabel(seq[seq.length - 1].text)}'s stream after all 12 blocks. The other positions were still needed: attention read their keys and values.` }
+    mk.formula = { segs: [['x  =  ln_f(h[', C.mute], [String(seq.length - 1), C.ink], ['])  =  γ ⊙ (h − μ) / σ + β', C.mute], ['   ·   μ = ', C.mute], [fmt(R.mu), C.ink2], ['   σ = ', C.mute], [fmt(R.sigma), C.ink2]], note: tf('After all 12 blocks, h is the residual stream at {}. Its attention layers have already used the keys and values at earlier positions.', tokLabel(seq[seq.length - 1].text)) }
   }
 
   function sceneLogits(p: number) {
@@ -364,7 +364,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
       mk.gemmOverlay({
         A: L.xr, Av: R.xs, B: L.B, Bv: R.WT, C: L.C, f, names: ['z', 'x', 'W_Eᵀ'], fmtC: fz,
         more: { n: 768 - D, sum: (_, j) => { let s = 0; const v = presets()[S.preset].passes[0].unembed!.rows[j].v; for (let t = D; t < 768; t++) s += R.xf[t] * v[t]; return s } },
-        note: tf('Logit of {} (id {}): x dotted with row {} of W_E, the same row the embedding looks up.', tokLabel(cd.text), cd.id, cd.id),
+        note: tf('Logit for {} (ID {}) is the dot product of x and row {} of W_E, the same row used for its embedding.', tokLabel(cd.text), cd.id, cd.id),
       })
     } else if (restA > 0) mk.formula = { segs: [['z  =  x · W_Eᵀ', C.ink], ['   ·   1 × 768 · 768 × 50,257  →  50,257 logits', C.ink2]], note: 'One GEMM scores every token: 768 × 50,257 ≈ 38.6M multiply-adds, or 77M FLOPs, per generated token.' }
   }
@@ -380,13 +380,13 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
     const T = lerp(1, S.T, eio(clamp(p / 0.5)))
     chart(0, T, () => 1, 1, 1)
     const g1 = R.next.top[1].z - R.next.zmax
-    mk.formula = { segs: [['z / T', C.ink], ['   ·   T = ', C.mute], [S.T.toFixed(2), C.ink], ['   ·   gap to ', C.mute], [`${tokLabel(R.cands[1].text)}: ${fmt(g1)} → ${fmt(g1 / S.T)}`, C.ink2]], note: 'Only gaps between logits matter. T < 1 stretches them (more decisive; as T → 0 this becomes greedy), T > 1 shrinks them. Drag T below.' }
+    mk.formula = { segs: [['z / T', C.ink], ['   ·   T = ', C.mute], [S.T.toFixed(2), C.ink], ['   ·   gap to ', C.mute], [`${tokLabel(R.cands[1].text)}: ${fmt(g1)} → ${fmt(g1 / S.T)}`, C.ink2]], note: 'Only differences between logits affect softmax. A temperature below 1 widens the scaled gaps. A temperature above 1 narrows them.' }
   }
 
   function sceneSoftmax(p: number) {
     staticGemm()
     const sm = chart(eio(clamp(p / 0.6)), S.T, () => 1, 1, 1), rest = 1 - sm.p.slice(0, K6).reduce((s, v) => s + v, 0)
-    mk.formula = { segs: [['p  =  softmax(z / T)  =  exp(z / T) / Σ exp(z / T)', C.ink], ['   ·   ', C.mute], [`${tokLabel(R.cands[0].text)} ${pctS(sm.p[0])}`, C.ink2]], note: `The sum runs over all 50,257 tokens. The 50,251 outside the top 6 hold ${(rest * 100).toFixed(1)}% together: each is tiny, but together they are the long tail.` }
+    mk.formula = { segs: [['p  =  softmax(z / T)  =  exp(z / T) / Σ exp(z / T)', C.ink], ['   ·   ', C.mute], [`${tokLabel(R.cands[0].text)} ${pctS(sm.p[0])}`, C.ink2]], note: `Softmax uses all 50,257 logits. The 50,251 tokens outside the top 6 account for ${(rest * 100).toFixed(1)}% of the probability.` }
   }
 
   function sceneSample(p: number) {
@@ -406,7 +406,7 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
         if (sw > 58) { ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink); ctx.fillText(`${k < K6 ? tokLabel(sm.d.rows[k].text) : 'others'} ${n}`, tx + 4, ty + 6.5) }
         tx += sw
       })
-      ctx.font = F.small; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(C.mute); ctx.fillText('100 random draws: the counts approach the kept probabilities', cdf.x0, ty + 16)
+      ctx.font = F.small; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(C.mute); ctx.fillText('100 draws from the selected distribution', cdf.x0, ty + 16)
     }
     let cx = cdf.x0
     sm.keep.forEach((q, k) => {
@@ -446,11 +446,19 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
       drawChip(qx - 20, qy, { text, c: seq.length % 7 }, 1 - clamp((p - 0.85) / 0.1), 20, true)
     }
     const segs: [string, RGB][] = [[stratName(), C.ink], ['   →   ', C.mute]]
-    if (sm.tok) segs.push([tokLabel(sm.tok.text), C.ink], ['   ·   p = ', C.mute], [pctS(sm.p[sm.pick]), C.ink2], ['   ·   id ', C.mute], [String(sm.tok.id), C.ink2])
+    if (sm.tok) segs.push(
+      [tokLabel(sm.tok.text), C.ink], ['   ·   p_model = ', C.mute], [pctS(sm.p[sm.pick]), C.ink2],
+      ['   ·   p_draw = ', C.mute], [pctS(sm.keep[sm.pick]), C.ink2], ['   ·   ID ', C.mute], [String(sm.tok.id), C.ink2],
+    )
     else segs.push(['a token outside the top 256', C.ink])
-    const why = greedy ? 'Greedy skips the draw and takes the top token.' : `u = ${S.u.toFixed(2)} lands in the slice [${sm.lo.toFixed(sm.hi - sm.lo < 0.01 ? 4 : 2)}, ${sm.hi.toFixed(sm.hi - sm.lo < 0.01 ? 4 : 2)}).`
-    const tail = sm.tok ? '' : ` Only the top 256 logits are stored here; the other 50,001 tokens hold ${pctS(sm.d.rest)} together.`
-    mk.formula = { segs, note: `${why}${tail} Press Resample, or change the strategy or T.` }
+    const precision = sm.hi - sm.lo < 0.01 ? 4 : 2
+    const why = greedy
+      ? tr('Greedy decoding always selects the highest-scoring token.')
+      : tf('The draw u = {} falls in the interval [{}, {}).', S.u.toFixed(precision), sm.lo.toFixed(precision), sm.hi.toFixed(precision))
+    const tail = STRATS[S.strat] === 'top-p' && sm.tail > 0
+      ? tr(' The top-p cutoff falls beyond the 256 stored logits. The diagram approximates the remaining probability as one group.')
+      : !sm.tok ? tf(' Only the top 256 logits are stored. The other 50,001 tokens have a combined probability of {}.', pctS(sm.d.rest)) : ''
+    mk.formula = { segs, note: why + tail }
   }
 
   function draw() {
@@ -468,20 +476,20 @@ export function mountUnembed(root: HTMLElement, nav: Nav): () => void {
 
   function caption(id: string): [string, string] {
     switch (id) {
-      case 'lnf': return ['To predict the token after the prompt, GPT-2 small uses the last position. After 12 blocks, the final LayerNorm ln_f normalises its vector.', '[1 × 768]']
-      case 'logits': return ['The vector is dotted with every row of the embedding matrix: the unembedding W_U, or LM head, is W_Eᵀ in GPT-2. That gives one logit per token. The grid draws 8 of the 768 dimensions for the 6 likeliest tokens; each logit sums all 768.', '[1×768]·[768×50,257] · 77M FLOPs']
-      case 'temp': return ['Logits are divided by the temperature T before softmax. Only the gaps between them matter: lower T stretches the gaps and sharpens the distribution, higher T flattens it.', 'z / T']
-      case 'softmax': return ['Softmax turns the scaled logits into probabilities over all 50,257 tokens, summing to 1. At low T the top few take most of the mass; raising T shifts it into the long tail.', 'p = softmax(z / T)']
-      default: return ['A strategy picks the next token: greedy takes the likeliest, sampling lays the probabilities end to end and a random u picks one, and top-k or top-p drop the tail first. Generation repeats until <|endoftext|> or a length limit.', 'sample · greedy · top-k · top-p']
+      case 'lnf': return ['After the last of GPT-2 small’s 12 blocks, ln_f normalizes the vector at the final position. That vector is all the output layer needs for the next prediction.', '[1 × 768]']
+      case 'logits': return ['GPT-2 reuses W_Eᵀ as the output matrix W_U. Each logit is a dot product over all 768 dimensions. The grid shows just 8 dimensions for the 6 highest-scoring candidates.', '[1×768]·[768×50,257] · 77M FLOPs']
+      case 'temp': return ['Divide the logits by the temperature T before softmax. Lowering T widens the gaps between scores. Raising T narrows them.', 'z / T']
+      case 'softmax': return ['The probabilities of all 50,257 tokens sum to 1. Raise the temperature and compare the top candidates with the probability mass in the tail on the right.', 'p = softmax(z / T)']
+      default: return ['Greedy decoding always takes the top candidate. Sampling draws a token according to its probability. Top-k and top-p narrow the candidate list and rescale the probabilities before sampling.', 'sample · greedy · top-k · top-p']
     }
   }
 
   // what each phase offers: logit cells to hover, then the controls under the stage
   const HINTS: Record<string, string> = {
     logits: 'Hover a result cell to see how it is computed; click or tap it to pin it.',
-    temp: 'Drag T below to stretch or flatten the gaps.',
-    softmax: 'Drag T below to move probability into the tail.',
-    sample: 'Pick a strategy below, or press Resample for another draw.',
+    temp: 'Adjust T to change the gaps between scaled logits.',
+    softmax: 'Raise T to give lower-ranked tokens more probability.',
+    sample: 'Choose a strategy in Parameters. Resample draws again when the strategy uses randomness.',
   }
   if (reduced && player.t === 0) player.t = player.start('softmax') + 3
   player.describe = (i) => caption(PHASES[i].id)

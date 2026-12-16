@@ -1,5 +1,5 @@
 import { F, ctx } from '../../core/draw'
-import { raw, t } from '../../core/i18n'
+import { raw, t, tf } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
 import { plainText, rag, type Query } from '../../lib/rag/data'
@@ -40,17 +40,16 @@ const COMPARE: Record<string, [string, string]> = {
   miss: ['what a lookup tool returns', 'agents/react?phase=observe'],
 }
 
-const CAPS: Record<string, [string, string]> = {
-  corpus: [`The knowledge to draw on is this site’s own text: ${nGloss} glossary definitions and ${nLegend} lines of the legend, ${D.length} passages. A model trained elsewhere has never read them.`, `${D.length} passages · ${nGloss} glossary + ${nLegend} legend`],
-  embed: [`An embedding model reads each passage once and outputs one vector: ${rag.embedder}, a 6-layer BERT, averages its last layer over the tokens and scales the result to length 1. The question is embedded the same way.`, `text → ${rag.dims} numbers, length 1`],
-  map: [`Passages about related things get similar vectors. Squeezed onto two dimensions (their top two principal components), related terms sit together and the question lands near the legend line that answers it. Two dimensions keep only part of the picture, so other close passages can look far.`, `2 of ${rag.dims} dimensions, for the eye only`],
-  rank: [`Retrieval is a dot product: the question’s vector against every passage’s, highest first. The top ${K} are kept. For the second question the answer is only at rank ${NEAR_RANK}; a word overlap put “Few-shot prompting” first.`, `score = q · d (both length 1) · keep the top ${K}`],
-  prompt: [`The program pastes the top passages into the prompt above the question, with an instruction to answer from them only. The model sees retrieved text exactly as it sees anything else in its context.`, `${HIT.tokens} tokens: instruction + ${K} passages + question`],
-  answer: [`Without the passages, ${rag.model} guesses what a hatched cell might mean anywhere. With them, it answers from this site’s legend. The model is the same; only its context changed.`, 'same model · with and without the passages'],
-  miss: [`Retrieval fails quietly. “Which word came first” shares no words with the passages about position, and none comes back. A question can also find the right passage when that passage lacks the answer. Told to use only the context, the model says so, where on its own it made a name up.`, 'wrong passages in, weak answer out'],
-}
-
 export function mountRag(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    corpus: [`The retrieval corpus comes from a snapshot of this site. It contains ${nGloss} glossary entries and ${nLegend} lines from the diagram legend, for a total of ${D.length} passages.`, `${D.length} passages · ${nGloss} glossary + ${nLegend} legend`],
+    embed: [tf('The encoder {} averages the final token representations and normalizes the resulting vector to unit length. It encodes each passage and the question the same way.', rag.embedder), `text → ${rag.dims} numbers, length 1`],
+    map: ['The map projects the passage vectors and the question onto the first two principal components. Nearby points can suggest a relationship, but retrieval uses all dimensions.', `2 of ${rag.dims} dimensions, for the eye only`],
+    rank: [`For unit vectors the dot product equals cosine similarity. Rank all passages by this score and keep the top ${K}. For the second question the relevant passage ranks ${NEAR_RANK}, behind “Few-shot prompting”.`, `score = q · d (both length 1) · keep the top ${K}`],
+    prompt: ['The program puts the selected passages above the question and asks the model to answer using only that context. You can inspect the exact prompt before reading the answer.', `${HIT.tokens} tokens: instruction + ${K} passages + question`],
+    answer: [tf('Compare the two answers from {}. Without retrieval it gives a general explanation of hatching. With the relevant passage it explains what the pattern means in this site’s diagrams.', rag.model), 'same model · with and without the passages'],
+    miss: [`None of the top ${K} passages explains word order. For the other question, the first passage describes PagedAttention but omits the authors and date. The model credits vLLM, the software. Kwon and colleagues published the paper in 2023.`, 'relevance and evidence'],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['who', 'plates', 'hover-read'],
@@ -258,15 +257,15 @@ function scenes({ stage, mk, k }: Env) {
       const ye = block([{ text: plainText(q.grounded), who: 'model' }], x, y0 + 16 + K * rowH + 22, colW, a, 8)
       return ye
     }
-    col(MISS, pad, eout(clamp(p / 0.12)), 'nothing relevant comes back')
-    const ga = eout(clamp((p - 0.45) / 0.12)), ye = col(GAP, pad + colW + 50, ga, 'the right passage, without the answer')
+    col(MISS, pad, eout(clamp(p / 0.12)), 'no passage covers word order')
+    const ga = eout(clamp((p - 0.45) / 0.12)), ye = col(GAP, pad + colW + 50, ga, 'the passage omits the citation')
     const guess = plainText(GAP.bare).replace(/\n/g, ' ').match(/[^.:]*proposed by[^.]*\.?/i)?.[0].trim()
     const wa = eout(clamp((p - 0.7) / 0.12))
     if (guess && ye) {
       caption('answer without any passages', pad + colW + 50, ye + 22, wa, C.mute, 'left')
       block([{ text: guess, who: 'model' }], pad + colW + 50, ye + 30, colW, wa, 4)
     }
-    mk.formula = { segs: [['retrieval quality', C.ink2], [' bounds ', C.mute], ['answer quality', C.ink]], note: 'Fixes used in practice: hybrid search (keywords plus vectors), rewriting the question before searching, a reranker model over the top results, and better chunks.' }
+    mk.formula = { segs: [['query', C.ink2], ['  →  ', C.mute], ['retrieved text', C.ink], ['  →  ', C.mute], ['supporting evidence', C.ink]], note: 'Check the retrieved text before accepting an answer. A high similarity score can put a passage first even when it omits the fact you need.' }
   }
 
   return { corpus: sceneCorpus, embed: sceneEmbed, map: sceneMap, rank: sceneRank, prompt: scenePrompt, answer: sceneAnswer, miss: sceneMiss }

@@ -1,5 +1,5 @@
 import { F, ctx, rr } from '../../core/draw'
-import { raw, t } from '../../core/i18n'
+import { raw, t, tf } from '../../core/i18n'
 import { C, rgba, type RGB } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
 import { think as D, type Top } from '../../lib/think/data'
@@ -156,15 +156,20 @@ const COMPARE: Record<string, [string, string]> = {
   origin: ['fine-tuning on answers, as off-policy distillation does', 'training/sft?phase=grade'],
 }
 
-const BF = 'Budget forcing cuts the thought after n tokens, appends a stop-thinking instruction and reads the first answer token.'
 const budgetCap = (): [string, string] => {
-  if (!LAST_CUT || !BEST) return [`${BF} There are no cuts in this data file yet.`, 'no cuts yet']
-  const drop = DROP > 0 ? ` P(${R}) does not only rise on the way: ${pp(CUTS[DROP - 1].rightP)} at n = ${CUTS[DROP - 1].n}, ${pp(CUTS[DROP].rightP)} at n = ${CUTS[DROP].n}.` : ''
-  if (!C_ARG) return [`${BF} At none of the cuts tried does it answer “${R}” first; P(${R}) is highest at n = ${BEST.n}, with ${pp(BEST.rightP)}.${drop}`, `“${R}” never first · max P(${R}) = ${pp(BEST.rightP)} at n = ${BEST.n}`]
-  const late = C99
-    ? ` Among the cuts tried, it first answers “${R}” at n = ${C_ARG.n}, and P(${R}) first goes above 99% at n = ${C99.n}.`
-    : ` Among the cuts tried, it first answers “${R}” at n = ${C_ARG.n}; with the whole thought P(${R}) is ${pp(LAST_CUT.rightP)}.`
-  return [`${BF}${late}${drop}`, C99 ? `first “${R}” at n = ${C_ARG.n} · P(${R}) > 99% at n = ${C99.n}` : `first “${R}” at n = ${C_ARG.n} · P(${R}) = ${pp(LAST_CUT.rightP)} at n = ${LAST_CUT.n}`]
+  const intro = t('The program truncates the reasoning trace at n tokens, inserts a stop instruction and checks the next answer token.')
+  if (!LAST_CUT || !BEST) return [intro + t(' No cut points are available.'), 'no cuts yet']
+  const drop = DROP > 0
+    ? tf(' P({}) falls from {} at n = {} to {} at n = {}.', R, pp(CUTS[DROP - 1].rightP), CUTS[DROP - 1].n, pp(CUTS[DROP].rightP), CUTS[DROP].n)
+    : ''
+  if (!C_ARG) return [
+    intro + tf(' The correct token {} never ranked first. Its highest probability was {} at n = {}.', R, pp(BEST.rightP), BEST.n) + drop,
+    `“${R}” never first · max P(${R}) = ${pp(BEST.rightP)} at n = ${BEST.n}`,
+  ]
+  const result = C99
+    ? tf(' Among the tested lengths, {} first ranks highest at n = {} and first exceeds 99% probability at n = {}.', R, C_ARG.n, C99.n)
+    : tf(' Among the tested lengths, {} first ranks highest at n = {}. Its probability after the full trace is {}.', R, C_ARG.n, pp(LAST_CUT.rightP))
+  return [intro + result + drop, C99 ? `first “${R}” at n = ${C_ARG.n} · P(${R}) > 99% at n = ${C99.n}` : `first “${R}” at n = ${C_ARG.n} · P(${R}) = ${pp(LAST_CUT.rightP)} at n = ${LAST_CUT.n}`]
 }
 
 /** The vote, as one line under the seeds' chart. */
@@ -175,29 +180,33 @@ function voteLine() {
   return VOTE.majority ? `majority vote: “${VOTE.answer}”, ${VOTE.k} of ${n} runs · ${all} tokens in all` : `most common: “${VOTE.answer}”, ${VOTE.k} of ${n} runs · ${all} tokens in all`
 }
 
-const COST = `Tokens written: ${OFF.tokens} with thinking off, ${N} with thinking on. Each is one decode step, billed as output, and keeps ${kib(KV)} of keys and values in the KV cache.`
-
-const CAPS: Record<string, [string, string]> = {
-  direct: [
-    `With thinking off, the chat template ends with an empty think block, so the first token ${MODEL} writes is its answer: “${OFF.answer}”, at ${pct(OFF_TOP[1])}. The right answer, “${R}”, is at rank ${OFF.rightRank} with ${pp(OFF.rightP)}. ` +
-      (OFF.rightSampled === 0
-        ? 'The checkpoint’s own sampling settings filter it out, so sampling again would not help.'
-        : `With the checkpoint’s own sampling settings it comes up about once in ${Math.round(1 / OFF.rightSampled).toLocaleString('en-US')} samples.`),
-    `greedy: ${OFF.answer} (${pct(OFF_TOP[1])}) · P(${R}) = ${pp(OFF.rightP)}`,
-  ],
-  think: [`With thinking on, the template stops at <|im_start|>assistant, without the empty block. The model opens <think> itself, writes ${THOUGHT} sampled tokens of thought, closes it and answers “${ON.answer}”, at ${pct(ON.answerP)}.`, `${THOUGHT} thought tokens, then “${ON.answer}” at ${pct(ON.answerP)}`],
-  trace: [`Each token is shaded by the probability the model gave it: the stronger the shading, the less likely. It spells the word out (“${SPELL}”), numbers the letters and re-checks ${WAITS.length} times with “Wait”${ALWAYS_RIGHT ? ', though it never wrote a wrong count' : ''}. A thought is ordinary sampled text that the model reads back.`, `${THOUGHT} tokens · ${WAITS.length} re-checks · ${FORKS.size} forks`],
-  budget: budgetCap(),
-  cost: [
-    COST + (SAMPLES.length > 1 ? ` Over ${SAMPLES.length} seeds, ${RIGHTS} of ${SAMPLES.length} runs answered “${R}”; a vote over all of them (self-consistency) costs ${ALL_TOKENS.toLocaleString('en-US')} tokens in all.` : ' A majority vote over several seeds (self-consistency) multiplies the cost again.'),
-    `${OFF.tokens} vs ${N} tokens · ${kib(KV)} of KV cache each`,
-  ],
-  origin: ['Qwen3’s flagship models learned to think in four post-training stages, two of them reinforcement learning. One stage trains both modes into one model; its non-thinking samples “retain an empty thinking block”, which is why prefilling an empty block turns thinking off. Qwen3-1.7B was distilled from the larger models instead.', 'flagships: 4 stages · 1.7B: distilled'],
-}
-
 const HINT = `The tokens, probabilities and stopping points come from recorded ${MODEL} responses.`
 
 export function mountReasoning(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    direct: [
+      tf('With thinking off, the template supplies an empty <think> block. Greedy decoding gives {}’s top answer, {} ({}). The correct answer, {}, ranks {} with probability {}.', MODEL, OFF.answer, pct(OFF_TOP[1]), R, OFF.rightRank, pp(OFF.rightP)) +
+        (OFF.rightSampled === 0
+          ? t(' The sampling filters exclude that answer.')
+          : tf(' With the sampling settings shown, the expected frequency is about once in {} draws.', Math.round(1 / OFF.rightSampled).toLocaleString('en-US'))),
+      `greedy: ${OFF.answer} (${pct(OFF_TOP[1])}) · P(${R}) = ${pp(OFF.rightP)}`,
+    ],
+    think: [`With thinking on, the model opens a <think> block, generates ${THOUGHT} reasoning tokens and closes the block. It answers “${ON.answer}”. The probability of that answer token rounds to ${pct(ON.answerP)}.`, `${THOUGHT} thought tokens, then “${ON.answer}” at ${pct(ON.answerP)}`],
+    trace: [
+      tf('Darker shading marks less probable tokens. The model spells the word as {} and numbers the letters. The trace contains {} occurrences of Wait.', SPELL, WAITS.length) +
+        (ALWAYS_RIGHT ? t(' The counts we found in the trace were already correct.') : ''),
+      `${THOUGHT} tokens · ${WAITS.length} re-checks · ${FORKS.size} forks`,
+    ],
+    budget: budgetCap(),
+    cost: [
+      tf('The direct reply used {} output tokens. The reasoning run used {}. Each cached token adds {} of keys and values at the precision shown.', OFF.tokens, N, kib(KV)) +
+        (SAMPLES.length > 1
+          ? tf(' Across {} seeds, {} runs returned {}. Voting over those answers used {} output tokens in total.', SAMPLES.length, RIGHTS, R, ALL_TOKENS.toLocaleString('en-US'))
+          : t(' Voting over several samples requires generating each answer separately.')),
+      `${OFF.tokens} vs ${N} tokens · ${kib(KV)} of KV cache each`,
+    ],
+    origin: ['Qwen3’s flagship training pipeline used four post-training stages, including two rounds of reinforcement learning. One stage combined examples with and without reasoning traces. The smaller Qwen3-1.7B used distillation from larger models.', 'flagships: 4 stages · 1.7B: distilled'],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['who'],
@@ -214,7 +223,7 @@ export function mountReasoning(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: `Reasoning models: Qwen3-1.7B with thinking off answers how many r’s are in strawberry at once and gets it wrong; with thinking on it writes a few hundred tokens of thought, spelling and numbering the letters and re-checking, then answers “${ON.answer}”; the thought shaded by each token’s probability; the answer when the thought is cut short; the extra tokens and KV cache it costs; and how Qwen3 was trained to think.`,
+    aria: `Qwen3-1.7B counts the letter r in strawberry. The direct run uses greedy decoding. The reasoning run uses sampling and answers “${ON.answer}”. The charts show token probabilities, results at different cut points and the cost of generating several replies.`,
     phases: PHASES, learn: 'reasoning', tokens: words(['<think>', '</think>', R]), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['trace', 9],
     hints: {
@@ -584,7 +593,7 @@ function scenes({ stage, mk, k }: Env) {
     title('every thought token is', pad, y, a3)
     y = para('one decode step: a full pass through the weights', pad + 14, y + 20, 440, a3, C.ink2)
     y = para('its keys and values, kept until the answer is done', pad + 14, y + 4, 440, a3, C.ink2)
-    para('an output token on the bill', pad + 14, y + 4, 440, a3, C.ink2)
+    para('one generated token', pad + 14, y + 4, 440, a3, C.ink2)
     // the same question, other seeds
     const xs = pad + 520, ws = W - pad - xs, sa = eout(clamp((p - 0.5) / 0.12)), n = SAMPLES.length
     const gy0 = top + 60, gy1 = H - 116, capped = SAMPLES.some((s) => s.capped)

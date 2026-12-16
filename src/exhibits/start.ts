@@ -16,9 +16,9 @@ export function mountStart(root: HTMLElement) {
  <div class="phrase"></div><div class="barHead">${t('Next token')} <span>${t('Probability')}</span></div>
  <ol></ol></div>
  <div class="explain"><h2>${t('Output distribution')}</h2><p id="distcaption"></p>
- <p>${t('Each of the 50,257 vocabulary entries receives a probability. Adding one token to the prompt changes the distribution for the next one.')}</p>
+ <p>${t('GPT-2 assigns a probability to each of the 50,257 tokens in its vocabulary. The chart shows the top five. Choose a different prompt to compare predictions.')}</p>
  <details><summary>${t('Architecture')}</summary>${t('12 decoder blocks, 768 hidden dimensions, 12 attention heads.')}</details>
- <details><summary>${t('Parameter distribution')}</summary>MLP 56.7M · Embedding 38.6M · Attention 28.3M · Position 0.79M · LayerNorm 0.04M</details>
+ <details><summary>${t('Parameter distribution')}</summary>${t('MLP 56.7M · Token embeddings 38.6M · Attention 28.3M · Position embeddings 0.79M · LayerNorm 0.04M')}</details>
  <div class="quick">${ref('anatomy', title('anatomy'), 'layers')}${ref('anatomy/unembed', title('anatomy/unembed'))}${ref('foundations', title('foundations'))}${resumeLink()}</div></div></div>`
   const set = () => {
     const p = ps[+select.value],
@@ -33,7 +33,7 @@ export function mountStart(root: HTMLElement) {
       .join('')
     const prob = (best.p * 100).toFixed(1) + '%'
 
-    $('#distcaption').textContent = tf('For this prompt, “{}” is the most likely next token at {}.', best.text.trim(), prob)
+    $('#distcaption').textContent = tf('GPT-2 ranks “{}” first, with a probability of {}.', best.text.trim(), prob)
     for (const a of root.querySelectorAll<HTMLAnchorElement>('.explain .quick a:not(.st-resume)')) {
       const route = a.dataset.route!.split('?')[0]
       if (route === 'anatomy' || route === 'anatomy/unembed') {

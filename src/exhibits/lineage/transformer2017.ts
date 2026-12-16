@@ -75,13 +75,13 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  rnn: ['Before 2017, translation models were recurrent neural networks (RNNs) that read a sentence one token at a time: each step needs the one before, so a GPU cannot run them side by side. Self-attention links every pair of positions in one matrix product.', 'RNN: n steps · attention: 1'],
-  blocks: ['GPT-2 is one stack. The 2017 Transformer has two: an encoder that reads the source sentence and a decoder that writes the translation, reading the encoder’s output through cross-attention. It also normalises after each residual add, uses fixed sinusoids for positions and ReLU in the MLP.', '6 encoder + 6 decoder layers · d_model 512'],
-  translate: ['The encoder reads the English sentence once. The decoder then writes German one token at a time, like GPT-2, and each pass reads the encoder’s output. In training, the correct translation is fed in (teacher forcing) and the causal mask hides the future, so all positions run in one pass.', 'encoder once · decoder once per token'],
-  masks: ['There are three attentions, and they all compute softmax(Q·Kᵀ / √d_k) · V. The encoder sees the whole source, the decoder sees only earlier target tokens, and cross-attention lets each target token see the whole source. GPT-2 has only the middle kind.', 'source × source · target × target · target × source'],
-  cross: ['In cross-attention the queries come from the decoder and the keys and values from the encoder output, so the score matrix is target × source and is not square. Each row looks for the source word it needs next: ‘gesehen’ goes back to ‘seen’, although German moves it to the end. Hover the cells.', 'Q 7 × d_k · Kᵀ d_k × 6 → 7 × 6'],
-  postln: ['The 2017 model normalises after each residual add (post-LN), which puts LayerNorm on the stream’s main path; deep post-LN models need a long learning-rate warmup (4,000 steps in the paper). GPT-2 normalises the copy each sub-layer reads (pre-LN), so the main path only adds.', 'LN(x + f(x)) → x + f(LN(x))'],
-  pos: ['Attention ignores order, so both models add a position vector to each token. The 2017 model computes it from sine and cosine waves, with no parameters and for any position; GPT-2 learns a table of 1,024 rows. Moving k positions turns each sin/cos pair by a fixed angle.', 'PE(pos, 2i) = sin(pos / 10000^(2i/d_model))'],
+  rnn: ['Many early translation systems used RNNs. Each hidden state had to wait for the previous one. Self-attention lets the encoder compute the scores between all pairs of positions in parallel.', 'RNN: n steps · attention: 1'],
+  blocks: ['The original Transformer has two stacks. An encoder reads the source sentence, and a decoder uses cross-attention to consult it while generating the translation. GPT-2 has only a decoder stack.', '6 encoder + 6 decoder layers · d_model 512'],
+  translate: ['The encoder processes the English sentence once. At inference the decoder generates German one token at a time. During training it receives the shifted reference translation, so the causal mask allows all positions to train in parallel.', 'encoder once · decoder once per token'],
+  masks: ['Encoder self-attention can read the whole source sentence. Decoder self-attention can read only the target prefix so far. Cross-attention lets each decoder position read the encoder’s output.', 'source × source · target × target · target × source'],
+  cross: ['Each row represents a decoder query and each column an encoder key. In this example, the row predicting ‘gesehen’ gives the most weight to ‘seen’, even though the two words occupy different positions.', 'Q 7 × d_k · Kᵀ d_k × 6 → 7 × 6'],
+  postln: ['The original Transformer applies LayerNorm after each residual addition (post-LN). GPT-2 applies it before the attention or MLP branch (pre-LN), leaving a direct path through the additions.', 'LN(x + f(x)) → x + f(LN(x))'],
+  pos: ['Both models add position vectors to token embeddings. The original Transformer computes them from sine and cosine waves. GPT-2 small learns a table of 1,024 position vectors.', 'PE(pos, 2i) = sin(pos / 10000^(2i/d_model))'],
 }
 
 export function mountTransformer2017(root: HTMLElement, nav: Nav): () => void {
@@ -530,7 +530,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       const dim = peDim(f.j), i2 = dim - (dim & 1)
       mk.formula = { segs: [[`PE[${f.i}, ${dim}]`, C.ink], ['  =  ', C.mute], [`${dim & 1 ? 'cos' : 'sin'}(${f.i} / 10000^(${i2}/512))`, C.ink2], ['  =  ', C.mute], [fmtF(PEV[f.i][f.j]), C.ink]], note: 'Computed, not learned: the same formula gives a vector for any position, with no parameters.' }
     } else if (f) mk.formula = { segs: [[`W_P[${f.i}, ${f.j}]`, C.ink], ['  =  ', C.mute], [fmtF(WP[f.i][f.j]), C.ink]], note: 'Learned during training, one row per position up to 1,023. Row 0 has a few very large values (drawn at full strength).' }
-    else mk.formula = { segs: [['PE(pos, 2i) = sin(pos / 10000^(2i / d_model))', C.ink], ['     ·     ', C.mute], ['PE(pos, 2i+1) = cos(…)', C.ink]], note: 'Wavelengths grow from 2π to 10,000 · 2π across the dimensions. Vaswani et al. also tried learned positions and got nearly the same results; they kept sinusoids in the hope that they extend to sentences longer than any seen in training. The same rotation idea became RoPE (LLaMA), applied inside attention.' }
+    else mk.formula = { segs: [['PE(pos, 2i) = sin(pos / 10000^(2i / d_model))', C.ink], ['     ·     ', C.mute], ['PE(pos, 2i+1) = cos(…)', C.ink]], note: 'Different pairs of dimensions use different wavelengths, ranging from 2π to nearly 10,000 × 2π. The original Transformer adds these waves to the input. RoPE rotates queries and keys inside attention.' }
   }
 
   return { rnn: sceneRnn, blocks: sceneBlocks, translate: sceneTranslate, masks: sceneMasks, cross: sceneCross, postln: scenePostLn, pos: scenePos }

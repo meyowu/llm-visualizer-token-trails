@@ -57,11 +57,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  waste: ['Not knowing how long each answer will be, a simple server reserves room for the longest possible one in a single stretch of memory. Most of it is never used, and new requests wait while memory sits empty; vLLM measured only 20 to 38% of KV memory holding tokens in such systems.', 'reserve max length per request'],
-  blocks: ['PagedAttention splits the cache into fixed-size blocks (16 tokens in vLLM, 4 here) and gives a request a new block, from anywhere in memory, only when its last one is full. A block table per request lists its blocks in order, like virtual-memory pages.', 'logical block → physical block'],
-  kernel: ['The attention kernel follows the block table: for each of the request’s blocks it fetches the keys and values from wherever that block lives, and computes the same attention as before. Only the memory layout changed.', 'for each block: K, V ← memory[table[b]]'],
-  share: ['Two samples from one prompt can share the prompt’s blocks; a reference count says how many sequences use each block. When a sample must write into a shared block that is partly filled, it first copies it (copy-on-write), just like forked processes in an operating system.', 'shared blocks · ref counts · copy-on-write'],
-  sim: ['The same 16 requests, the same memory. Paging fits more requests into the batch at once, so the whole queue finishes sooner; in the paper vLLM served 2 to 4 times more requests per second than earlier systems at the same latency.', 'more sequences per batch → more tokens per second'],
+  waste: ['Reserving a contiguous buffer for each request’s maximum length can leave memory idle while other requests wait. In the systems studied in the vLLM paper, tokens occupied only 20% to 38% of the allocated KV cache space.', 'reserve max length per request'],
+  blocks: ['PagedAttention allocates fixed-size blocks on demand. This example uses 4 tokens per block. The block table records the physical location of each logical block, so consecutive blocks can live in different parts of memory.', 'logical block → physical block'],
+  kernel: ['The attention kernel follows the block table to read the keys and values in sequence order. The physical addresses change, but the attention calculation stays the same.', 'for each block: K, V ← memory[table[b]]'],
+  share: ['Two sequences can share prompt blocks. A reference count tracks how many sequences use each block. Before writing to a partially filled shared block, a sequence gets a private copy. This is copy-on-write.', 'shared blocks · ref counts · copy-on-write'],
+  sim: ['Both simulations use the same 16 requests and memory budget. Paging fits more active requests in memory here, so the queue drains in fewer steps. Actual throughput also depends on the workload and hardware.', 'more sequences per batch → more tokens per second'],
 }
 
 export function mountPagedAttention(root: HTMLElement, nav: Nav): () => void {
@@ -283,7 +283,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       })
       ctx.font = F.small; ctx.fillStyle = rgba(C.ink, sa); fillRich(`${(CONTIG.length / PAGED.length).toFixed(1)} × the throughput`, sx, cy0 + 170)
     }
-    mk.formula = { segs: [['same requests, same memory:', C.ink2], [`  ${CONTIG.length} steps contiguous · ${PAGED.length} paged`, C.ink]], note: 'Decoding is memory-bound, so a bigger batch costs little extra time per step: fitting more requests at once raises tokens per second. The toy admits a request only while a few free blocks remain for the running ones to grow into.' }
+    mk.formula = { segs: [['same requests, same memory:', C.ink2], [`  ${CONTIG.length} steps contiguous · ${PAGED.length} paged`, C.ink]], note: 'The simulation assumes each decode step takes the same time. It admits a new request only if enough blocks remain for active sequences to grow.' }
   }
 
   return { waste: sceneWaste, blocks: sceneBlocks, kernel: sceneKernel, share: sceneShare, sim: sceneSim }

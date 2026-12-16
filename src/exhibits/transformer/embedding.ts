@@ -18,7 +18,7 @@ import { TOY, TOY_PROMPTS, posEmb, tokEmb, toyTokens, type Tok } from './model'
  */
 
 const PHASES = [
-  { id: 'onehot', name: 'One-hot ids', short: 'One-hot', dur: 4 },
+  { id: 'onehot', name: 'One-hot encoding', short: 'One-hot', dur: 4 },
   { id: 'lookup', name: 'Row lookup', short: 'onehot · W_E', dur: 7 },
   { id: 'meaning', name: 'What the rows mean', short: 'Meaning', dur: 7 },
   { id: 'pos', name: 'Add positions', short: '+ W_P', dur: 6 },
@@ -55,7 +55,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
       { label: 'W_P params', value: '0.79M' },
     ],
   })
-  const stage = new Stage(frame.stageHost, 1040, 470, 'Embedding: each token id becomes a one-hot row that selects one row of the embedding matrix W_E; the position embedding for each slot is then added to form the residual stream.')
+  const stage = new Stage(frame.stageHost, 1040, 470, 'A one-hot vector selects the token’s row of W_E. Add the corresponding position vector from W_P to get the input to the first block.')
   const ctx = stage.ctx
   const player = new Player(PHASES, frame.controls, { playing: !reduced })
   teach(player, 'embedding')
@@ -67,7 +67,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
   const orderNote = () => {
     const dup = seq.findIndex((t, i) => seq.findIndex((u) => u.id === t.id) !== i)
     if (dup >= 0) return tf('{} appears twice: both E rows are identical, and only their P rows tell the two apart.', tl(seq.findIndex((t) => t.id === seq[dup].id)))
-    if (promptK >= 2) return t(`The same five E rows as “${TOY_PROMPTS[promptK === 2 ? 3 : 2].label}”, in another order: without P the model could not tell who bit whom.`)
+    if (promptK >= 2) return t(`This prompt uses the same five token embeddings as “${TOY_PROMPTS[promptK === 2 ? 3 : 2].label}”, in a different order. The position vectors stay in place.`)
     return t('The same token in another slot would get a different P row, so order is not lost.')
   }
 
@@ -125,7 +125,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
     for (const v of [1, 10, 100, 1000, 50257]) ctx.fillText(v === 50257 ? '50,257' : v >= 1000 ? v / 1000 + 'k' : String(v), A.x + logPos(v) * Lv, A.y + N * c + 6)
     const w1 = mathName('onehot', A.x, A.y - 11, a, 18)
     ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.mute, a)
-    ctx.fillText('5 × 50,257 · log-scaled ids', A.x + w1 + 8, A.y - 11)
+    ctx.fillText('5 × 50,257 · log-scaled IDs', A.x + w1 + 8, A.y - 11)
   }
   /** W_E as a tall slab: 50,257 rows compressed on the same log axis, 8 columns. */
   function drawWE(a: number, bands: number[]) {
@@ -138,7 +138,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
     ctx.strokeStyle = rgba(C.ink, 0.22 * a); ctx.strokeRect(B.x + 0.5, B.y + 0.5, B.w - 1, B.h - 1)
     ctx.fillStyle = rgba(C.ink, 0.12 * a); ctx.fillRect(B.x, B.y, B.w, logPos(256) * B.h)
     ctx.font = F.mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(C.mute, a)
-    ctx.fillText('ids 0–255: bytes', B.x + 6, B.y + 6); ctx.fillText('0.5% of rows, log scale', B.x + 6, B.y + 21)
+    ctx.fillText('IDs 0–255: bytes', B.x + 6, B.y + 6); ctx.fillText('0.5% of rows, log scale', B.x + 6, B.y + 21)
     // id labels beside their bands, pushed apart where ids sit close on the log axis
     const labY: number[] = []
     seq.map((t, i) => ({ i, y: B.y + logPos(t.id) * B.h })).sort((p, q) => p.y - q.y).forEach(({ i, y }, n, all) => {
@@ -177,7 +177,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
     drawOneHot(1, grow, lit)
     drawWE(eout(clamp((p - 0.4) / 0.3)), [])
     mk.drawMat({ r: L.C, vals: E, kind: 'row', alpha: eout(clamp((p - 0.5) / 0.3)), name: 'E', shape: '5 × 8', real: 'N × 768', label: 'bottom', reveal: () => 0 })
-    mk.formula = { segs: [[`onehot(${seq[1].id})`, C.ink], ['  =  [0, 0, …, 0, ', C.mute], ['1', C.ink], [', 0, …, 0]', C.mute], [`   ·   1 at position ${seq[1].id} of 50,257`, C.ink2]], note: 'Each id becomes a row with a single 1. The axis is log-scaled so the small ids of common words are visible.' }
+    mk.formula = { segs: [[`onehot(${seq[1].id})`, C.ink], ['  =  [0, 0, …, 0, ', C.mute], ['1', C.ink], [', 0, …, 0]', C.mute], [`   ·   1 at position ${seq[1].id} of 50,257`, C.ink2]], note: 'A single 1 marks the token ID. The logarithmic axis makes nearby small IDs easier to distinguish.' }
   }
 
   function sceneLookup(p: number) {
@@ -203,7 +203,7 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
     } else { ctx.strokeStyle = rgba(C.ink); ctx.lineWidth = 2; ctx.strokeRect(L.C.x - 1, L.C.y + i * L.C.c - 1, D * L.C.c + 2, L.C.c + 2) }
     mk.formula = {
       segs: [[`E[${i}]`, C.ink], ['  =  onehot(', C.mute], [String(seq[i].id), C.ink], [') · W_E  =  W_E[', C.mute], [String(seq[i].id), C.ink], [']  =  ', C.mute], [`[${E[i].map(fmt).join(', ')}]`, C.ink2]],
-      note: `Only the 1 at ${seq[i].id} survives the multiply, so the product is just row ${seq[i].id}. Real code just indexes the row, skipping about 193M multiply-adds (≈386M FLOPs) for these 5 tokens.`,
+      note: `The only nonzero entry is at index ${seq[i].id}, so the product is row ${seq[i].id}. Looking up the row directly avoids about 193 million multiply-adds for these five tokens.`,
     }
   }
 
@@ -395,11 +395,11 @@ export function mountEmbedding(root: HTMLElement, nav: Nav): () => void {
   }
 
   const CAPS: Record<string, [string, string]> = {
-    onehot: ['Each token id becomes a one-hot row: 50,257 zeros with a single 1 at the id. Stacked, the prompt is a 5 × 50,257 matrix.', '[5 × 50,257]'],
-    lookup: ['Multiplying the one-hot rows by W_E selects one row of W_E per token: a GEMM on paper, a table lookup in practice. Each row is a learned 768-number description of its token, and tokens used alike get similar rows: in GPT-2, Ġcat is closer to Ġdog (cosine 0.55) and Ġkitten (0.50) than to Ġon (0.21).', 'GPT-2 W_E [50,257 × 768] · 38.6M params'],
-    meaning: ['Projected from 768 dimensions to 2, GPT-2’s W_E rows group related words together: numbers, days and months, family terms and function words. Hover a word to inspect its nearest neighbours.', 'GPT-2 W_E rows · 2 of 768 dims (PCA)'],
-    pos: ['Attention treats its inputs as an unordered set (the causal mask gives only a weak hint of position), so each slot adds its own row of the position matrix W_P. Slot i always gets row i. Try the other prompts: a repeated word, and the same words in two orders.', 'GPT-2 W_P [1,024 × 768] · context 1,024'],
-    stream: ['The sum is the residual stream that enters block 1: one 768-wide lane per token, still unmixed.', 'h₀ [N × 768]'],
+    onehot: ['A one-hot row has 50,257 entries. The entry at the token ID is 1 and every other entry is zero. The five tokens here give five rows.', '[5 × 50,257]'],
+    lookup: ['Multiplying by a one-hot row selects the token’s row of W_E. In practice, a lookup reads it directly. In GPT-2, Ġcat has cosine similarity 0.55 with Ġdog and 0.21 with Ġon.', 'GPT-2 W_E [50,257 × 768] · 38.6M params'],
+    meaning: ['This projection maps 768-dimensional token embeddings onto a plane. Numbers and months form visible groups. Hover over a word to check its neighbors in the original space.', 'GPT-2 W_E rows · 2 of 768 dims (PCA)'],
+    pos: ['GPT-2 adds row i of W_P at position i. Choose a prompt with a repeated word. Both copies get the same token embedding but different position embeddings.', 'GPT-2 W_P [1,024 × 768] · context 1,024'],
+    stream: ['The sum of the two vectors enters the first block. So far each row depends only on the token at that position and its position ID.', 'h₀ [N × 768]'],
   }
 
   const CELL_HINT = 'Hover a result cell to see how it is computed; click or tap it to pin it.'

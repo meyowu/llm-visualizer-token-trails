@@ -1,5 +1,5 @@
 import { F, ctx, drawChip } from '../../core/draw'
-import { raw } from '../../core/i18n'
+import { raw, tf } from '../../core/i18n'
 import { TERMS } from '../../core/glossary'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
@@ -73,15 +73,14 @@ const COMPARE: Record<string, [string, string]> = {
   gpt2: ['GPT-2’s tokenizer at work', 'anatomy/tokenizer?phase=ids'],
 }
 
-const CAPS: Record<string, [string, string]> = {
-  bytes: [`A tokenizer is learned from text before the model is. Here the text is this site’s glossary: ${TR.bytes.toLocaleString('en-US')} bytes in ${TR.nWords.toLocaleString('en-US')} pre-split words. Training starts with one symbol per byte: 256 in all, and nothing unknown.`, `${TR.bytes.toLocaleString('en-US')} bytes · vocabulary 256`],
-  count: [`Count how often each pair of neighbouring symbols occurs, inside words only and weighted by how often each word appears. The most frequent pair here is ${show(TR.firstCounts[0][0])}, ${TR.firstCounts[0][1]} times.`, 'count pairs within words'],
-  merge: [`Replace that pair everywhere with one new symbol, add it to the vocabulary, and count again. Each merge is a rule, kept in order. Watch the sample words fall from bytes into larger pieces as ${TR.merges.length} merges are learned.`, `${TR.merges.length} merges · vocabulary ${256 + TR.merges.length}`],
-  vocab: [`More merges mean fewer tokens per word, so a context holds more text, but every new token needs a row in the embedding matrix and in the output layer. GPT-2 stopped at 50,000 merges; LLaMA 3 has about 128,000 tokens.`, 'fewer tokens per word vs a bigger vocabulary'],
-  gpt2: [`GPT-2’s first merges from merges.txt (trained on 40 GB of web text) look much like this glossary’s: a space joined to a common letter, “h e” and “i n”. Encoding a new word replays these merges in order.`, 'GPT-2: 50,000 merges, 50,257 tokens'],
-}
-
 export function mountBpeTrain(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    bytes: [`This byte-level BPE tokenizer learns from the English glossary on this site. The pre-tokenizer splits ${TR.bytes.toLocaleString('en-US')} bytes of text into ${TR.nWords.toLocaleString('en-US')} pieces. The initial vocabulary has one symbol for each of the 256 possible byte values.`, `${TR.bytes.toLocaleString('en-US')} bytes · vocabulary 256`],
+    count: [tf('Count adjacent symbol pairs within each piece, including repeated occurrences. The most common pair, {}, occurs {} times.', show(TR.firstCounts[0][0]), TR.firstCounts[0][1]), 'count pairs within words'],
+    merge: [`Merge non-overlapping occurrences of the most frequent pair, add the new symbol to the vocabulary and count again. The examples show how the segmentation changes over ${TR.merges.length} merges.`, `${TR.merges.length} merges · vocabulary ${256 + TR.merges.length}`],
+    vocab: ['A larger vocabulary often shortens token sequences. It also adds rows to the embedding and output matrices, which can share weights. GPT-2 uses 50,000 merges. Llama 3 has about 128,000 tokens in its vocabulary.', 'fewer tokens per word vs a bigger vocabulary'],
+    gpt2: ['Compare the first merges learned from this glossary with the rules in GPT-2’s merges.txt. To encode new text, the tokenizer repeatedly applies the highest-priority merge available within each piece.', 'GPT-2: 50,000 merges, 50,257 tokens'],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['tokens'],
@@ -181,7 +180,7 @@ function scenes({ stage, mk, k }: Env) {
     // the other side of the trade: embedding rows
     const ra = eout(clamp((p - 0.6) / 0.12)), xr = x1 + 90
     title('what a bigger vocabulary costs', xr, y0 - 18, ra)
-    ;[['GPT-2', '50,257 tokens × 768', '38.6M weights'], ['LLaMA 3 8B', '128,256 × 4,096', '525M, in and out each'], ['Qwen3', '151,936 × 2,048 (1.7B)', '311M, tied']].forEach(([nm, sh, cost], i) => {
+    ;[['GPT-2', '50,257 tokens × 768', '38.6M weights'], ['Llama 3 8B', '128,256 × 4,096', '525M, in and out each'], ['Qwen3', '151,936 × 2,048 (1.7B)', '311M, tied']].forEach(([nm, sh, cost], i) => {
       ctx.font = F.mono(12, 600); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.ink, ra); ctx.fillText(nm, xr, y0 + 18 + i * 60)
       ctx.font = F.mono(11); ctx.fillStyle = rgba(C.ink2, ra); ctx.fillText(sh, xr, y0 + 36 + i * 60); ctx.fillStyle = rgba(C.mute, ra); ctx.fillText(cost, xr, y0 + 52 + i * 60)
     })

@@ -1,5 +1,5 @@
 import { F, ctx, measureRich } from '../../core/draw'
-import { raw } from '../../core/i18n'
+import { raw, tf } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
 import { loadTokenizer, MERGE_ERROR } from '../merges'
@@ -44,27 +44,26 @@ const BUDGETS = [1e21, 1e22, 1e23, 1e24]
 /** Tokens per parameter at the best size for each budget, by the fit. */
 const TPP = BUDGETS.map((c) => { const o = optimal(c); return Math.round(o.D / o.N) })
 /** Published sizes and training tokens. */
-const REAL: [string, number, number][] = [['GPT-3', 175e9, 300e9], ['Gopher', 280e9, 300e9], ['Chinchilla', 70e9, 1.4e12], ['LLaMA 7B', 6.7e9, 1e12], ['LLaMA 2 7B', 6.7e9, 2e12], ['LLaMA 3 8B', 8e9, 15e12], ['LLaMA 3 70B', 70e9, 15e12]]
+const REAL: [string, number, number][] = [['GPT-3', 175e9, 300e9], ['Gopher', 280e9, 300e9], ['Chinchilla', 70e9, 1.4e12], ['LLaMA 7B', 6.7e9, 1e12], ['Llama 2 7B', 6.7e9, 2e12], ['Llama 3 8B', 8e9, 15e12], ['Llama 3 70B', 70e9, 15e12]]
 const big = (v: number) => (v >= 1e12 ? `${+(v / 1e12).toFixed(1)}T` : v >= 1e9 ? `${+(v / 1e9).toFixed(1)}B` : `${+(v / 1e6).toFixed(0)}M`)
 const sci = (v: number) => { const e = Math.floor(Math.log10(v)); return `10${[...String(e)].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('')}` }
 
 const COMPARE: Record<string, [string, string]> = {
   size: ['the loss being measured', 'training/loss?phase=loss'],
   tokens: ['per-position loss', 'training/loss?phase=predict'],
-  fit: ['LLaMA 3 8B’s shape', 'lineage/llama'],
+  fit: ['Llama 3 8B’s shape', 'lineage/llama'],
   compute: ['FLOPs of a forward pass', 'serving/kv-cache?phase=bound'],
-  models: ['LLaMA, drawn as a diff to GPT-2', 'lineage/llama'],
-}
-
-const CAPS: Record<string, [string, string]> = {
-  size: [`GPT-2 small, medium and large were trained the same way on the same data. On ${SCORED} tokens of this site’s glossary that none of them saw (every token after the first), their loss falls ${Mo.map((m) => m.loss.toFixed(2)).join(' → ')} as size grows 8×. On a log scale the three points sit close to a straight line: a power law.`, `L ∝ N^−${fitA.a.toFixed(3)} on these three`],
-  tokens: [`The average hides where the gain comes from. Most tokens change little; a few that need knowledge or longer context get much easier for the large model.`, 'loss(small) − loss(large), per token'],
-  fit: [`Loss depends on both the number of parameters N and training tokens D. Chinchilla (Hoffmann et al. 2022) fit L = E + A/N^α + B/D^β to hundreds of runs. Each term shrinks as its budget grows, down to E, the loss no model removes.`, 'L(N, D) = 1.69 + 406/N^0.34 + 411/D^0.28'],
-  compute: [`Training compute is about 6 N D FLOPs. For a fixed budget a bigger model sees fewer tokens, and loss is lowest in between. By this fit the best size grows about as √C, at ${TPP[0]} to ${TPP[TPP.length - 1]} tokens per parameter here; the paper’s two other methods give about 20, the rule of thumb that stuck.`, 'C ≈ 6 N D · rule of thumb D ≈ 20 N'],
-  models: [`GPT-3 was large and under-trained by that rule. Chinchilla, at 70B, beat the 280B Gopher on the same budget. LLaMA 3 8B saw 15T tokens, about 1,900 per parameter: past the compute-optimal point on purpose, since a small model is cheaper to serve.`, 'tokens per parameter: 1.7 → 20 → 1,900'],
+  models: ['Compare Llama 3 8B and GPT-2', 'lineage/llama'],
 }
 
 export function mountScaling(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    size: [tf('We scored the same {} tokens from an earlier version of the English glossary with three sizes of GPT-2. Mean loss per token falls as the model grows ({}). Three points illustrate a fit but cannot establish a scaling law.', SCORED, Mo.map((m) => m.loss.toFixed(2)).join(' → ')), `L ∝ N^−${fitA.a.toFixed(3)} on these three`],
+    tokens: ['Compare the losses token by token. Most differences are small. A few positions account for much of the larger model’s advantage, and the smaller model does better at some positions.', 'loss(small) − loss(large), per token'],
+    fit: ['The Chinchilla study fitted loss to parameter count N and training token count D across hundreds of runs. In this fit, increasing N or D reduces its own term. E is the estimated limiting loss.', 'L(N, D) = 1.69 + 406/N^0.34 + 411/D^0.28'],
+    compute: [`For a dense Transformer, training costs roughly 6 N D FLOPs. At a fixed budget, a larger model can train on fewer tokens. This fit gives ${TPP[0]} to ${TPP[TPP.length - 1]} tokens per parameter across the budgets shown. About 20 is a rule of thumb from the Chinchilla study.`, 'C ≈ 6 N D · rule of thumb D ≈ 20 N'],
+    models: ['At a similar training cost, the 70B-parameter Chinchilla outperformed the 280B-parameter Gopher on many benchmarks. Llama 3 8B used about 15T training tokens, roughly 1,900 per parameter. Training a smaller model longer can reduce inference costs.', 'tokens per parameter: 1.7 → 20 → 1,900'],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['gain-tok'],
@@ -79,7 +78,7 @@ export function mountScaling(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'Scaling laws: GPT-2 small, medium and large losses on unseen text follow a power law alongside Chinchilla’s loss fit, compute-optimal sizes and published models compared against the 20-tokens-per-parameter rule.',
+    aria: 'Loss measured on three sizes of GPT-2, a fitted Chinchilla loss curve and the trade-off between model size and training tokens under a fixed compute budget.',
     phases: PHASES, learn: 'scaling', tokens: words(['N', 'D']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['compute', 10],
     scenes,

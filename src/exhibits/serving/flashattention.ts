@@ -66,11 +66,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  memory: ['A GPU pairs a tiny, ultra-fast on-chip memory (SRAM, right beside the compute cores) with much larger, slower memory off-chip (HBM). Moving data between them often takes longer than the math itself, so fast kernels keep intermediate work in SRAM.', 'SRAM 19 TB/s · HBM 1.5 TB/s'],
-  standard: ['Ordinary attention runs as separate steps, each reading its inputs from HBM and writing its result back. Two of those results, the scores S and the weights P, are N × N: for long inputs they dominate both the traffic and the memory.', 'S, P: N × N written to HBM and read back'],
-  online: ['Softmax needs a row’s maximum and sum before any weight is final. An online softmax keeps a running maximum m and sum ℓ: when a new chunk brings a larger maximum, everything so far is rescaled by e^(m_old − m_new). The result is exactly the ordinary softmax.', 'ℓ ← e^(m_old − m_new) ℓ + Σ e^(s − m_new)'],
-  tiles: ['FlashAttention loads a tile of queries and streams tiles of keys and values through SRAM, rescaling the running maximum m, denominator ℓ and partial output as each tile arrives before dividing by ℓ at the end. Every number is computed live and verified against standard attention.', 'O_i = Σ_j e^(S_ij − m) V_j / ℓ, tile by tile'],
-  io: ['The N × N matrices are never stored, so attention’s memory grows with N instead of N², and much less data crosses between HBM and the chip. The paper reports 2 to 4 times faster attention and the same exact result; the backward pass recomputes the tiles instead of storing them.', 'memory O(N) · traffic ~4× lower'],
+  memory: ['On the A100 shown here, on-chip SRAM offers higher bandwidth but much less space than HBM. Keeping intermediate results on the chip reduces transfers between the two.', 'SRAM 19 TB/s · HBM 1.5 TB/s'],
+  standard: ['The baseline computes scores, applies softmax and combines values in separate kernels. At sequence length N, both the score matrix S and the weight matrix P contain N × N entries. Each is written to HBM and read back.', 'S, P: N × N written to HBM and read back'],
+  online: ['Online softmax tracks the largest score m and a sum of exponentials ℓ for each row. If a new tile raises m, multiply the previous sum by exp(m_old − m_new) before adding the new terms.', 'ℓ ← e^(m_old − m_new) ℓ + Σ e^(s − m_new)'],
+  tiles: ['For one tile of queries, FlashAttention reads keys and values a tile at a time. It updates the running maximum, denominator and weighted sum. Dividing the final weighted sum by the denominator gives the output.', 'O_i = Σ_j e^(S_ij − m) V_j / ℓ, tile by tile'],
+  io: ['FlashAttention avoids storing the full N × N matrices in HBM. At fixed head size, its memory use grows linearly with N. It computes the same attention in exact arithmetic. Floating-point rounding can differ.', 'Memory O(N) · dense attention work O(N²)'],
 }
 
 export function mountFlashAttention(root: HTMLElement, nav: Nav): () => void {
@@ -129,7 +129,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     })
     const na = eout(clamp((p - 0.6) / 0.12))
     caption('bars on a log scale · numbers for an A100 40 GB, from the FlashAttention paper', x0, top + 50 + 3 * 92, na, C.mute, 'left')
-    mk.formula = { segs: [['SRAM ≈ 13 × faster than HBM, but about 2,000 × smaller', C.ink]], note: 'The A100 has 192 KB of SRAM on each of its 108 streaming multiprocessors. A kernel that keeps its intermediate results there, instead of writing them to HBM between steps, can run several times faster doing the same arithmetic.' }
+    mk.formula = { segs: [['SRAM bandwidth ≈ 13× HBM · capacity ≈ 1/2,000', C.ink]], note: 'Each of the 108 streaming multiprocessors in this A100 has 192 KB of combined L1 cache and shared memory. A tile has to fit in the on-chip storage available to the kernel.' }
   }
 
   /* ---------- scene 2: standard attention's round trips ---------- */
@@ -242,13 +242,13 @@ function scenes({ stage, ctx, mk, k }: Env) {
       ctx.fillStyle = rgba(C.ink2, fin); ctx.fillText('ℓ per row:', sx + 14, top + 222)
       st.l.forEach((v, r) => { ctx.fillStyle = rgba(hue(st.i * B + r), fin); ctx.fillText(fmt(v), sx + 14 + r * 44, top + 242) })
       caption(`tile ${Math.min(STEPS.length, si + 1)} of ${STEPS.length}`, sx, top + 286, fin, C.ink, 'left')
-      if (done) { caption(`max |O − standard O| = ${MAXDIFF.toExponential(0)}`, sx, top + 306, fin, C.tok[4], 'left'); caption('the same result, exactly', sx, top + 322, fin, C.ink2, 'left') }
+      if (done) { caption(`max |O − standard O| = ${MAXDIFF.toExponential(0)}`, sx, top + 306, fin, C.tok[4], 'left'); caption('matches up to rounding', sx, top + 322, fin, C.ink2, 'left') }
     }
     const fo = mk.focus
     if (fo?.key === 's') {
       const blk = Math.floor(fo.i / B) * NB + Math.floor(fo.j / B)
-      mk.formula = { segs: [[`S[${fo.i + 1},${fo.j + 1}]`, C.ink], ['  =  q · k / 2  =  ', C.mute], [fmtF(S[fo.i][fo.j]), C.ink]], note: `Computed in tile ${blk + 1} inside SRAM, used to update m, ℓ and O for its row, then dropped. It is never written to HBM.` }
-    } else if (fo?.key === 'o') mk.formula = { segs: [[`O[${fo.i + 1},${fo.j + 1}]`, C.ink], ['  tiled  ', C.mute], [fmtF(OF[fo.i][fo.j]), C.ink], ['   ·   standard  ', C.mute], [fmtF(O[fo.i][fo.j]), C.ink2]], note: 'Both computed here, in plain arithmetic: the tiled loop and ordinary attention (full S, softmax, then P · V).' }
+      mk.formula = { segs: [[`S[${fo.i + 1},${fo.j + 1}]`, C.ink], ['  =  q · k / 2  =  ', C.mute], [fmtF(S[fo.i][fo.j]), C.ink]], note: `Tile ${blk + 1} computes this score on chip. Once the row statistics and weighted sum have been updated, the score can be discarded.` }
+    } else if (fo?.key === 'o') mk.formula = { segs: [[`O[${fo.i + 1},${fo.j + 1}]`, C.ink], ['  tiled  ', C.mute], [fmtF(OF[fo.i][fo.j]), C.ink], ['   ·   standard  ', C.mute], [fmtF(O[fo.i][fo.j]), C.ink2]], note: 'The page compares two calculations on the same inputs. One processes tiles, while the other forms the full score matrix before computing softmax and multiplying by V.' }
     else mk.formula = { segs: [['for each tile:  m ← max(m, rowmax S_ij)', C.ink2], ['   ', C.mute], ['ℓ ← e^(m_old − m) ℓ + Σ e^(S_ij − m)', C.ink2], ['   ', C.mute], ['O ← e^(m_old − m) O + e^(S_ij − m) V_j', C.ink]], note: 'After the last key block, O is divided by ℓ. Toy sizes: blocks of 4; on an A100 FlashAttention-2 uses blocks of about 128 queries by 64 keys, sized to fill SRAM.' }
   }
 

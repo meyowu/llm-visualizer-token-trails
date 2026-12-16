@@ -40,7 +40,7 @@ const range = (rs: Run[]) => { const lo = Math.min(...rs.map((r) => r.tools)), h
 /** The house rules of the commit-message skill, checked on an answer. */
 const RULES: [string, (t: string) => boolean][] = [
   ['first line 50 characters or fewer', (t) => t.split('\n')[0].trim().length > 0 && t.split('\n')[0].length <= 50],
-  ['first line says what changed (more than one word)', (t) => t.split('\n')[0].trim().split(/\s+/).length > 1],
+  ['first line contains at least two words', (t) => t.split('\n')[0].trim().split(/\s+/).length > 1],
   ['blank line after the first', (t) => t.split('\n')[1] === ''],
   ['a Refs line for the issue at the end', (t) => /Refs: #412\s*$/.test(t)],
 ]
@@ -56,16 +56,15 @@ const COMPARE: Record<string, [string, string]> = {
   follow: ['in-context learning', 'agents/in-context?phase=shots'],
 }
 
-const CAPS: Record<string, [string, string]> = {
-  protocol: [`The Model Context Protocol (MCP) gives every tool provider the same plug. A server is a separate program; the host, the app the model runs in, connects to it, asks what tools it has (tools/list) and runs them for the model (tools/call). Here ${S.length} servers offer ${toolsAll} tools.`, `${S.length} servers · ${toolsAll} tools · JSON-RPC`],
-  schema: ['The model never speaks MCP. The host turns each listed tool into a schema in the system prompt, in the model’s own format, and turns the model’s tool call back into tools/call.', `1 tool ≈ ${nf(S[1].tools[1].tokens)} tokens of schema`],
-  cost: [`Every connected tool sits in the system prompt of every call, used or not. With all ${S.length} servers, ${nf(schemaAll)} tokens of schemas come before the user’s first word; a call reads ${nf(mean(ALL.runs))} tokens on average instead of ${nf(mean(SEL[0].runs))}.`, `${nf(mean(SEL[0].runs))} → ${nf(mean(ALL.runs))} tokens per call, on average`],
-  choice: [`${M.model} called the right tool in ${right} of ${total} runs, with only the server it needed and with all ${S.length}. The one doubt: ${unsure.r.called} at ${pctOf(unsure.r.p)}, against ${unsure.r.prefix}${unsure.r.choice[1]?.[0] ?? ''}. With ${toolsAll} tools this holds; a host with hundreds of tools usually loads them on demand instead.`, `${right} / ${total} right`],
-  skills: [`A skill is a folder of instructions. Only its name and a line of description sit in the context (${nf(K.listTokens)} tokens for ${K.list.length}); the full text is loaded with a tool call when a task needs it. Left to itself, ${M.model} ${K.free.loaded ? `loaded ${K.free.loaded}` : 'skipped the skill and wrote the message at once'}; required to call load_skill, it picked ${K.loaded} (${pctOf(K.choice.p)}).`, `${K.list.length} skills listed · 1 loaded`],
-  follow: [`With the skill loaded, the answer ended with the Refs line the skill asks for, but its first line came out as the skill’s example verbs, “Add” and “Fix”. Loading puts instructions in front of the model; how well they are followed is still the model’s doing.`, 'with the skill · without it'],
-}
-
 export function mountMcp(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    protocol: [`The Model Context Protocol (MCP) defines how a client communicates with a server. The host uses an MCP client to discover available tools with tools/list and request execution with tools/call. Here ${S.length} servers expose ${toolsAll} tools.`, `${S.length} servers · ${toolsAll} tools · JSON-RPC`],
+    schema: ['In this example the host converts tool definitions into the model’s chat format. When the model proposes a call, the host constructs a tools/call request for the server.', `1 tool ≈ ${nf(S[1].tools[1].tokens)} tokens of schema`],
+    cost: [`This host includes every connected tool definition in each prompt. With all ${S.length} servers, the definitions occupy ${nf(schemaAll)} tokens. Average input length is ${nf(mean(ALL.runs))} tokens per call, compared with ${nf(mean(SEL[0].runs))} when only the relevant server is connected.`, `${nf(mean(SEL[0].runs))} → ${nf(mean(ALL.runs))} tokens per call, on average`],
+    choice: [tf('{} chose the expected tool in {} of {} trials, including runs with all {} servers. Its lowest selection probability was for {} ({}), with {}{} as the alternative. The full list contained {} tools.', M.model, right, total, S.length, unsure.r.called, pctOf(unsure.r.p), unsure.r.prefix, unsure.r.choice[1]?.[0] ?? '', toolsAll), `${right} / ${total} right`],
+    skills: [tf('The host lists skill names and descriptions ({} tokens for {} skills) before loading any SKILL.md instructions. Given a choice, {} {}. When required to call load_skill, it selected {} ({}).', nf(K.listTokens), K.list.length, M.model, K.free.loaded ? tf('loaded {}', K.free.loaded) : t('loaded no skills'), K.loaded, pctOf(K.choice.p)), `${K.list.length} skills listed · 1 loaded`],
+    follow: ['The reply includes the requested Refs line. Its first line also copies both example verbs, “Add” and “Fix”, from the instructions. Compare the output with each rule in the skill.', 'with the skill · without it'],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['who'],
@@ -81,7 +80,7 @@ export function mountMcp(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'MCP and Skills: a host connects to four MCP servers and turns their tools into schemas in the model’s prompt; the schemas cost tokens on every call; the model picks the right tool with one, two or four servers; skills are listed by one line each and loaded with a tool call when a task needs one; the answer with and without the skill.',
+    aria: 'Compare tool selection and input length with one, two or four MCP servers. Then compare two commit messages, one generated with the skill instructions and one without.',
     phases: PHASES, learn: 'mcp', tokens: words(['host', 'server', 'tool', 'skill']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['choice', 9],
     hints: {
@@ -190,7 +189,7 @@ function scenes({ stage, mk, k }: Env) {
       runs([[t(label), C.mute]], x1, yb + 8 + i * 22, b, F.mono(10.5))
       runs([[code, col]], x1 + 96, yb + 8 + i * 22, b, F.mono(10.5))
     })
-    mk.formula = { segs: [['inputSchema', C.ink], ['  →  ', C.mute], ['parameters', C.ink], ['   both JSON Schema', C.ink2]], note: 'A tool’s name and description are all the model has to go on, so servers write them for the model, not for people.' }
+    mk.formula = { segs: [['inputSchema', C.ink], ['  →  ', C.mute], ['parameters', C.ink], ['   both JSON Schema', C.ink2]], note: 'The tool’s name and description help the model decide when to call it. The parameter schema tells it which arguments the tool accepts.' }
   }
 
   /* ---------- 3: what the schemas cost ---------- */
@@ -207,7 +206,7 @@ function scenes({ stage, mk, k }: Env) {
     // one four-server call, part by part, and the schemas per server
     const B = M.budget, rest = mean(ALL.runs) - B.system - B.template - B.schemas, yb = y0 + 250, b = eout(clamp((p - 0.5) / 0.15))
     title('one call with four servers', x0, yb - 18, b)
-    const parts: [string, number, number][] = [['system prompt', B.system, 0.5], ['tool lines of the template', B.template, 0.3], ['schemas', B.schemas, 0.75], ['request', rest, 0.5]]
+    const parts: [string, number, number][] = [['system prompt', B.system, 0.5], ['tool instructions in the template', B.template, 0.3], ['schemas', B.schemas, 0.75], ['request', rest, 0.5]]
     const sc = ((v0: number) => bw / v0)(mean(ALL.runs))
     let x = x0
     parts.forEach(([name, v, f], i) => {
@@ -217,7 +216,7 @@ function scenes({ stage, mk, k }: Env) {
       x += v * sc
     })
     caption(tf('before the schemas: system prompt {} · the template’s lines about tools {}', nf(B.system), nf(B.template)), x0, yb + 54, b, C.mute, 'left')
-    mk.formula = { segs: [[`${toolsAll} tools`, C.ink], ['  →  ', C.mute], [`${nf(schemaAll)} tokens`, C.ink], ['  on every call, before the request', C.ink2]], note: 'Prefix caching saves recomputing them, but they still take room in the context window and in the model’s attention.' }
+    mk.formula = { segs: [[`${toolsAll} tools`, C.ink], ['  →  ', C.mute], [`${nf(schemaAll)} tokens`, C.ink], ['  on every call, before the request', C.ink2]], note: 'A cache hit lets the model reuse the keys and values for a shared prefix. Those tokens still count toward the context limit.' }
   }
 
   /* ---------- 4: does the model still pick right ---------- */
@@ -264,7 +263,7 @@ function scenes({ stage, mk, k }: Env) {
     const a3 = eout(clamp((p - 0.6) / 0.12))
     box(x1 - 8, y0 + 110, w1 + 16, 220, `${K.loaded} · loaded`, `${nf(K.bodyTokens)} tokens`, a3)
     block(K.body, 'tool', x1, y0 + 136, w1, a3, 11, F.mono(10.5))
-    mk.formula = { segs: [['context', C.ink2], [`  ${nf(K.context.listed)}`, C.ink], [' → ', C.mute], [`${nf(K.context.loaded)}`, C.ink], ['  after loading one skill', C.ink2], [`   ·   ${tf('five bodies this long inline: {}', nf(K.allInlineTokens))}`, C.mute]], note: 'The bars are the model’s choice of name with the call to load_skill required. Real skills often carry scripts and reference files too, read only when the instructions point to them.' }
+    mk.formula = { segs: [['context', C.ink2], [`  ${nf(K.context.listed)}`, C.ink], [' → ', C.mute], [`${nf(K.context.loaded)}`, C.ink], ['  after loading one skill', C.ink2], [`   ·   ${tf('five bodies this long inline: {}', nf(K.allInlineTokens))}`, C.mute]], note: 'The bars show the model’s choices when it must call load_skill. A skill can also include scripts and reference files that the host reads on demand.' }
   }
 
   /* ---------- 6: what the skill changed ---------- */
@@ -279,7 +278,7 @@ function scenes({ stage, mk, k }: Env) {
         runs([[ok ? '✓ ' : '× ', ok ? C.ink : C.mute], [t(rule), ok ? C.ink2 : C.mute]], x + 12, Math.max(yEnd, y0 + 120) + 20 + r * 20, ra, F.mono(10.5))
       })
     })
-    mk.formula = { segs: [['skill', C.ink], [' = ', C.mute], ['text the model reads when it needs it', C.ink2]], note: 'The checks are computed on this page and cover the format only. A larger model usually follows such instructions more closely; the mechanism, a tool call that adds text to the context, is the same.' }
+    mk.formula = { segs: [['skill', C.ink], [' = ', C.mute], ['text the model reads when it needs it', C.ink2]], note: 'These checks cover the format of the commit message. They cannot tell whether the message describes the change accurately.' }
   }
 
   return { protocol: sceneProtocol, schema: sceneSchema, cost: sceneCost, choice: sceneChoice, skills: sceneSkills, follow: sceneFollow }

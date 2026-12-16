@@ -20,7 +20,7 @@ const span = (T: number, [a, b]: [number, number]) => clamp((T - a) / (b - a))
 export function mountHome(root: HTMLElement) {
   const q = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
   root.innerHTML = `<div class="hero"><div class="heroText"><h1>${t('A <em>token</em><br>in motion.')}</h1>
- <p>${t('Interactive views of how language models work.')}</p>
+ <p>${t('How does GPT-2 choose the next token in a sentence?')}</p>
  ${ref('explore', t('Explore'), 'grid', 'mint')}</div>
  <div class="heroPreview">
  <div class="sampleLine">The cat sat on the <b class="previewLabel">floor</b></div>
@@ -35,7 +35,7 @@ export function mountHome(root: HTMLElement) {
     q('.home-stage'),
     1010,
     354,
-    'Each coloured lane follows a token through GPT-2’s 12 blocks. Colours blend according to attention weights. The bars show next-token probabilities, and the animation adds the most likely token to the prompt.',
+    'Each lane follows a token through the 12 blocks of GPT-2 small. Colors illustrate how attention mixes information. The bars show the top five predictions, and the highest-probability token completes the example.',
   )
   const ctx = stage.ctx
 

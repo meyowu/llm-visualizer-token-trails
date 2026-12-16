@@ -8,14 +8,14 @@ import { mountExhibit, type Env } from '../kit'
 import { embedRow, gelu, promptTokens } from '../transformer/model'
 
 /*
- * LLaMA as a diff against GPT-2. The block keeps its shape (pre-norm, residual adds, causal
+ * Llama as a diff against GPT-2. The block keeps its shape (pre-norm, residual adds, causal
  * attention); four parts change: position (learned W_P → RoPE inside attention), normalisation
  * (LayerNorm → RMSNorm), MLP (GELU → SwiGLU) and attention heads (MHA → GQA).
- * Real numbers are LLaMA 3 8B; the small drawings use toy vectors.
+ * Real numbers are Llama 3 8B; the small drawings use toy vectors.
  */
 
 const PHASES = [
-  { id: 'blocks', name: 'GPT-2 vs LLaMA', short: 'Blocks', dur: 7 },
+  { id: 'blocks', name: 'GPT-2 vs Llama', short: 'Blocks', dur: 7 },
   { id: 'rope', name: 'Rotary positions', short: 'RoPE', dur: 11 },
   { id: 'rms', name: 'RMSNorm', dur: 7 },
   { id: 'swiglu', name: 'SwiGLU MLP', short: 'SwiGLU', dur: 9 },
@@ -32,11 +32,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['LLaMA keeps GPT-2\'s block: pre-norm, residual adds, causal attention. Four parts change, marked in the lower row. Also different: no bias terms anywhere, an untied output matrix (not W_Eᵀ), RMSNorm as the final norm, and a 128K-token vocabulary.', '4 changes · same block'],
-  rope: ['GPT-2 adds a learned position vector once at the input. LLaMA instead rotates each pair of query and key numbers by an angle that grows with position, inside every attention layer. Use the q, k and shift controls below to test it.', 'θⱼ = base^(−2j / d_head)'],
-  rms: ['LayerNorm centres each token and scales it to unit spread. RMSNorm only rescales by the root mean square: simpler, slightly faster, and just as stable.', 'x / √(mean(x²) + ε)'],
-  swiglu: ['GPT-2\'s MLP widens, applies GELU and narrows. LLaMA\'s runs two projections side by side and lets one gate the other, a pattern called SwiGLU.', '(SiLU(x·W_gate) ⊙ x·W_up) · W_down'],
-  gqa: ['While generating, past tokens’ keys and values are kept in a KV cache, which grows with every token and layer. GPT-2 gives every head its own keys and values; LLaMA 3 shares each key/value head among 4 query heads, so the cache is 4× smaller.', '32 q heads · 8 kv heads'],
+  blocks: ['Llama 3 8B and GPT-2 both use causal attention and normalize each branch’s input. The lower row highlights four changes in Llama’s attention, normalization and feed-forward layers.', '4 changes · same block'],
+  rope: ['GPT-2 adds a position vector at the input. Llama applies RoPE to queries and keys in each attention layer. Shift both positions by the same amount and check the dot product.', 'θⱼ = base^(−2j / d_head)'],
+  rms: ['LayerNorm subtracts the feature mean before dividing by a measure of spread. RMSNorm uses the root mean square of the original vector. The bars show why the result can still have a nonzero mean.', 'x / √(mean(x²) + ε)'],
+  swiglu: ['GPT-2 applies GELU between two projections. Llama’s SwiGLU computes two projections of the same input, applies SiLU to one and multiplies them element by element before projecting back.', '(SiLU(x·W_gate) ⊙ x·W_up) · W_down'],
+  gqa: ['Llama 3 8B has 32 query heads and 8 key–value heads. Each group of 4 queries shares its keys and values, so the KV cache is one quarter the size of a 32-head MHA cache with the same head dimension and layer count.', '32 q heads · 8 kv heads'],
 }
 
 export function mountLlama(root: HTMLElement, nav: Nav): () => void {
@@ -45,10 +45,10 @@ export function mountLlama(root: HTMLElement, nav: Nav): () => void {
       legend: ['tokens', 'lanes', 'plates', 'add', 'cells', 'pills'],
       formulaHint: '',
       eyebrow: 'Architectures · Decoder-only',
-      title: 'LLaMA',
-      subtitle: 'LLaMA 3 8B · what changed since GPT-2',
+      title: 'Llama',
+      subtitle: 'Llama 3 8B · what changed since GPT-2',
       specs: [
-        { label: 'compared', value: 'LLaMA 3 8B', real: 'GPT-2 small', realLabel: 'vs' },
+        { label: 'compared', value: 'Llama 3 8B', real: 'GPT-2 small', realLabel: 'vs' },
         { label: 'layers', value: '32', real: '12' },
         { label: 'd_model', value: '4,096', real: '768' },
         { label: 'heads', value: '32 q · 8 kv', real: '12' },
@@ -58,12 +58,12 @@ export function mountLlama(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 470],
-    aria: 'LLaMA compared with GPT-2: rotary position embeddings inside attention, RMSNorm instead of LayerNorm, a gated SwiGLU MLP, and grouped-query attention that shares keys and values across query heads.',
+    aria: 'Llama compared with GPT-2: rotary position embeddings inside attention, RMSNorm instead of LayerNorm, a gated SwiGLU MLP, and grouped-query attention that shares keys and values across query heads.',
     phases: PHASES, learn: 'llama', tokens: promptTokens(), compare: COMPARE, caps: CAPS,
     still: ['rope', 6],
     hints: {
       blocks: 'Click a dark label on the drawing to jump to that part.',
-      rope: 'Pick the query, the key and a shift with the controls below.',
+      rope: 'Choose the query, key and position shift in Parameters.',
     },
     scenes,
   })
@@ -111,7 +111,7 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
     const X = { pos: fx(0.05), n1: fx(0.2), at: fx(0.37), a1: fx(0.52), n2: fx(0.66), ml: fx(0.81), a2: fx(0.95) }
     const rows: [number, string, string, string[], number][] = [
       [top + avail * 0.26, 'GPT-2', 'small · 124M', ['LayerNorm', 'MHA', 'LayerNorm', 'MLP · GELU'], eout(clamp(p / 0.3))],
-      [top + avail * 0.72, 'LLaMA 3', '8B', ['RMSNorm', 'GQA + RoPE', 'RMSNorm', 'MLP · SwiGLU'], eout(clamp((p - 0.25) / 0.3))],
+      [top + avail * 0.72, 'Llama 3', '8B', ['RMSNorm', 'GQA + RoPE', 'RMSNorm', 'MLP · SwiGLU'], eout(clamp((p - 0.25) / 0.3))],
     ]
     rows.forEach(([y, name, sub, labs, a], r) => {
       if (a <= 0) return
@@ -122,7 +122,7 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
         ctx.strokeStyle = rgba(hue(i), 0.8 * a); ctx.lineWidth = 1.3
         ctx.beginPath(); ctx.moveTo(sx0, yy); ctx.lineTo(lerp(sx0, sx1, a), yy); ctx.stroke()
       }
-      // position: added at the input in GPT-2, absent in LLaMA
+      // position: added at the input in GPT-2, absent in Llama
       if (r === 0) {
         rr(X.pos - 26, y - 13, 52, 26, 6); ctx.fillStyle = rgba(C.bg, a); ctx.fill(); ctx.strokeStyle = rgba(C.ink, 0.7 * a); ctx.lineWidth = 1; ctx.stroke()
         ctx.font = F.small; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, a); fillRich('+ W_P', X.pos, y + 0.5)
@@ -132,7 +132,7 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
       at.forEach((x, j) => { glass(x, y - 26, y + 26, r === 1 ? 0.55 : 0.2, { w: 8, d: 9 }, a); caption(labs[j], x, y + 44, a, r === 1 ? C.ink2 : C.mute) })
       addNode(X.a1, y, a); addNode(X.a2, y, a)
     })
-    // what changed: dashed links between the rows, then pills on the LLaMA row
+    // what changed: dashed links between the rows, then pills on the Llama row
     const la = eout(clamp((p - 0.55) / 0.25)), yA = rows[0][0], yB = rows[1][0]
     if (la > 0) {
       ctx.setLineDash([2, 4]); ctx.strokeStyle = rgba(C.ink, 0.35 * la); ctx.lineWidth = 1
@@ -194,9 +194,9 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
       const ly = cy + BR + 30
       caption(`q at position ${m + Math.round(s)} (${mk.tl(m)}) · k at ${n + Math.round(s)} (${mk.tl(n)})`, cx, ly, ra, C.ink2)
       caption(`offset m − n = ${m - n}   ·   q·k = ${fmt(score)}${n > m ? '  (k after q: masked)' : ''}`, cx, ly + 18, ra, C.ink)
-      caption(s > 0 ? `both shifted by +${s}: angle and score unchanged` : R0.manual ? 'drag “shift both” below' : 'shift both positions…', cx, ly + 36, ra)
+      caption(s > 0 ? `both shifted by +${s}: angle and score unchanged` : R0.manual ? 'Drag the shift slider' : 'shift both positions…', cx, ly + 36, ra)
     }
-    mk.formula = { segs: [["q′ = R(m·θ) q,   k′ = R(n·θ) k   ⇒   q′ · k′ = f(q, k, m − n)", C.ink]], note: 'GPT-2 adds a learned position vector once, at the input. LLaMA rotates q and k in every attention layer, so the position part of each score depends only on the offset m − n, not on where the pair sits. Pick q, k and a shift below. LLaMA 3: 64 pairs per head, base 500,000.' }
+    mk.formula = { segs: [["q′ = R(m·θ) q,   k′ = R(n·θ) k   ⇒   q′ · k′ = f(q, k, m − n)", C.ink]], note: 'RoPE rotates queries and keys at every attention layer. Shifting both positions by the same amount leaves their relative angle unchanged. Llama 3 8B uses 64 coordinate pairs per head and a base of 500,000.' }
   }
 
   /* ---------- scene 3: RMSNorm vs LayerNorm ---------- */
@@ -204,7 +204,7 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
     const { W, H } = stage, avail = H - top - bot
     const fin = eout(clamp(p / 0.08)), e1 = eio(clamp((p - 0.12) / 0.33)), e2 = eio(clamp((p - 0.5) / 0.35))
     const rh = Math.min(40, (avail - 60) / N), y0 = top + 46, lx0 = pad + 110, colW = (W - lx0 - pad - 40) / 2
-    const panels: [string, number][] = [['LayerNorm · GPT-2', lx0], ['RMSNorm · LLaMA', lx0 + colW + 40]]
+    const panels: [string, number][] = [['LayerNorm · GPT-2', lx0], ['RMSNorm · Llama', lx0 + colW + 40]]
     panels.forEach(([name, x0], k) => {
       const x1 = x0 + colW - 90, nx = (v: number) => x0 + ((clamp(v, -XR, XR) + XR) / (2 * XR)) * (x1 - x0)
       title(name, x0, y0 - 18, fin)
@@ -225,7 +225,7 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
       for (const t of [-4, -2, 0, 2, 4]) ctx.fillText(String(t).replace('-', '−'), nx(t), y0 + N * rh + 6)
       caption(k === 0 ? 'subtract μ, divide by σ, then γ and β' : 'divide by rms only, then γ; no β', x0, y0 + N * rh + 34, fin, C.ink2, 'left')
     })
-    mk.formula = { segs: [['LayerNorm  γ ⊙ (x − μ) / σ + β', C.ink2], ['     ·     ', C.mute], ['RMSNorm  γ ⊙ x / √(mean(x²) + ε)', C.ink]], note: 'RMSNorm skips the mean: one statistic instead of two and no β. The bar on each row is the token\'s mean; RMSNorm leaves it off-centre, and it works as well in practice.' }
+    mk.formula = { segs: [['LayerNorm  γ ⊙ (x − μ) / σ + β', C.ink2], ['     ·     ', C.mute], ['RMSNorm  γ ⊙ x / √(mean(x²) + ε)', C.ink]], note: 'RMSNorm uses the root mean square and a learned scale. Unlike LayerNorm, it leaves the mean in the input. The bars mark the mean of each row.' }
   }
 
   /* ---------- scene 4: SwiGLU ---------- */
@@ -280,9 +280,9 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
     miniCurve(x + 8, yA - 44, gap - 16, 30, gelu, null, fin * rev(0.2, 0.25))
     x = strip(sw.gA, nx, yA, cs, col, fin * rev(0.2, 0.25), rev(0.22, 0.32))
     nx = x + gap; arrowLabel(x, nx, yA + cs / 2, '· W_proj', fin * rev(0.32, 0.36)); strip(sw.yA, nx, yA, cs, col, fin * rev(0.32, 0.36), rev(0.34, 0.42))
-    // LLaMA: gate and up side by side, their product, then down
+    // Llama: gate and up side by side, their product, then down
     const bA = fin * rev(0.42, 0.47), yG = yB, yU = yB + cs * 3.4, yM = (yG + yU) / 2
-    title('LLaMA · 3 matrices, gated', pad, yB - 30, bA)
+    title('Llama · 3 matrices, gated', pad, yB - 30, bA)
     drawChip(pad, yM + cs / 2, seq[1], bA, 18)
     const xs = strip(sw.x, x0, yM, cs, col, bA)
     nx = xs + gap
@@ -306,14 +306,14 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
     const xm = strip(sw.m, nm, yM, cs, col, mA, rev(0.72, 0.82))
     const nd = xm + gap; arrowLabel(xm, nd, oy, '· W_down', fin * rev(0.82, 0.86)); strip(sw.yB, nd, yM, cs, col, fin * rev(0.82, 0.86), rev(0.84, 0.93))
     caption('SiLU = x·σ(x) (solid) and GELU ≈ x·σ(1.7x) (dashed) have similar shapes; the new part is the gate', x0, yU + cs * 4.5, sA, C.mute, 'left')
-    mk.formula = { segs: [['MLP(x)  =  ( SiLU(x · W_gate) ⊙ (x · W_up) ) · W_down', C.ink]], note: 'The gate multiplies x · W_up element by element by a learned factor that depends on the input. Three matrices at 8/3 × width keep the parameter count of two at 4 ×; LLaMA 3 uses 14,336 = 3.5 × 4,096. Hidden layers show their first 12 units.' }
+    mk.formula = { segs: [['MLP(x)  =  ( SiLU(x · W_gate) ⊙ (x · W_up) ) · W_down', C.ink]], note: 'The gate multiplies x · W_up element by element by a learned factor that depends on the input. Three matrices at 8/3 × width keep the parameter count of two at 4 ×; Llama 3 uses 14,336 = 3.5 × 4,096. Hidden layers show their first 12 units.' }
   }
 
   /* ---------- scene 5: MHA, GQA, MQA ---------- */
   function sceneGqa(p: number) {
     const { W, H } = stage, avail = H - top - bot
     const fin = eout(clamp(p / 0.08)), le = eio(clamp((p - 0.1) / 0.4)), be = eout(clamp((p - 0.5) / 0.4))
-    const variants: [string, number, string][] = [['MHA', 32, 'every q head has its own k, v'], ['GQA · LLaMA 3', 8, '4 q heads share one k, v'], ['MQA', 1, 'all q heads share one k, v']]
+    const variants: [string, number, string][] = [['MHA', 32, 'every q head has its own k, v'], ['GQA · Llama 3', 8, '4 q heads share one k, v'], ['MQA', 1, 'all q heads share one k, v']]
     const colW = (W - 2 * pad) / 3, qy = top + avail * 0.18, ky = top + avail * 0.52
     const kib = (nkv: number) => (2 * nkv * 128 * 32 * 2) / 1024 // K and V × kv heads × d_head 128 × 32 layers × 2 bytes
     variants.forEach(([name, nkv, desc], v) => {
@@ -341,7 +341,7 @@ function scenes({ stage, ctx, mk, k, player, onFrame }: Env) {
       caption(`KV cache ${perTok >= 1 ? perTok.toLocaleString('en-US') : perTok} KiB / token`, x0, by + 34, fin * be, C.ink, 'left')
       caption(`${at8k >= 1 ? at8k + ' GiB' : at8k * 1024 + ' MiB'} at 8,192 tokens`, x0, by + 52, fin * be, C.mute, 'left')
     })
-    mk.formula = { segs: [['KV cache / token  =  2 × n_kv × d_head × layers × 2 bytes  =  2 × 8 × 128 × 32 × 2  =  128 KiB', C.ink]], note: 'Queries keep all 32 heads; keys and values are shared by groups of 4. Quality stays close to MHA while the cache is 4× smaller. GPT-2 small (MHA, 12 layers) needs 36 KiB per token.' }
+    mk.formula = { segs: [['KV cache / token  =  2 × n_kv × d_head × layers × 2 bytes  =  2 × 8 × 128 × 32 × 2  =  128 KiB', C.ink]], note: 'With 16-bit values, Llama 3 8B caches 128 KiB per token across all layers. Sharing keys and values cuts this to one quarter of what the same model would need with one KV head per query head.' }
   }
 
   return { blocks: sceneBlocks, rope: sceneRope, rms: sceneRms, swiglu: sceneSwiglu, gqa: sceneGqa }

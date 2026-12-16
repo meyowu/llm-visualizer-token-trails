@@ -32,7 +32,7 @@ function allModels(root: HTMLElement) {
   root.insertAdjacentHTML(
     'beforeend',
     `<details class="directory"><summary>${t('All models')}</summary><div class="start-body library">
-      <p class="lib-lead">${t('Select a model to inspect its layers or compare it with another model. Parameter counts come from the shapes of the tensors in each checkpoint. The KV cache estimate assumes one sequence at 16-bit precision.')}</p>
+      <p class="lib-lead">${t('Select a model to see its layers, or compare two side by side. Parameter counts come from checkpoint tensor shapes. Cache estimates assume one sequence and 16-bit values.')}</p>
       ${families()
         .map(
           ([family, ms]) =>

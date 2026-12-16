@@ -38,16 +38,15 @@ const COMPARE: Record<string, [string, string]> = {
   constrain: ['masking with −∞ before softmax', 'anatomy/attention?phase=mask'],
 }
 
-const CAPS: Record<string, [string, string]> = {
-  why: [`Without tools, ${T.model} spells “${letters}” out and still answers ${plainAnswer}, after ${T.plain.tokens} tokens; there are ${T.result}. It never sees letters: ${T.plain.pieces.length === 1 ? `“ ${letters}” is a single token in its vocabulary` : `the word reaches it as ${T.plain.pieces.length} tokens`}. Counting is a job for a few lines of code.`, `“ ${letters}” = ${T.plain.pieces.map((s) => s.trim()).join(' + ')} · answer ${plainAnswer}, truth ${T.result}`],
-  schema: [`The chat template writes each tool into the system prompt as a JSON schema: a name, a description and typed parameters, followed by the format to call them in. Two tools cost ${T.system.tokens} tokens on every request.`, `${T.tools.length} tools · ${T.system.tokens} tokens of system prompt`],
-  call: [`The model answers with a call instead of text: JSON between <tool_call> tags. Its first token is <tool_call> at ${pct(firstP)}; at the name it puts ${pct(T.call.name[0][1])} on “${T.call.name[0][0]}”. The arguments are copied from the question.`, `${P.name}(${Object.entries(P.arguments).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ')})`],
-  run: [`The program parses the JSON, checks it against the schema, runs the function and writes the result back as a <tool_response> in a new turn.`, `checks pass · result ${T.result}`],
-  answer: [`After reading the tool result, the model replies: “${T.answer.trim().replace(/\.$/, '').slice(0, 70)}”. Asked “${T.direct.question}”, it answers directly and assigns <tool_call> a probability of ${pct(directP)}.`, 'call when the tools help, answer when they do not'],
-  constrain: [`A server can also force valid calls. At the name, only tokens that begin a declared tool name are allowed: ${T.constrained.allowed} of ${T.constrained.vocab.toLocaleString('en-US')}. The rest get probability zero, as in a causal mask, and the allowed ones are renormalised.`, `${T.constrained.allowed} of ${T.constrained.vocab.toLocaleString('en-US')} tokens allowed at the name`],
-}
-
 export function mountToolCalling(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    why: [tf('Without tools, {} spells out {} and reports {} after generating {} tokens. The letter r occurs {} times. The token count for the word and its leading space is {}.', T.model, letters, plainAnswer, T.plain.tokens, T.result, T.plain.pieces.length), `“ ${letters}” = ${T.plain.pieces.map((s) => s.trim()).join(' + ')} · answer ${plainAnswer}, truth ${T.result}`],
+    schema: [`This chat template places each tool’s name, description and parameter schema in the system prompt, along with the call format. The system prompt for these two tools uses ${T.system.tokens} tokens.`, `${T.tools.length} tools · ${T.system.tokens} tokens of system prompt`],
+    call: [`The model generates JSON inside <tool_call> tags. The opening tag’s probability rounds to ${pct(firstP)}. The probability of starting the tool name with “${T.call.name[0][0]}” rounds to ${pct(T.call.name[0][1])}.`, `${P.name}(${Object.entries(P.arguments).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ')})`],
+    run: ['The host parses the JSON, checks the tool name and arguments, runs the function and places the result inside <tool_response> tags for the next turn.', `checks pass · result ${T.result}`],
+    answer: [`After receiving the tool result, the model answers “${T.answer.trim().replace(/\.$/, '').slice(0, 70)}”. For “${T.direct.question}”, it answers directly. The probability of starting that reply with <tool_call> rounds to ${pct(directP)}.`, 'call when the tools help, answer when they do not'],
+    constrain: [`At the start of the name, the decoder allows only tokens that can begin a listed tool name. Here ${T.constrained.allowed} of ${T.constrained.vocab.toLocaleString('en-US')} tokens qualify. The other tokens receive zero probability and the remaining probabilities are renormalized.`, `${T.constrained.allowed} of ${T.constrained.vocab.toLocaleString('en-US')} tokens allowed at the name`],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['who', 'tokens'],
@@ -196,7 +195,7 @@ function scenes({ stage, mk, k }: Env) {
     title('first token', xD, yd - 14, da)
     distRows(bars(T.direct.first.slice(0, 4)), xD, yd + 12, wD, da, { mark: (b) => b.text === '<tool_call>', labelW: 120 })
     y = block([{ text: T.direct.answer.trim(), who: 'model' }], pad, yd, 520, eout(clamp((p - 0.5) / 0.12)))
-    mk.formula = { segs: [['p( <tool_call> )', C.ink2], ['  letters: ', C.mute], [pct(firstP), C.ink], ['   ·   capital: ', C.mute], [pct(directP), C.ink]], note: 'Whether to call a tool is the same next-token choice as everything else, learned in tuning from examples of calls and of plain answers.' }
+    mk.formula = { segs: [['p( <tool_call> )', C.ink2], ['  letters: ', C.mute], [pct(firstP), C.ink], ['   ·   capital: ', C.mute], [pct(directP), C.ink]], note: 'Here the model can start a tool call or answer directly. Compare the probability of the opening tag for the letter-counting question and the capital-city question.' }
   }
 
   /* ---------- 6: constrained decoding ---------- */

@@ -1,5 +1,5 @@
 import { F, rr, serifAt, spaced, tokLabel, useCtx } from '../../core/draw'
-import { t as tr } from '../../core/i18n'
+import { raw, t as tr, tf } from '../../core/i18n'
 import { createFrame, toggle } from '../../core/frame'
 import { Player } from '../../core/player'
 import { pref } from '../../core/prefs'
@@ -21,7 +21,7 @@ const PHASES = [
   { id: 'split', name: 'Pre-tokenize', short: 'Split', dur: 3.5 },
   { id: 'bytes', name: 'Bytes', dur: 3.5 },
   { id: 'merge', name: 'BPE merges', short: 'Merge', dur: 14 },
-  { id: 'ids', name: 'Vocabulary ids', short: 'ids', dur: 6 },
+  { id: 'ids', name: 'Vocabulary IDs', short: 'IDs', dur: 6 },
   { id: 'decode', name: 'Decode', dur: 6 },
 ]
 const EXAMPLES = ['The cat sat on the', 'the cat saw the cat', "Tokenization isn't magic", 'café 你好']
@@ -50,7 +50,7 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
       { label: 'this text', value: '…' },
     ],
   })
-  const stage = new Stage(frame.stageHost, 1040, 470, 'Byte-level BPE on your text: the text is split into pieces, each piece becomes bytes, and inside each piece the adjacent pair with the lowest merge rank is fused, again and again, until each piece is a few vocabulary tokens with ids.')
+  const stage = new Stage(frame.stageHost, 1040, 470, 'GPT-2 splits the input into pieces, encodes each piece as bytes, then merges pairs within each piece. The remaining symbols map to token IDs.')
   const ctx = stage.ctx
   const player = new Player(PHASES, frame.controls, { playing: !reduced })
   teach(player, 'tokenizer')
@@ -162,12 +162,13 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
     ctx.fillStyle = rgba(col, (solid ? 0.2 : 0.08) * a + 0.18 * hl * a); ctx.fill()
     ctx.lineWidth = 1 + hl; ctx.strokeStyle = rgba(hl > 0.5 ? C.ink : col, (0.45 + 0.5 * hl) * a); ctx.stroke()
     ctx.font = F.mono(13, 500); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'
-    const tw = ctx.measureText(sym).width
-    let tx = x + (w - tw) / 2
-    for (const ch of sym) {
-      ctx.fillStyle = rgba(ch === 'Ġ' ? C.mute : C.ink, a)
-      ctx.fillText(ch, tx, y + 0.5); tx += ctx.measureText(ch).width
-    }
+    raw(() => {
+      let tx = x + (w - ctx.measureText(sym).width) / 2
+      for (const ch of sym) {
+        ctx.fillStyle = rgba(ch === 'Ġ' ? C.mute : C.ink, a)
+        ctx.fillText(ch, tx, y + 0.5); tx += ctx.measureText(ch).width
+      }
+    })
     hits.push({ x, y: y - h / 2, w, h, pi, sym, tok })
   }
 
@@ -175,17 +176,18 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
   /** The text in the serif, pieces pulled apart by `sepE`; returns each piece's x and each byte's source x. */
   function sentence(sepE: number, a: number, colorE: number) {
     ctx.font = serifAt(34); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'
-    const ws = pieces.map((p) => ctx.measureText(p.text).width)
+    // Input pieces are data even when they happen to be UI labels such as “Training”.
+    const ws = raw(() => pieces.map((p) => ctx.measureText(p.text).width))
     const total = ws.reduce((s, v) => s + v, 0) + WGAP * sepE * (pieces.length - 1)
     let x = (G.mainL + G.mainR) / 2 - total / 2
     const pos: { byteX: number[] }[] = []
     pieces.forEach((p, i) => {
       const col = hue(tokIndex[i][0])
       ctx.fillStyle = rgba(colorE > 0 ? mixc(C.ink, col, colorE) : C.ink, a)
-      ctx.fillText(p.text, x, G.sentY)
+      raw(() => ctx.fillText(p.text, x, G.sentY))
       const byteX: number[] = []
       let cx = x
-      for (const ch of p.text) { const n = new TextEncoder().encode(ch).length; for (let k = 0; k < n; k++) byteX.push(cx); cx += ctx.measureText(ch).width }
+      for (const ch of p.text) { const n = new TextEncoder().encode(ch).length; for (let k = 0; k < n; k++) byteX.push(cx); cx += raw(() => ctx.measureText(ch).width) }
       pos.push({ byteX })
       if (sepE > 0.05 && a > 0) {
         ctx.strokeStyle = rgba(col, 0.6 * a * sepE); ctx.lineWidth = 1.5
@@ -216,7 +218,7 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
       ctx.fillText(hex2(pieces[pi].bytes[k]), r.x + r.w / 2, r.y + G.cellH / 2 + 6)
     }))
     const nBytes = pieces.reduce((s, x) => s + x.bytes.length, 0), multi = pieces.some((x) => x.bytes.length > [...x.text].length)
-    formula = { segs: [['" "  →  0x20  →  ', C.mute], ['Ġ', C.ink], ['   ·   ', C.mute], [`${nBytes} bytes`, C.ink2]], note: multi ? 'Characters outside ASCII take 2–4 bytes in UTF-8; each byte gets its own printable stand-in (é = C3 A9 → Ã ©), so any text in any language starts from the same 256 symbols.' : 'GPT-2 maps each of the 256 byte values to a printable character (space becomes Ġ), so any text in any language starts from the same 256 symbols.' }
+    formula = { segs: [['" "  →  0x20  →  ', C.mute], ['Ġ', C.ink], ['   ·   ', C.mute], [`${nBytes} bytes`, C.ink2]], note: multi ? 'UTF-8 uses 2–4 bytes for a non-ASCII code point. GPT-2 displays each byte as a separate symbol. For example, é becomes C3 A9 in hexadecimal and appears as Ã ©.' : 'GPT-2 maps each of the 256 byte values to a printable character (space becomes Ġ), so any text in any language starts from the same 256 symbols.' }
   }
 
   /** The merges that fired so far, most recent at the bottom, windowed to the space available. */
@@ -232,7 +234,7 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
       if (on) { rr(x - 8, y - 15, rulesW, 21, 4); ctx.fillStyle = rgba(C.ink, 0.1 * a); ctx.fill() }
       ctx.font = F.mono(10.5); ctx.textAlign = 'right'; ctx.fillStyle = rgba(C.mute, a); ctx.fillText('#' + st.rank, x + 44, y)
       ctx.textAlign = 'left'; ctx.font = F.mono(12, on ? 500 : 400); ctx.fillStyle = rgba(on ? C.ink : C.ink2, a)
-      ctx.fillText(`${st.left} ${st.right}`, x + 54, y)
+      raw(() => ctx.fillText(`${st.left} ${st.right}`, x + 54, y))
       y += lh
     }
     ctx.font = F.body; ctx.fillStyle = rgba(C.mute, a)
@@ -244,7 +246,7 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
     const rows = rowsOf()
     if (!fired.length) {
       layoutCells(pieces.map((x) => x.symbols), rows).forEach((w, pi) => w.forEach((r, k) => drawSym(r.x, r.y, r.w, r.sym, tokenOf(pi, pieces[pi].symbols, k), pi, 1, 0)))
-      formula = { segs: [['no pair is in the merge table', C.ink]], note: 'Every piece is already a single byte or a known token.' }
+      formula = { segs: [['No matching merge rule', C.ink]], note: 'None of the adjacent byte pairs in this input has a merge rule. Each byte remains a separate token.' }
       return
     }
     const nS = fired.length, sf = clamp(p / 0.96) * nS, s = Math.min(nS - 1, Math.floor(sf)), f = p >= 0.96 ? 1 : sf - s
@@ -281,7 +283,7 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
       }
     })
     drawFired(s, 1)
-    formula = { segs: [['merge  ', C.mute], [`${st.left} + ${st.right}  →  ${st.left + st.right}`, C.ink], ['   ·   rank ', C.mute], [String(st.rank), C.ink2], ['   ·   in ', C.mute], [pieces[piece].text.replace(/ /g, '␣'), C.ink2]], note: 'Look up the rank of every adjacent pair in the piece and fuse the lowest (the most common in training); repeat until no pair is in the table. – marks a pair with no rule.' }
+    formula = { segs: [['merge  ', C.mute], [`${st.left} + ${st.right}  →  ${st.left + st.right}`, C.ink], ['   ·   rank ', C.mute], [String(st.rank), C.ink2], ['   ·   in ', C.mute], ['“' + pieces[piece].text.replace(/ /g, '␣') + '”', C.ink2]], note: 'Merge the pair with the smallest rank, then check the new neighbors. A dash marks a pair with no merge rule.' }
   }
   const b0 = (y: number) => y - G.cellH / 2
 
@@ -318,20 +320,22 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
     if (hover) {
       const id = ids[hover.tok]
       formula = id < 256
-        ? { segs: [[`vocab["${hover.sym}"]`, C.ink], ['  =  ', C.mute], [String(id), C.ink], ['   ·   a raw byte', C.mute]], note: 'No merge covers this byte here, so it stays a token of its own: ids 0–255 are the 256 bytes.' }
-        : { segs: [[`vocab["${hover.sym}"]`, C.ink], ['  =  ', C.mute], [String(id), C.ink], ['  =  256 + rank ', C.mute], [String(id - 256), C.ink2]], note: 'The token was created by merge rule number id − 256, so common tokens, merged early in training, have small ids.' }
+        ? { segs: [[`vocab["${hover.sym}"]`, C.ink], ['  =  ', C.mute], [String(id), C.ink], ['   ·   a raw byte', C.mute]], note: 'This byte remains a separate token. GPT-2 reserves IDs 0–255 for individual bytes.' }
+        : { segs: [[`vocab["${hover.sym}"]`, C.ink], ['  =  ', C.mute], [String(id), C.ink], ['  =  256 + rank ', C.mute], [String(id - 256), C.ink2]], note: 'Subtract 256 from a merged token’s ID to get the rank of the rule that created it. The first merge has rank zero.' }
     } else formula = { segs: [['ids  =  ', C.mute], [`[${ids.join(', ')}]`, C.ink]], note: idsNote() }
   }
   /** Point out repeated tokens and look-alikes with different ids. */
   function idsNote() {
     const toks = pieces.flatMap((p) => p.tokens)
     const rep = toks.find((t, i) => toks.findIndex((u) => u.id === t.id) !== i)
-    if (rep) return `${tokLabel(rep.text.replace(/^Ġ/, ' '))} appears twice with the same id ${rep.id}: only its position will tell the two apart (next: Embedding).`
+    if (rep) return tf('Each occurrence of {} has ID {}. The embedding layer adds a different position vector at each occurrence.', tokLabel(rep.text.replace(/^Ġ/, ' ')), rep.id)
     const norm = (s: string) => s.replace(/^Ġ/, '').toLowerCase()
     for (let i = 0; i < toks.length; i++) for (let j = i + 1; j < toks.length; j++) {
-      if (norm(toks[i].text) === norm(toks[j].text) && toks[i].id !== toks[j].id) return `${toks[i].text} (${toks[i].id}) and ${toks[j].text} (${toks[j].id}) are different tokens: case and the leading space both change the id.`
+      if (norm(toks[i].text) === norm(toks[j].text) && toks[i].id !== toks[j].id) {
+        return tf('{} (ID {}) and {} (ID {}) differ in case or in the leading space. GPT-2 treats them as separate tokens.', toks[i].text, toks[i].id, toks[j].text, toks[j].id)
+      }
     }
-    return 'Each id picks one row of the embedding matrix next.'
+    return 'Each token ID selects one row in the embedding matrix.'
   }
 
   /** Decoding: ids back to byte strings, joined and read as UTF-8, token by token as a model would stream them. */
@@ -353,14 +357,14 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
     for (; ok >= 0; ok--) { try { text = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes.slice(0, ok))); break } catch { /* drop a trailing partial byte */ } }
     const waiting = bytes.length - ok, y = G.rulerY - 10
     ctx.font = F.label; spaced(true); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.mute); ctx.fillText('TEXT SO FAR', G.mainL, y - 44); spaced(false)
-    ctx.font = serifAt(30); ctx.fillStyle = rgba(C.ink); ctx.fillText(text, G.mainL, y)
+    ctx.font = serifAt(30); ctx.fillStyle = rgba(C.ink); raw(() => ctx.fillText(text, G.mainL, y))
     if (waiting) {
-      const x = G.mainL + ctx.measureText(text).width + 10
-      ctx.font = F.mono(12); ctx.fillStyle = rgba(C.ink2); ctx.fillText(`+ ${waiting} byte${waiting > 1 ? 's' : ''} waiting: ${bytes.slice(ok).map(hex2).join(' ')}`, x, y - 4)
+      const x = G.mainL + raw(() => ctx.measureText(text).width) + 10
+      ctx.font = F.mono(12); ctx.fillStyle = rgba(C.ink2); ctx.fillText(tf('Buffered bytes ({}) · {}', waiting, bytes.slice(ok).map(hex2).join(' ')), x, y - 4)
     }
     formula = waiting
-      ? { segs: [['bytes  →  UTF-8', C.ink], ['   ·   ', C.mute], [`${waiting} byte${waiting > 1 ? 's' : ''} of an unfinished character`, C.ink2]], note: 'This token ends in the middle of a character. A chat interface streaming tokens holds these bytes back until the next token completes the character.' }
-      : { segs: [['text  =  bytes(vocab[id] for id in ids).decode("utf-8")', C.ink]], note: 'Decoding is a lookup and a join: no model involved. Every id maps to exactly one byte string.' }
+      ? { segs: [['bytes  →  UTF-8', C.ink], ['   ·   ', C.mute], [tf('Bytes buffered for this character · {}', waiting), C.ink2]], note: 'The token ends partway through a UTF-8 character. The decoder buffers the remaining bytes until it can read a complete character.' }
+      : { segs: [['text  =  bytes(vocab[id] for id in ids).decode("utf-8")', C.ink]], note: 'The decoder looks up the bytes for each token ID and joins them in order. This step uses only the tokenizer.' }
   }
 
   function draw() {
@@ -371,7 +375,7 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
     const { bpe, failed } = tokenizer
     if (!bpe || !pieces.length) {
       ctx.font = F.body; ctx.fillStyle = rgba(C.mute); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-      ctx.fillText(bpe ? 'Type some text below.' : failed ? MERGE_ERROR : 'Loading GPT-2’s 50,000 merge rules…', (G.mainL + G.mainR) / 2, G.rowY)
+      ctx.fillText(bpe ? 'Enter text to see its tokens.' : failed ? MERGE_ERROR : 'Loading GPT-2’s 50,000 merge rules…', (G.mainL + G.mainR) / 2, G.rowY)
       frame.setFormula(null)
       return
     }
@@ -382,16 +386,16 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
     else if (pd <= 0) sceneIds(pi)
     else sceneDecode(pd)
     if (hover && pb > 0 && pm <= 0) {
-      const b = symbolBytes(hover.sym)[0], ch = b >= 33 && b <= 126 ? `"${String.fromCharCode(b)}"` : b === 32 ? 'a space' : 'part of a character'
-      formula = { segs: [[`${ch}  →  byte 0x${hex2(b)} (${b})  →  stand-in `, C.mute], [hover.sym, C.ink]], note: 'GPT-2 gives each of the 256 byte values a printable stand-in, so a byte like a space or a control code can be written, and merged, like any letter.' }
+      const b = symbolBytes(hover.sym)[0], ch = b >= 33 && b <= 126 ? `"${String.fromCharCode(b)}"` : b === 32 ? tr('a space') : b < 128 ? tr('a control character') : tr('part of a character')
+      formula = { segs: [[tf('{}  →  byte 0x{} ({})  →  symbol ', ch, hex2(b), b), C.mute], [hover.sym, C.ink]], note: 'GPT-2 assigns a printable symbol to each of the 256 byte values, including spaces and control bytes.' }
     }
     if (hover && pd > 0) {
       const b = symbolBytes(hover.sym)
-      formula = { segs: [[`id ${ids[hover.tok]}  →  "${hover.sym}"  →  bytes `, C.mute], [b.map(hex2).join(' '), C.ink]], note: b.some((x) => x >= 0x80) ? 'Bytes from 0x80 up belong to multi-byte characters; a token may hold only part of one.' : 'Plain ASCII bytes: each one is a character on its own.' }
+      formula = { segs: [[tf('ID {}  →  “{}”  →  bytes ', ids[hover.tok], hover.sym), C.mute], [b.map(hex2).join(' '), C.ink]], note: b.some((x) => x >= 0x80) ? 'A byte of 0x80 or higher belongs to a multibyte UTF-8 character. The rest of that character may be in another token.' : 'Each ASCII byte represents one character.' }
     }
     if (hover && pm > 0 && pi <= 0) {
       const n = [...hover.sym].length
-      formula = { segs: [[`"${hover.sym}"`, C.ink], ['  =  ', C.mute], [`${n} byte${n > 1 ? 's' : ''}`, C.ink2]], note: 'Hover a symbol to see how many bytes it has swallowed so far.' }
+      formula = { segs: [[`"${hover.sym}"`, C.ink], ['  =  ', C.mute], [`${n} byte${n > 1 ? 's' : ''}`, C.ink2]], note: 'Hover a symbol to see how many bytes it holds.' }
     }
     frame.setFormula(formula?.segs ?? null, formula?.note)
   }
@@ -407,11 +411,11 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
   function caption(id: string): [string, string] {
     const nBytes = pieces.reduce((s, p) => s + p.bytes.length, 0)
     switch (id) {
-      case 'split': return [`Why subwords: single characters make sequences very long, and whole words need a huge vocabulary that still misses new words; BPE sits in between. First a regular expression splits the text into words, numbers and punctuation, each keeping its leading space. Type your own text below${cut ? ` (only the first ${MAXBYTES} bytes are drawn)` : ''}.`, `${pieces.length} pieces`]
-      case 'bytes': return ['Each piece becomes its UTF-8 bytes. GPT-2 gives every byte value a visible stand-in character, so a space is written Ġ.', `${nBytes} bytes`]
-      case 'merge': return ['Inside each piece, the rank of every adjacent pair is looked up and the lowest-ranked pair is fused. This repeats until no pair is in the table; rare words end up as several tokens.', `${fired.length} merges fire`]
-      case 'decode': return ['Decoding runs the other way: each id is looked up to its byte string, the bytes are joined and read as UTF-8. A token can end in the middle of a character (try “café 你好”), so streaming output holds those bytes until the character is complete.', 'ids → bytes → text']
-      default: return ['Each final symbol is an entry in the vocabulary. A merged token’s id is 256 plus its merge rank. Ids 0–255 are the 256 byte symbols in GPT-2’s own order, not by byte value (“.” is 13, Ġ is 220), and 50256 is <|endoftext|>.', `ids [${ids.join(', ')}]`]
+      case 'split': return [tr('GPT-2 first splits the text into words, numbers, punctuation and whitespace. A piece can include a leading space. Edit the text to try your own example.') + (cut ? tr(` Showing the first ${nBytes} bytes, up to a piece boundary.`) : ''), `${pieces.length} pieces`]
+      case 'bytes': return ['Each piece becomes a sequence of UTF-8 bytes. GPT-2 maps each byte to a printable symbol. The space character appears as Ġ.', `${nBytes} bytes`]
+      case 'merge': return ['Within a piece, GPT-2 merges the adjacent pair with the smallest rank. It repeats this step until none of the remaining pairs has a rule.', `${fired.length} merge operations`]
+      case 'decode': return ['To decode, join the bytes for all token IDs and read them as UTF-8. A single character can span several tokens. Try “café 你好” and inspect the byte boundaries.', 'IDs → bytes → text']
+      default: return ['IDs 0–255 represent individual bytes in GPT-2’s own order. A merged token gets ID 256 plus its zero-based merge rank. ID 50256 marks <|endoftext|>.', `IDs [${ids.join(', ')}]`]
     }
   }
 
@@ -421,7 +425,7 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
   const HINTS: Record<string, string> = {
     bytes: 'Hover a symbol to see the byte it stands for.',
     merge: 'Hover a symbol to see how many bytes it holds.',
-    ids: 'Hover a token to see where its id comes from.',
+    ids: 'Hover over a token to see how it got its ID.',
     decode: 'Hover a token to see its bytes.',
   }
   const stop = runLoop((dt) => {

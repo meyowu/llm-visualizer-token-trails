@@ -7,7 +7,7 @@ import type { Nav } from '../registry'
 import { mountExhibit, words, type Env } from '../kit'
 
 /*
- * Mixtral 8x7B as a diff against GPT-2. The block is LLaMA's (RMSNorm, RoPE, grouped-query attention)
+ * Mixtral 8x7B as a diff against GPT-2. The block uses RMSNorm, RoPE and grouped-query attention
  * except the MLP, which becomes a sparse mixture of experts: a router scores 8 SwiGLU experts per
  * token and runs the top 2. Real sizes are Mixtral 8x7B's; the routing uses toy vectors (d_model 4).
  */
@@ -54,11 +54,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['Mixtral’s block is LLaMA’s (RMSNorm, RoPE, grouped-query attention) except for the MLP: each layer has 8 expert MLPs and a small router that sends each token to 2 of them.', '8 experts per layer · top 2 · 32 layers'],
-  route: ['The router is one small matrix: a token’s vector times W_g gives one score per expert. The two highest scores win, and a softmax over just those two sets how much each winner counts. Hover the cells.', 'g = softmax(top-2(x · W_g))'],
-  dispatch: ['Each token runs through its two experts only, and the two outputs are added with the router’s weights. Different tokens pick different experts, so some experts get more of the batch than others, and some get none.', 'y = g_a · E_a(x) + g_b · E_b(x)'],
-  params: ['All 8 experts must sit in memory: 46.7B parameters. But each token runs only 2 of them, 12.9B parameters, so it costs about as much compute as a 13B dense model.', '46.7B stored · 12.9B used per token'],
-  balance: ['Left alone, a router keeps choosing the experts that are already good, and the others stop learning. MoE training adds a small loss that is lowest when both the tokens and the router’s probability are spread evenly over the experts.', 'L_aux = N · Σ f_i · P_i'],
+  blocks: ['Mixtral 8x7B uses eight feed-forward experts in each layer. A router selects two of them for each token. The attention module still uses grouped queries.', '8 experts per layer · top 2 · 32 layers'],
+  route: ['Multiply the token vector by W_g to get one score per expert. The router keeps the two highest scores and applies softmax to those two scores to get the mixing weights.', 'g = softmax(top-2(x · W_g))'],
+  dispatch: ['Each selected expert processes the token independently. The layer takes a weighted sum of the two outputs. Count the tokens assigned to each expert in this batch.', 'y = g_a · E_a(x) + g_b · E_b(x)'],
+  params: ['Mixtral 8x7B stores about 46.7B parameters. Each token uses about 12.9B because only two experts run in each layer. The remaining expert weights still need storage.', '46.7B stored · 12.9B used per token'],
+  balance: ['If a few experts receive nearly all the tokens, the others see little training data. An auxiliary loss can encourage the router to spread the load across experts.', 'L_aux = N · Σ f_i · P_i'],
 }
 
 export function mountMixtral(root: HTMLElement, nav: Nav): () => void {
@@ -146,7 +146,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       pill('load', X.a2 - 10, yB - 44, 'balance', la)
       pill('46.7B', pad + 30, yB + 48, 'params', la)
     }
-    mk.formula = { segs: [['GPT-2  y = MLP(x)', C.ink2], ['     ·     ', C.mute], ['Mixtral  y = Σ over top-2 e:  g_e(x) · E_e(x)', C.ink]], note: 'Everything else in the block is LLaMA’s: RMSNorm, rotary positions, 32 query and 8 key/value heads. Each expert is a SwiGLU MLP of width 14,336. Click a label to open that part.' }
+    mk.formula = { segs: [['GPT-2  y = MLP(x)', C.ink2], ['     ·     ', C.mute], ['Mixtral  y = Σ over top-2 e:  g_e(x) · E_e(x)', C.ink]], note: 'Mixtral uses RMSNorm, RoPE and grouped-query attention with 32 query heads and 8 key–value heads. Each expert is a SwiGLU network with an intermediate width of 14,336.' }
   }
 
   /* ---------- scene 2: the router, a small GEMM and a top-2 pick ---------- */
@@ -193,7 +193,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     }
     const f = mk.focus
     const fs = mk.resolve({ z: { g, K: D } })
-    if (fs && (!f || f.key === 'z')) mk.gemmOverlay({ A: rX, Av: R.X, B: rW, Bv: R.Wg, C: rZ, f: fs, names: ['score', 'x', 'W_g'], note: tf('How much the router likes {} for {}. Toy d_model 4; Mixtral’s router is 4,096 × 8, one column per expert.', eName(fs.j), `‘${TOKS[fs.i].text}’`) })
+    if (fs && (!f || f.key === 'z')) mk.gemmOverlay({ A: rX, Av: R.X, B: rW, Bv: R.Wg, C: rZ, f: fs, names: ['score', 'x', 'W_g'], note: tf('Router score for {} on {}. The example uses a four-dimensional input. Mixtral’s router has 4,096 rows and 8 columns, one per expert.', eName(fs.j), `‘${TOKS[fs.i].text}’`) })
     else if (f && f.key === 'g') {
       const [a, b] = R.top[f.i], v = R.G[f.i][f.j]
       ctx.strokeStyle = rgba(C.ink, 1); ctx.lineWidth = 2; ctx.strokeRect(rG.x + f.j * c, rG.y + f.i * c, c, c)
@@ -293,7 +293,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       ctx.fillStyle = rgba(C.ink, 0.8); ctx.fillRect(x0, y, Math.max(2, 0.124 * sc) * grow[2], bh)
       caption('the width of one line at this scale', x0 + 12, y + bh / 2 + 4, grow[2], C.mute, 'left')
     }
-    mk.formula = { segs: [['total = 1.6B + 8 × 5.64B = 46.7B', C.ink2], ['     ·     ', C.mute], ['per token = 1.6B + 2 × 5.64B = 12.9B', C.ink]], note: 'One expert is 3 × 4,096 × 14,336 = 176M weights per layer, 5.64B over 32 layers. Compute per token is about 2 FLOPs per weight used, but all 46.7B must be in GPU memory.' }
+    mk.formula = { segs: [['total = 1.6B + 8 × 5.64B = 46.7B', C.ink2], ['     ·     ', C.mute], ['per token = 1.6B + 2 × 5.64B = 12.9B', C.ink]], note: 'One expert has 3 × 4,096 × 14,336 weights in this layer. A token uses only two experts per layer, but the checkpoint includes all eight.' }
   }
 
   /* ---------- scene 5: load balancing ---------- */
@@ -338,7 +338,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       caption('topic: routing follows syntax more', rx, top + 286, na, C.ink2, 'left')
       caption('than subject matter', rx, top + 304, na, C.ink2, 'left')
     }
-    mk.formula = { segs: [['L_aux = N · Σ_i f_i · P_i', C.ink], ['     ·     ', C.mute], [`= 8 × ${fmtF(R.aux / E)} = ${fmtF(R.aux)}`, C.ink2]], note: 'f_i is the share of routing slots (6 tokens × 2) that went to expert i; P_i is its router probability averaged over the batch. Both even gives 1, the minimum. Added to the loss with a small weight, it spreads tokens over the experts.' }
+    mk.formula = { segs: [['L_aux = N · Σ_i f_i · P_i', C.ink], ['     ·     ', C.mute], [`= 8 × ${fmtF(R.aux / E)} = ${fmtF(R.aux)}`, C.ink2]], note: 'f_i is the fraction of assignments to expert i. P_i is its mean routing probability. With perfectly uniform routing, this auxiliary loss equals 1.' }
   }
 
   return { blocks: sceneBlocks, route: sceneRoute, dispatch: sceneDispatch, params: sceneParams, balance: sceneBalance }

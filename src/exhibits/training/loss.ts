@@ -1,4 +1,5 @@
 import { F, drawChip, serifAt, spaced, tokLabel, tokText, useCtx } from '../../core/draw'
+import { tf } from '../../core/i18n'
 import { createFrame } from '../../core/frame'
 import { fmtF } from '../../core/matrix'
 import { Player } from '../../core/player'
@@ -150,17 +151,17 @@ export function mountLoss(root: HTMLElement, _nav: Nav): () => void {
     if (pg <= 0) examples(prog('shift'), prog('predict'), prog('loss'))
     else lastExample(pg, ps)
     const fs = (segs: [string, typeof C.ink][], note: string) => frame.setFormula(segs, note)
-    if (pg > 0 && ps <= 0) fs([['∂ loss / ∂ zₖ  =  pₖ − [k = target]', C.ink]], `For ${tokLabel(toks[N].text)} that is ${fmtF(soft(z0)[target] - 1)}: raise its logit. For every other token it is its own probability: lower it a little.`)
-    else if (ps > 0) fs([['z  ←  z − η (p − y)', C.ink], ['   ·   toy: stepping the logits directly', C.mute]], 'Real training does not change the logits; backpropagation carries this gradient back through every layer and nudges all 124M weights, which moves the logits in much the same direction.')
+    if (pg > 0 && ps <= 0) fs([['∂ loss / ∂ zₖ  =  pₖ − [k = target]', C.ink]], tf('For the target token {}, the gradient is {}. For each other token, the gradient equals its predicted probability.', tokLabel(toks[N].text), fmtF(soft(z0)[target] - 1)))
+    else if (ps > 0) fs([['z  ←  z − η (p − y)', C.ink], ['   ·   toy: stepping the logits directly', C.mute]], 'This example updates logits directly. During training, backpropagation computes gradients for the model parameters. The optimizer then updates those parameters.')
     else frame.setFormula(null)
   }
 
   const CAPS: Record<string, [string, string]> = {
-    shift: ['Training runs directly on text. Every position predicts the token after it, so one sentence gives five training targets at once while the causal mask hides each answer.', 'inputs = tokens[:-1] · targets = tokens[1:]'],
-    predict: ['For each example, how much probability does GPT-2 small give the right next token? It knows little from “The” alone and much more by “on the”.', 'p(target | context)'],
-    loss: ['The loss for one example is −log p: 0 for a certain right answer, large for a surprised one. Training minimises the average over billions of tokens, the cross-entropy.', 'loss = −(1/N) Σ log p(target)'],
-    grad: ['The gradient of the loss with respect to the logits is simple: the probabilities minus a one-hot of the target. It says: raise the right token, lower the rest by as much as they took.', '∂L/∂z = p − y'],
-    step: ['Stepping against the gradient raises the target token’s probability and lowers the loss. This simplified step updates the logits directly; in full training, backpropagation carries the update through the weights one batch at a time.', 'z ← z − η (p − y)'],
+    shift: ['Shift the sentence by one token to get five input–target pairs. The causal mask prevents each position from reading its target or any later token.', 'inputs = tokens[:-1] · targets = tokens[1:]'],
+    predict: ['Compare the probability GPT-2 small assigns to each target. The context grows from “The” to “The cat sat on the” as you move across the sentence.', 'p(target | context)'],
+    loss: ['If the model gives the target token probability p, the loss at that position is −log p. A probability of 1 gives zero loss. Averaging these losses across positions gives the mean cross-entropy.', 'loss = −(1/N) Σ log p(target)'],
+    grad: ['At one position, the gradient with respect to the logits is p − y. Here p is the predicted distribution and y is the one-hot target. The target’s gradient is pₖ − 1. Every other gradient is pₖ.', '∂L/∂z = p − y'],
+    step: ['The example takes one gradient descent step on the logits. The target probability rises and the loss falls. In training, the optimizer updates model parameters using gradients from a batch of examples.', 'z ← z − η (p − y)'],
   }
   if (reduced && player.t === 0) player.t = player.start('loss') + 5
   player.describe = (i) => CAPS[PHASES[i].id]

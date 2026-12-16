@@ -35,11 +35,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  idea: ['A large model’s decode step is limited by reading its weights, so checking five tokens in one pass costs about as much as producing one. Speculative decoding uses that: a small draft model guesses the next few tokens cheaply, and the large model verifies all the guesses at once.', 'draft k tokens · verify in 1 pass'],
-  round: [`distilgpt2 (6 layers) drafts ${K} tokens in sequence. GPT-2 small (12 layers) checks them in one pass. Keep matching tokens up to the first disagreement, then take GPT-2’s choice. Each round adds at least one token.`, 'keep the agreeing prefix + 1 token from the target'],
-  run: [`The whole run: ${spec.output.length} new tokens from ${spec.targetPasses} passes of GPT-2 instead of ${spec.output.length}, and the text is exactly what GPT-2 alone would have written greedily, because every token was checked by GPT-2.`, `${spec.output.length} tokens · ${spec.targetPasses} target passes · same text`],
-  sampling: ['When sampling instead of picking the top token, a drafted token x is accepted with probability min(1, p(x)/q(x)), where p is the target’s probability and q the draft’s. If rejected, the replacement is drawn from what p has in excess of q. The tokens that come out follow the target’s distribution exactly.', 'accept x with probability min(1, p(x) / q(x))'],
-  speedup: ['If each draft token is accepted with probability α, one target pass yields (1 − α^(k+1)) / (1 − α) tokens on average. Because the draft must also be cheap, distilgpt2 (half GPT-2’s size) actually slows this run down; production setups use drafts 10 to 100 times smaller.', 'tokens per pass = (1 − α^(k+1)) / (1 − α)'],
+  idea: ['When reading weights dominates decoding, a target model can often check several tokens for about the cost of one pass. A smaller draft model proposes the tokens. The target checks them together.', 'draft k tokens · verify in 1 pass'],
+  round: [`The 6-layer distilgpt2 drafts ${K} tokens. The 12-layer GPT-2 small checks them in parallel. Greedy decoding keeps matches up to the first mismatch, then takes the target’s choice. If all match, the target can add one more token.`, 'keep the agreeing prefix + 1 token from the target'],
+  run: [`This greedy run generated ${spec.output.length} tokens in ${spec.targetPasses} GPT-2 passes, compared with ${spec.output.length} without drafting. The output matches GPT-2’s greedy output. The pass count excludes the draft model’s work.`, `${spec.output.length} tokens · ${spec.targetPasses} target passes · same text`],
+  sampling: ['With sampling, accept a proposed token x with probability min(1, p(x)/q(x)), where p is the target distribution and q the draft. On rejection, sample from the normalized positive part of p − q. This preserves the target distribution.', 'accept x with probability min(1, p(x) / q(x))'],
+  speedup: ['Assume each successive proposal is accepted with probability α. With k proposals, the expected number of tokens per target pass is 1 + α + … + αᵏ. In this cost model, drafting with distilgpt2 costs more time than verification saves.', 'Expected tokens per pass = 1 + α + … + αᵏ'],
 }
 
 export function mountSpeculative(root: HTMLElement, nav: Nav): () => void {

@@ -62,11 +62,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['DiT keeps the Transformer block but changes what flows through it: noisy image patches instead of tokens, no mask, and the noise in each patch as the output. The timestep and class label are not tokens; they set each LayerNorm’s scale and shift and gate each sub-layer (adaLN-Zero).', '28 × 1,152 · 675M · 256 patches'],
-  noise: ['Diffusion models learn to undo noise. A clean image is blended with Gaussian noise, lightly at t = 1 and completely by t = 1,000, and the model predicts the added noise from the noisy image and timestep (shown with DiT’s schedule).', 'x_t = √ᾱ_t · x_0 + √(1 − ᾱ_t) · ε'],
-  latent: ['DiT works on a compressed image: a pretrained autoencoder turns 256 × 256 × 3 pixels into a 32 × 32 × 4 latent, and 2 × 2 patches of it make 256 tokens of 16 numbers. Smaller patches mean more tokens, more compute and better images.', '256² × 3 → 32² × 4 → 256 tokens'],
-  adaln: ['While GPT-2 fixes LayerNorm’s γ and β after training, DiT predicts them (along with an output gate per sub-layer) from the timestep and class label in every block. In DiT-XL/2, some sub-layers are nearly switched off.', 'x + α · f(LN(x) · (1 + γ) + β)'],
-  sample: ['Image generation starts from pure noise and denoises over 250 steps, running all 28 blocks twice per step under classifier-free guidance. This animation subtracts the true noise as an ideal model would; in practice DiT estimates it.', '250 passes × 118.6 GFLOPs'],
+  blocks: ['DiT applies self-attention to patches of a noisy latent image. Each patch can attend to every other patch. In the adaLN-Zero variant, the timestep and class label control normalization and the strength of each residual branch.', '28 × 1,152 · 675M · 256 patches'],
+  noise: ['The same image appears at several noise levels. At t = 1 the change is barely visible. By t = 1,000 almost all the signal is gone. DiT learns to estimate the added Gaussian noise given the noisy input, timestep and class.', 'x_t = √ᾱ_t · x_0 + √(1 − ᾱ_t) · ε'],
+  latent: ['An autoencoder compresses a 256 × 256 × 3 image into a 32 × 32 × 4 latent array. Cutting that array into 2 × 2 patches gives 256 tokens with 16 values each before projection. Smaller patches make the sequence longer.', '256² × 3 → 32² × 4 → 256 tokens'],
+  adaln: ['In GPT-2 the learned LayerNorm parameters stay fixed at inference. In DiT, each block uses the timestep and class to compute a scale, shift and gate for each branch. Some gates in DiT-XL/2 are close to zero.', 'x + α · f(LN(x) · (1 + γ) + β)'],
+  sample: ['This animation starts from noise and uses the known noise at each of 250 steps. DiT has to estimate it. With classifier-free guidance, the sampler combines conditional and unconditional predictions through all 28 blocks at every step.', '250 passes × 118.6 GFLOPs'],
 }
 
 export function mountDit(root: HTMLElement, nav: Nav): () => void {
@@ -312,7 +312,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       const rowsC: [string, string][] = [['DiT-XL/2, one image', '250 passes × 118.6 GFLOPs ≈ 30 TFLOPs, ×2 with guidance'], ['GPT-2 small, one token', '1 pass ≈ 0.25 GFLOPs']]
       rowsC.forEach(([a1, b1], i) => { caption(a1, sx, cy + 24 + i * 20, ca, i ? C.ink2 : C.ink, 'left'); caption(b1, sx + 190, cy + 24 + i * 20, ca, i ? C.ink2 : C.ink, 'left') })
     }
-    mk.formula = { segs: [['x_{t−1} = μ(x_t, ε_θ) + σ_t · z', C.ink2], ['     ·     ', C.mute], ['guidance: ε_θ = ε_∅ + s · (ε_class − ε_∅)', C.ink]], note: 'With the true noise as ε_θ, as here, every step lands closer to the image. The real model estimates ε_θ; classifier-free guidance runs it with the class and with the “no class” label and pushes away from the latter (s = 1.5 for DiT’s best FID, 4 for the paper’s samples).' }
+    mk.formula = { segs: [['x_{t−1} = μ(x_t, ε_θ) + σ_t · z', C.ink2], ['     ·     ', C.mute], ['guidance: ε_θ = ε_∅ + s · (ε_class − ε_∅)', C.ink]], note: 'The animation uses the known noise to reconstruct the image. During generation, DiT estimates the noise. Classifier-free guidance combines the predictions with and without the class label. The scale s controls how strongly the class affects the result.' }
   }
 
   return { blocks: sceneBlocks, noise: sceneNoise, latent: sceneLatent, adaln: sceneAdaln, sample: sceneSample }

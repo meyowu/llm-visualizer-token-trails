@@ -19,7 +19,7 @@ const PHASES = [
   { id: 'grade', name: 'Graded on the answer only', short: 'Loss', dur: 13 },
   { id: 'before', name: 'What it learns to do', short: 'Behaviour', dur: 10 },
   { id: 'sharp', name: 'Sure of its own words', short: 'Sharpness', dur: 10 },
-  { id: 'untrained', name: 'Tokens it never learned', short: 'Masked', dur: 9 },
+  { id: 'untrained', name: 'Predictions excluded from the loss', short: 'Masked', dur: 9 },
 ]
 
 const T = S.tokens, N = T.length, ANS = S.promptTokens
@@ -60,15 +60,14 @@ const COMPARE: Record<string, [string, string]> = {
   untrained: ['the causal mask, which is different', 'anatomy/attention?phase=mask'],
 }
 
-const CAPS: Record<string, [string, string]> = {
-  chat: [`A model never sees chat bubbles. The chat template turns the conversation into one token sequence, with special tokens around each turn: <|im_start|>, the role, the text, <|im_end|>. SFT trains on many such sequences; this one has ${N} tokens, ${answer.length} of them the answer.`, `${N} tokens · ${answer.length} in the answer`],
-  grade: [`Training reads the whole sequence and, at every position, asks the model for the next token, exactly as in pretraining. Only the answer’s guesses are graded: their −log p is added up into the loss, while the prompt and template are masked. Before any tuning, Qwen3-1.7B-Base pays ${S.answerLoss.base.toFixed(2)} nats per answer token.`, `loss = mean −log p over the ${answer.length} answer tokens`],
-  before: [`Over thousands of examples, instruction tuning changes how the model responds to the same prompt: the base model continues it like a transcript and writes the next speaker label itself, whereas the tuned model answers directly. (Qwen’s full post-training also goes beyond SFT.)`, 'base: continue the text · tuned: answer it'],
-  sharp: [`Training on answers also makes a model very sure of its own phrasing. On the answer written for this page, the tuned model gives most tokens a probability near 1, but where the page’s wording leaves its own it drops to nearly 0. Per token it pays ${S.cross.tuned[1].toFixed(2)} nats on its own answer and ${S.answerLoss.tuned.toFixed(2)} on this one.`, 'post-training sharpens the distribution'],
-  untrained: [`Masked tokens get no gradient, so nothing holds the model’s guesses there in place. After post-training most of these tokens became more likely, but a few fell off a cliff: Qwen3 now gives “assistant” after <|im_start|> a probability of about 1 in ${odds(T[ASSIST_TOK].tuned!)}. It never has to predict it: the program writes the template.`, 'no loss, no training signal'],
-}
-
 export function mountSft(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    chat: [`Qwen’s chat template turns each turn into a sequence with a start marker, a role, the text and an end marker. This example has ${N} tokens. The ${answer.length} answer tokens include the final <|im_end|>.`, `${N} tokens · ${answer.length} in the answer`],
+    grade: [`The model reads the full conversation. This training example averages −log p only over targets in the answer. Prompt tokens still provide context. Qwen3-1.7B-Base averages ${S.answerLoss.base.toFixed(2)} nats per answer token here.`, `loss = mean −log p over the ${answer.length} answer tokens`],
+    before: ['Given the same prompt, the base model continues the transcript and adds a speaker label. The tuned model answers directly. Qwen’s post-training included other stages, so this comparison cannot isolate the effect of SFT.', 'base: continue the text · tuned: answer it'],
+    sharp: [`The tuned model assigns high probabilities to much of the example answer, then low probabilities where the wording diverges from its own. Its mean loss is ${S.cross.tuned[1].toFixed(2)} nats per token on its own answer and ${S.answerLoss.tuned.toFixed(2)} on the example.`, 'Two answers scored by the same model'],
+    untrained: [tf('The loss mask excludes prompt targets from the average. Their hidden states can still affect the answer and receive gradients. Here the template supplies {} after <|im_start|>. The tuned model assigns it a probability of about {} in {}.', '“assistant”', 1, odds(T[ASSIST_TOK].tuned!)), 'Masked target · no direct loss term'],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['tokens'],
@@ -251,10 +250,10 @@ function scenes({ stage, mk, k }: Env) {
     ctx.font = F.mono(12, 500); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, 1)
     ctx.fillText(`${sum.toFixed(1)} nats`, mx1 + 14, my + 6)
     caption(done ? `÷ ${answer.length} tokens = ${S.answerLoss.base.toFixed(2)} nats per token` : `${n} of ${answer.length} answer tokens so far`, mx1 + 14, my + 28, 1, C.mute, 'left')
-    if (done || cur < 2) mk.formula = { segs: [['L', C.ink], [' = ', C.mute], [`mean over ${answer.length} answer tokens of −log p`, C.ink2], [' = ', C.mute], [S.answerLoss.base.toFixed(3), C.ink]], note: 'The hatched positions are predicted too, in the same forward pass, but their guesses are dropped from the loss. SFT lowers the graded ones, over many thousands of such examples.' }
+    if (done || cur < 2) mk.formula = { segs: [['L', C.ink], [' = ', C.mute], [`mean over ${answer.length} answer tokens of −log p`, C.ink2], [' = ', C.mute], [S.answerLoss.base.toFixed(3), C.ink]], note: 'The hatched targets are excluded from the average. Their tokens are still visible as context when the model predicts the answer.' }
     else {
       const t = T[cur], pv = prob(t.base)
-      mk.formula = { segs: [[`p(“${show(t.text)}” | the ${cur} tokens before)`, C.ink2], [' = ', C.mute], [pct(pv), C.ink], ...(t.trained ? [['   −log p = ', C.mute], [t.base!.toFixed(2), C.ink]] as [string, RGB][] : [['   masked: not in the loss', C.mute]] as [string, RGB][])], note: 'Every position is predicted in one forward pass, as in pretraining; the causal mask keeps each guess from seeing its own token. The loss mask is a different thing: it only decides which guesses are graded.' }
+      mk.formula = { segs: [[`p(“${show(t.text)}” | the ${cur} tokens before)`, C.ink2], [' = ', C.mute], [pct(pv), C.ink], ...(t.trained ? [['   −log p = ', C.mute], [t.base!.toFixed(2), C.ink]] as [string, RGB][] : [['   masked: not in the loss', C.mute]] as [string, RGB][])], note: 'A causal mask limits which inputs a position can see. A loss mask selects which predictions count toward the training objective.' }
     }
   }
 
@@ -288,7 +287,7 @@ function scenes({ stage, mk, k }: Env) {
       ctx.font = F.small; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink2, na)
       for (const l of wrap(note, rw - (nx - rb.x) - 10, F.small)) { raw(() => ctx.fillText(l, nx, ny)); ny += 17 }
     })
-    mk.formula = { segs: [['same prompt, same template', C.ink2], ['  ·  ', C.mute], ['different weights', C.ink]], note: 'Base models were trained to continue documents, so a chat is just more text to continue. SFT shows the model thousands of turns that end where the answer ends.' }
+    mk.formula = { segs: [['same prompt, same template', C.ink2], ['  ·  ', C.mute], ['different weights', C.ink]], note: 'The base model continues the text in the template. During supervised fine-tuning, example replies show it how to respond and where to stop.' }
   }
 
   /* ---------- 4: sure of its own words ---------- */
@@ -319,14 +318,14 @@ function scenes({ stage, mk, k }: Env) {
       supText(tf('before: 1 in {}', oddsCaret(T[DIV].base!)), cx, by + 8)
       supText(tf('after: 1 in {}', oddsCaret(T[DIV].tuned!)), cx, by + 24)
     })
-    mk.formula = { segs: [[`${S.model}, per token:`, C.ink2], ['  on its own answer ', C.mute], [S.cross.tuned[1].toFixed(2), C.ink], ['   on the base model’s ', C.mute], [S.cross.tuned[0].toFixed(2), C.ink], ['   on this page’s ', C.mute], [S.answerLoss.tuned.toFixed(2), C.ink]], note: 'A sharper distribution is what makes tuned models consistent, and also why they repeat stock phrases: probability has moved from many acceptable wordings onto a few.' }
+    mk.formula = { segs: [[`${S.model}, per token:`, C.ink2], ['  on its own answer ', C.mute], [S.cross.tuned[1].toFixed(2), C.ink], ['   on the base model’s ', C.mute], [S.cross.tuned[0].toFixed(2), C.ink], ['   on this page’s ', C.mute], [S.answerLoss.tuned.toFixed(2), C.ink]], note: 'Compare the bars where the two answers use different wording. Low probability on a single token can raise the average loss even when the answer is correct.' }
   }
 
   /* ---------- 5: the masked tokens drift ---------- */
   function sceneUntrained(p: number) {
     const idx = ALL.filter((i) => i > 0 && !T[i].trained), L = slots(idx, top + 50, 100, ASSIST, 0), bh = 44
     const { W } = stage
-    title('the prompt and template · masked, so never trained', pad, top + 6, 1)
+    title('Prompt and role markers excluded from the loss', pad, top + 6, 1)
     modelKey(W - pad - 430, top + 2, 1)
     idx.forEach((i, n) => {
       const l = L[i], a = eout(clamp((p - 0.03 - n * 0.01) / 0.08)), g = eout(clamp((p - 0.1 - n * 0.01) / 0.2)), cx = l.x + l.w / 2
@@ -350,7 +349,7 @@ function scenes({ stage, mk, k }: Env) {
       ctx.font = F.small; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, a)
       supText(`${tf('before: 1 in {}', oddsCaret(T[i].base!))}   →   ${tf('after: 1 in {}', oddsCaret(T[i].tuned!))}`, x, y + 0.5)
     })
-    mk.formula = { segs: [['masked', C.ink2], [' → ', C.mute], ['no gradient', C.ink], [' → ', C.mute], ['no constraint on those predictions', C.ink2]], note: 'Harmless here, since the program writes the template. It is also why a tuned model cannot be judged by its loss on ordinary text: it was trained to be good at answers, not at everything.' }
+    mk.formula = { segs: [['masked', C.ink2], [' → ', C.mute], ['no direct loss', C.ink], [' → ', C.mute], ['context still matters', C.ink2]], note: 'The template supplies the role marker. To evaluate answer quality, report the loss on answer tokens separately from the loss on the prompt and template.' }
   }
 
   return { chat: sceneChat, grade: sceneGrade, before: sceneBefore, sharp: sceneSharp, untrained: sceneUntrained }

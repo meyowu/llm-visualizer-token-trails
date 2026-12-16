@@ -20,7 +20,7 @@ const PHASES = [
   { id: 'grammar', name: 'The schema as an automaton', short: 'Grammar', dur: 11 },
   { id: 'mask', name: 'The mask at one step', short: 'Mask', dur: 10 },
   { id: 'steps', name: 'Every step of a run', short: 'Steps', dur: 10 },
-  { id: 'truth', name: 'Valid is not true', short: 'Truth', dur: 9 },
+  { id: 'truth', name: 'Format and factual accuracy', short: 'Truth', dur: 9 },
 ]
 
 const nf = (n: number) => Math.round(n).toLocaleString('en-US')
@@ -38,7 +38,6 @@ const changed = (s: Step) => s.text !== s.top[0].text
 const parsedField = (r: Run, k: 'name' | 'layers' | 'attention') => (r.parsed && typeof r.parsed === 'object' ? (r.parsed as Record<string, unknown>)[k] : undefined)
 const fenced = /^```/.test(Q.free.text)
 const score = (r: Run) => (['name', 'layers', 'attention'] as const).filter((f) => parsedField(r, f) === X.truth[f]).length
-const Q_FIRST = Q.masked.steps.findIndex(changed)
 
 const COMPARE: Record<string, [string, string]> = {
   ask: ['a model trained to follow instructions', 'training/sft?phase=before'],
@@ -48,15 +47,14 @@ const COMPARE: Record<string, [string, string]> = {
   truth: ['the draft model, checked', 'serving/speculative-decoding?phase=round'],
 }
 
-const CAPS: Record<string, [string, string]> = {
-  ask: [`Asked in words, ${Q.model} writes the right object but wraps it in a code fence and adds an explanation, so a program that parses the reply fails. GPT-2 small, a base model given a start, goes on with JSON-like text using keys of its own and was still writing when stopped at ${G.free.steps.length} tokens.`, `JSON.parse: GPT-2 ${G.free.valid ? 'ok' : 'fails'} · ${Q.model} ${Q.free.valid ? 'ok' : 'fails'}`],
-  grammar: [`Constrained decoding turns the schema into an automaton over characters: keys in order, a string, an integer, one of ${ENUM.length} values, a little whitespace between. At every point it knows which characters may come next, so it can say whether a token keeps the text a valid start.`, `${SEGS.filter((s) => s.k !== 'ws').length} parts · checked character by character`],
-  mask: [`Here, at each step, every token in the vocabulary is checked, and the ones that would break the format get probability 0; the pick is the most likely token left. GPT-2 wanted “${G.masked.steps[G_LOW].top[0].text.trim()}”, but only ${G.masked.steps[G_LOW].allowed} of ${nf(X.vocab.gpt2)} tokens fit the schema.`, `${pct(G.masked.steps[G_LOW].mass)} of the probability was allowed`],
-  steps: [`The bars show how much of each step’s probability the mask let through. It changed GPT-2’s pick at ${forced(G.masked)} of ${G.masked.steps.length} steps, and ${Q.model}’s only ${forced(Q.masked) === 1 && Q_FIRST === 0 && /^```/.test(Q.masked.steps[0].top[0].text) ? 'once, at the first step, where it wanted to open a code fence' : `${forced(Q.masked)} times`}.`, `picks changed: GPT-2 ${forced(G.masked)}/${G.masked.steps.length} · ${Q.model} ${forced(Q.masked)}/${Q.masked.steps.length}`],
-  truth: [`Both masked runs parse and match the schema, but only ${Q.model}’s is right: GPT-2 filled the slots with whatever fit. The mask guarantees the shape of the answer, not its content.`, `right: GPT-2 ${score(G.masked)}/3 · ${Q.model} ${score(Q.masked)}/3`],
-}
-
 export function mountStructuredOutput(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    ask: [tf('The reply from {} contains the right object, but Markdown and commentary prevent a JSON parser from reading the whole reply. GPT-2 small invents keys and still has an unfinished object after {} tokens.', Q.model, G.free.steps.length), `JSON.parse: GPT-2 ${G.free.valid ? 'ok' : 'fails'} · ${Q.model} ${Q.free.valid ? 'ok' : 'fails'}`],
+    grammar: [`The example uses a character-level state machine for a fixed key order, a string, an integer and a choice among ${ENUM.length} values. It tests whether appending a token still leaves a valid prefix. JSON itself does not require a particular key order.`, `${SEGS.filter((s) => s.k !== 'ws').length} parts · checked character by character`],
+    mask: [`At each step, the decoder masks invalid tokens and takes the highest-scoring valid one. GPT-2’s first choice here was “${G.masked.steps[G_LOW].top[0].text.trim()}”. Only ${G.masked.steps[G_LOW].allowed} of the ${nf(X.vocab.gpt2)} vocabulary entries could legally continue the output.`, `${pct(G.masked.steps[G_LOW].mass)} of the probability was allowed`],
+    steps: [tf('Each bar shows the probability mass left after filtering, before renormalization. The mask changed GPT-2’s choice at {} of {} steps. For {} the number of changes was {}.', forced(G.masked), G.masked.steps.length, Q.model, forced(Q.masked)), `picks changed: GPT-2 ${forced(G.masked)}/${G.masked.steps.length} · ${Q.model} ${forced(Q.masked)}/${Q.masked.steps.length}`],
+    truth: [tf('Both constrained outputs parse and meet the schema. Only the answer from {} has all the right values. Checking the values against a source is a separate step.', Q.model), `right: GPT-2 ${score(G.masked)}/3 · ${Q.model} ${score(Q.masked)}/3`],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['mask-tok'],
@@ -121,7 +119,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       if (r.valid) verdict(r.schema, r.schema ? 'matches the schema' : 'does not match the schema', x, y + 20, a2)
       else caption(t(r === Q.free && fenced ? 'the object is wrapped in a code fence and prose' : 'schema not checked: nothing parsed'), x + 2, y + 20, a2, C.mute, 'left')
     })
-    mk.formula = { segs: [['reply', C.ink], ['  →  ', C.mute], ['JSON.parse', C.ink2], ['  →  ', C.mute], ['check the schema', C.ink2]], note: fenced ? 'The object inside the code fence is right; the fence and the prose around it are what break the parse.' : 'A program reading the reply needs the whole of it to parse.' }
+    mk.formula = { segs: [['reply', C.ink], ['  →  ', C.mute], ['JSON.parse', C.ink2], ['  →  ', C.mute], ['check the schema', C.ink2]], note: fenced ? 'The object inside the code fence is right; the fence and the prose around it are what break the parse.' : 'A JSON parser must be able to read the entire reply as one JSON value.' }
   }
 
   /* ---------- 2: the automaton ---------- */

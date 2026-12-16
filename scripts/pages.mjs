@@ -216,8 +216,8 @@ const AUTHOR = { '@type': 'Person', name: 'Zhehao Wu', url: 'https://github.com/
 const SITE_REF = { '@type': 'WebSite', '@id': `${SITE}/#website`, name: 'Token Trails', url: `${SITE}/` }
 const LICENSE = 'https://creativecommons.org/licenses/by-nc/4.0/'
 const OG_ALT = {
-  en: 'Token Trails: five tokens run through GPT-2\'s twelve blocks and become the next-token probabilities.',
-  zh: 'Token Trails：五个词元穿过 GPT-2 的十二个块，变成下一个词元的概率分布。',
+  en: 'Five input tokens pass through twelve GPT-2 blocks. A bar chart shows the probabilities for the next token.',
+  zh: '五个输入 token 依次经过 GPT-2 的十二个模块。条形图显示下一个 token 的概率分布。',
 }
 
 /** Structured data: WebSite on home; BreadcrumbList plus DefinedTermSet (glossary) or LearningResource elsewhere. */

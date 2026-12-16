@@ -29,7 +29,7 @@ const PHASES = [
 ]
 
 const COMPARE: Record<string, [string, string]> = {
-  diff: ['LLaMA, drawn as a diff to GPT-2', 'lineage/llama'],
+  diff: ['Compare Llama 3 8B and GPT-2', 'lineage/llama'],
   layers: ['Mamba’s fixed state', 'lineage/mamba?phase=cost'],
   heads: ['Grouped-query attention', 'lineage/llama?phase=gqa'],
   mlp: ['Shared and routed experts', 'lineage/deepseek?phase=moe'],
@@ -109,27 +109,27 @@ export function mountCompare(root: HTMLElement, nav: Nav): () => void {
     ]
   }
   const CAPS: Record<string, [string, string]> = {}
-  const HEADS = 'The query heads at the top read from the key and value heads below. GQA shares one KV head across several queries, latent attention caches a compact vector per token, compressed attention groups tokens into blocks and linear attention keeps a fixed-size state.'
-  const MLP = 'In a dense MLP, every token passes through the same network; in a mixture of experts, the router picks a few smaller networks per token while shared experts process every token. Highlighted cells mark the experts active for this token.'
+  const HEADS = 'Follow the lines from query heads to the keys and values they use. GQA shares each key–value head across a group of queries. MLA stores a compact vector per token, and recurrent linear attention updates a fixed-size state.'
+  const MLP = 'A dense MLP uses the same weights at every position. In a sparse MoE layer, the router selects experts separately for each token. The highlighted choices are examples.'
   function captions() {
     const a = A(), b = B()
     if (!b) {
       const n = Math.min(32768, a.context)
-      CAPS.diff = [tf('These figures come from the {} configuration and checkpoint on Hugging Face. Choose a second model under Diff with to highlight the differences.', a.name), tf('{} rows', diffRows().length)]
-      CAPS.layers = [tf('One column per layer: its attention above, its MLP below. {}: {}.', a.name, join(patternText(a))), tf('{} layers', a.layers)]
+      CAPS.diff = [tf('The table uses the configuration and checkpoint for {}. Choose a second model to highlight the rows that differ.', a.name), tf('{} rows', diffRows().length)]
+      CAPS.layers = [tf('Each column shows one layer, with attention above the MLP. The layer pattern for {} is {}.', a.name, join(patternText(a))), tf('{} layers', a.layers)]
       CAPS.heads = [HEADS, tf('per token: {}', fmtBytes(2 * growing(a)))]
       CAPS.mlp = [MLP, tf('width per token: {}', nf(tokenWidth(a)))]
-      CAPS.params = [tf('{} has {} parameters and uses {} per token; hatched areas mark experts that stay in memory but skip this token.', a.name, fmtParams(a.params.total), fmtParams(a.params.active)), tf('{} per token', fmtParams(a.params.active))]
-      CAPS.kv = [tf('For a {}-token sequence at 16-bit precision, {} needs {} of cache. Sliding-window and linear layers flatten out, whereas full and latent attention add an entry per token and compressed attention adds one per block.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
+      CAPS.params = [tf('{} has {} parameters in total. The estimated active count per token is {}, including embedding weights. Hatching marks inactive experts.', a.name, fmtParams(a.params.total), fmtParams(a.params.active)), tf('{} per token', fmtParams(a.params.active))]
+      CAPS.kv = [tf('For one sequence of {} tokens, the estimated cache for {} is {} at 16-bit precision. The curve shows how storage changes as the sequence grows.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
       return
     }
     const n = Math.min(32768, a.context, b.context)
-    CAPS.diff = [tf('Highlighted rows show where {} and {} differ. The figures come from each model’s configuration and checkpoint on Hugging Face.', a.name, b.name), tf('{} of {} rows differ', diffRows().filter((r) => r[1] !== r[2]).length, diffRows().length)]
-    CAPS.layers = [tf('One column per layer: its attention above, its MLP below. {}: {}. {}: {}.', a.name, join(patternText(a)), b.name, join(patternText(b))), tf('{} layers · {} layers', a.layers, b.layers)]
+    CAPS.diff = [tf('Highlighted rows show where {} and {} differ. Both columns use the models’ configurations and checkpoints.', a.name, b.name), tf('{} of {} rows differ', diffRows().filter((r) => r[1] !== r[2]).length, diffRows().length)]
+    CAPS.layers = [tf('Each column shows attention above the MLP for one layer. {} uses {}. {} uses {}.', a.name, join(patternText(a)), b.name, join(patternText(b))), tf('{} layers · {} layers', a.layers, b.layers)]
     CAPS.heads = [HEADS, tf('per token: {} · {}', fmtBytes(2 * growing(a)), fmtBytes(2 * growing(b)))]
     CAPS.mlp = [MLP, tf('width per token: {} · {}', nf(tokenWidth(a)), nf(tokenWidth(b)))]
-    CAPS.params = [tf('{} has {} parameters ({} per token), while {} has {} ({} per token); hatched experts stay in memory but skip this token.', a.name, fmtParams(a.params.total), fmtParams(a.params.active), b.name, fmtParams(b.params.total), fmtParams(b.params.active)), tf('{} · {} per token', fmtParams(a.params.active), fmtParams(b.params.active))]
-    CAPS.kv = [tf('For a {}-token sequence at 16-bit precision, {} needs {} of cache and {} needs {}. Sliding-window and linear layers flatten out, whereas full and latent attention add an entry per token and compressed attention adds one per block.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n)), b.name, fmtBytes(kvBytes(b, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
+    CAPS.params = [tf('{} has {} parameters ({} active per token). {} has {} ({} active per token). Both counts include embedding weights.', a.name, fmtParams(a.params.total), fmtParams(a.params.active), b.name, fmtParams(b.params.total), fmtParams(b.params.active)), tf('{} · {} per token', fmtParams(a.params.active), fmtParams(b.params.active))]
+    CAPS.kv = [tf('For one sequence of {} tokens at 16-bit precision, {} needs an estimated {} of cache and {} needs {}.', fmtTokens(n), a.name, fmtBytes(kvBytes(a, n)), b.name, fmtBytes(kvBytes(b, n))), 'Σ layers min(n, window) × per token + blocks, or a state']
   }
   /** The table: label, and each model's value as English pieces (the second empty when the model stands alone). */
   function diffRows(): [string, string, string, string[], string[]][] {
@@ -156,11 +156,11 @@ export function mountCompare(root: HTMLElement, nav: Nav): () => void {
       formulaHint: '',
       eyebrow: 'Architectures · Models',
       title: 'Architecture',
-      subtitle: 'read from the model’s own checkpoint; diff it with any other',
+      subtitle: 'Layer structure, parameter counts and cache estimates',
       specs: specs(),
     },
     size: [1040, 500],
-    aria: 'A language model read from its own config and checkpoint, alone or diffed with another: its rows, the attention and MLP of every layer, the attention heads and what they cache, the experts, where the parameters are, and the KV cache as the context grows.',
+    aria: 'Compare model layers, attention heads, expert routing and parameter counts. The final chart estimates cache memory at different sequence lengths.',
     phases: PHASES, learn: 'compare', tokens: words([]), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['diff', 8],
     hints: {
@@ -196,7 +196,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
   /** What search results show for a model's page: its name, and what its checkpoint says, in a sentence. */
   function meta(a: Model, b: Model | null) {
     const qs = `a=${a.id}`
-    if (b) return { qs, title: `${tf('{} vs {} architecture', a.name, b.name)} · Token Trails`, desc: tf('Compare {} and {} by layer, attention head, expert count, parameter count and KV cache size using their checkpoint data.', a.name, b.name) }
+    if (b) return { qs, title: `${tf('{} vs {} architecture', a.name, b.name)} · Token Trails`, desc: tf('Compare {} and {} by layer type, attention heads, expert routing, parameters and estimated cache size.', a.name, b.name) }
     // the layers by kind, without the ratio patternText adds; one kind alone is just its word
     const kinds = patternText(a).filter((s) => !/^\d+( : \d+)+$/.test(s))
     // without a kind's details in brackets (a window's width), which the page itself shows
@@ -204,9 +204,9 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     const layers = kinds.length > 1 ? tf('{} layers ({})', a.layers, kindsText) : tf('{} layers', a.layers)
     const kv = fmtBytes(kvBytes(a, a.context)), ctxLen = fmtTokens(a.context)
     const say = (layers: string) => a.moe
-      ? tf('{} ({}): {} parameters, {} active, {} experts; {}; KV cache {} at {} tokens.', a.name, a.released, fmtParams(a.params.total), fmtParams(a.params.active), a.moe.experts, layers, kv, ctxLen)
+      ? tf('{} ({}) has {} parameters, {} active per token, {} routed experts per MoE layer and {}. Estimated 16-bit cache at full context is {} for {} tokens.', a.name, a.released, fmtParams(a.params.total), fmtParams(a.params.active), a.moe.experts, layers, kv, ctxLen)
       // a dense model's sentence is short: it also names the attention, positions and MLP people search for
-      : tf('{} ({}): {} parameters, {}; {}, {}, {}; KV cache {} at {} tokens.', a.name, a.released, fmtParams(a.params.total), layers, attnWord(a), t(POS_WORD[a.pos.kind]), a.act, kv, ctxLen)
+      : tf('{} ({}) has {} parameters and {}. It uses {}, {} and {}. Estimated 16-bit cache at full context is {} for {} tokens.', a.name, a.released, fmtParams(a.params.total), layers, attnWord(a), t(POS_WORD[a.pos.kind]), a.act, kv, ctxLen)
     // past what search results show (about 160 characters, 90 in Chinese), the layers lose their kinds
     let desc = say(layers)
     if (desc.length > (lang === 'zh' ? 90 : 160)) desc = say(tf('{} layers', a.layers))
@@ -351,8 +351,8 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     const pub = (m: Model) => `${fmtParams(m.params.total)}${m.moe ? ` · ${fmtParams(m.params.active)} ${t('per token')}` : ''}`
     mk.formula = {
       segs: [...(two ? [[tf('{} of {} rows differ', differ, rows.length), C.ink], ['     ', C.mute]] as [string, RGB][] : []), ...each(ms, pub)],
-      note: two ? tf('Parameters counted from every tensor in the checkpoint (published: {} and {}). Active counts include the embeddings; authors differ on that.', published(ms[0]), published(ms[1]))
-        : tf('Parameters counted from every tensor in the checkpoint (published: {}). Active counts include the embeddings; authors differ on that.', published(ms[0])),
+      note: two ? tf('The chart counts language model weights, including embeddings. Published figures ({} and {}) can use different counting rules.', published(ms[0]), published(ms[1]))
+        : tf('The chart counts language model weights, including embeddings. The published figure ({}) can use a different counting rule.', published(ms[0])),
     }
   }
 
@@ -400,7 +400,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
         note: KIND_NOTE[kind],
       }
     } else {
-      mk.formula = { segs: each(ms, (m) => join(patternText(m))), note: 'How much of a column is filled is what the layer keeps per token: every token (full), a compressed latent, only a window, a window plus one entry per block (compressed), or a fixed state (outlined).' }
+      mk.formula = { segs: each(ms, (m) => join(patternText(m))), note: 'The fill pattern shows what each layer stores. Full and latent attention retain an entry per token. Windowed layers keep recent entries. An outline marks fixed-size state.' }
     }
   }
 
@@ -451,7 +451,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     })
     mk.formula = {
       segs: each(ms, (m) => `${fmtBytes(2 * growing(m))} ${t('per token')}`, C.ink),
-      note: 'In 16-bit, over the layers that keep every token: 2 × key/value heads × head size per layer, or the latent and its RoPE key. Sliding-window layers stop at their window; compressed layers add one entry per block of older tokens; linear layers keep a fixed state instead.',
+      note: 'Each 16-bit value takes two bytes. A full-attention layer stores one key and one value per KV head and token. A sliding window caps that total, and a recurrent layer keeps a fixed-size state.',
     }
   }
 
@@ -500,7 +500,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     })
     mk.formula = {
       segs: each(ms, (m) => join(mlpText(m))),
-      note: 'The lit experts change with each token; which ones a real router picks depends on the token’s vector. Here five tokens pass, with made-up choices.',
+      note: 'The five example tokens take illustrative routes. In the model, the router computes a new set of expert scores from each token’s hidden state.',
     }
   }
 
@@ -565,9 +565,9 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     const h = hover as { m: Model; r: number; part: number } | null
     if (h) {
       const [label, f] = PARTS[h.part], n = f(h.m)
-      mk.formula = { segs: [[h.m.name, HUE[h.r]], [`  ${t(partName(label, [h.m]))}  `, C.ink], [fmtParams(n), C.ink], [`  ·  ${(100 * n / h.m.params.total).toFixed(1)}%`, C.ink2]], note: 'Counted from the checkpoint’s tensors; buffers, quantization scales, vision encoders and multi-token-prediction layers are left out.' }
+      mk.formula = { segs: [[h.m.name, HUE[h.r]], [`  ${t(partName(label, [h.m]))}  `, C.ink], [fmtParams(n), C.ink], [`  ·  ${(100 * n / h.m.params.total).toFixed(1)}%`, C.ink2]], note: 'The count excludes buffers, quantization scales, vision encoders and extra layers for multi-token prediction.' }
     } else {
-      mk.formula = { segs: each(ms, (m) => `${fmtParams(m.params.total)} · ${fmtParams(m.params.active)} ${t('per token')}`), note: 'Per token counts every weight a token passes through, the embeddings included; published figures often leave the embeddings out.' }
+      mk.formula = { segs: each(ms, (m) => `${fmtParams(m.params.total)} · ${fmtParams(m.params.active)} ${t('per token')}`), note: 'The active count includes the whole embedding table by convention, even though a lookup reads just one row per token.' }
     }
   }
 
@@ -622,7 +622,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     ctx.strokeStyle = rgba(C.ink, 0.35 * a0); ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(xn, y0); ctx.lineTo(xn, y1); ctx.stroke(); ctx.setLineDash([])
     ms.forEach((m, r) => { if (n <= m.context) { ctx.fillStyle = rgba(HUE[r], a0); ctx.beginPath(); ctx.arc(xn, Y(kvBytes(m, n)), 3, 0, 7); ctx.fill() } })
     const at = (m: Model) => (n <= m.context ? fmtBytes(kvBytes(m, n)) : t('beyond its context'))
-    mk.formula = { segs: [[tf('{} tokens', fmtTokens(n)), C.ink], ['     ', C.mute], ...each(ms, at, C.ink)], note: 'One sequence. A server holds this for every sequence in its batch, on top of the weights.' }
+    mk.formula = { segs: [[tf('{} tokens', fmtTokens(n)), C.ink], ['     ', C.mute], ...each(ms, at, C.ink)], note: 'This estimate covers one sequence. Model weights and temporary workspaces use additional memory. Requests with a shared prefix may reuse cache blocks.' }
   }
 
   return { diff: sceneDiff, layers: sceneLayers, heads: sceneHeads, mlp: sceneMlp, params: sceneParams, kv: sceneKv }

@@ -27,8 +27,8 @@ const TW: M = Array.from({ length: 6 }, () => Array.from({ length: 8 }, () => +(
 const TA: M = Array.from({ length: 6 }, () => Array.from({ length: 2 }, () => +(rnd() * 1.4).toFixed(2)))
 const TB: M = Array.from({ length: 2 }, () => Array.from({ length: 8 }, () => +(rnd() * 1.4).toFixed(2)))
 const TD: M = TA.map((a) => TB[0].map((_, j) => +(a[0] * TB[0][j] + a[1] * TB[1][j]).toFixed(3)))
-const pct = (v: number) => (v === 0 ? '0%' : `${(v * 100).toFixed(v < 0.01 ? 2 : v < 0.1 ? 1 : 0)}%`)
-/** LLaMA 3 8B with rank-16 adapters on W_q, W_k, W_v and W_o of all 32 layers. */
+const pct = (v: number) => (v === 0 ? '0%' : `${(v * 100).toFixed(v < 0.01 || (v > 0.99 && v < 1) ? 2 : v < 0.1 ? 1 : 0)}%`)
+/** Llama 3 8B with rank-16 adapters on W_q, W_k, W_v and W_o of all 32 layers. */
 const LLAMA_LORA = 32 * 16 * (4096 + 4096 + (4096 + 1024) * 2 + 4096 + 4096), LLAMA = 8.03e9
 
 const COMPARE: Record<string, [string, string]> = {
@@ -40,11 +40,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  idea: [`Fine-tuning changes a weight matrix by some ΔW. LoRA keeps W frozen and learns ΔW as a product A · B of two thin matrices, with r columns between them. B starts at zero, so training starts from the unchanged model.`, `W′ = W + A · B · rank r`],
-  count: [`Here: rank ${R} on the attention input matrix of each of GPT-2’s 12 blocks, ${Lo.run.trainable.toLocaleString('en-US')} trainable weights, ${pct(Lo.run.trainable / Lo.full.trainable)} of the model. Only those need gradients and optimizer state.`, `${Lo.run.trainable.toLocaleString('en-US')} of ${(Lo.full.trainable / 1e6).toFixed(0)}M weights`],
-  train: [`Two training sentences end with “on the moon”. Both methods bring loss close to zero, though LoRA takes more steps. Even on an unseen sentence, the probability of “${Lo.eval} … moon” rises from ${pct(Lo.run.before.eval)} to ${pct(Lo.run.after.eval)}.`, `loss ${Lo.run.curve[0].toFixed(2)} → ${Lo.run.curve[Lo.steps].toFixed(2)} (LoRA) · ${Lo.full.curve[Lo.steps].toFixed(2)} (full)`],
-  rank: [`LoRA bets that the change a fine-tune needs is low-rank. For this narrow task it is: rank 4 holds ${pct(Lo.full.rank.captured[2])} of the full fine-tune’s change to one matrix. Qwen3’s broad post-training is not: rank 16 holds only ${pct(QD.mats[0].delta.captured[4])} of its change to a query matrix.`, 'narrow tasks: low rank · broad training: not'],
-  merge: [`After training, A · B can be added into W once, so the model runs exactly as fast as before. Or the adapters stay separate: one frozen base can serve many small adapters, one per customer or task, swapped per request.`, 'W′ = W + A·B, or many A·B on one W'],
+  idea: ['LoRA freezes W and represents the update as A · B. With inner dimension r, the update has rank at most r. In this example B starts at zero, so the initial model output stays the same.', 'W′ = W + A · B, rank(A · B) ≤ r'],
+  count: [`This run adds adapters of rank ${R} to the combined query, key and value projection in each of GPT-2’s 12 blocks. That leaves ${Lo.run.trainable.toLocaleString('en-US')} trainable parameters, or ${pct(Lo.run.trainable / Lo.full.trainable)} of the model.`, `${Lo.run.trainable.toLocaleString('en-US')} of ${(Lo.full.trainable / 1e6).toFixed(0)}M weights`],
+  train: [`Both training sentences end with “on the moon”. LoRA and full fine-tuning both reach low training loss. For the new prompt “${Lo.eval}”, LoRA raises the probability of the next token “ moon” from ${pct(Lo.run.before.eval)} to ${pct(Lo.run.after.eval)}.`, `loss ${Lo.run.curve[0].toFixed(2)} → ${Lo.run.curve[Lo.steps].toFixed(2)} (LoRA) · ${Lo.full.curve[Lo.steps].toFixed(2)} (full)`],
+  rank: [`For one GPT-2 matrix, an approximation of rank 4 captures ${pct(Lo.full.rank.captured[2])} of the squared Frobenius norm of the full fine-tuning update. For a Qwen3 query matrix after post-training, rank 16 captures ${pct(QD.mats[0].delta.captured[4])}. These are different tasks and models.`, 'Share of squared update norm retained'],
+  merge: ['Merge A · B into W once to avoid an extra matrix product at inference. Keeping the adapters separate lets requests for different tasks share a frozen base model.', 'W′ = W + A·B, or many A·B on one W'],
 }
 
 export function mountLora(root: HTMLElement, nav: Nav): () => void {
@@ -86,7 +86,7 @@ function scenes({ stage, mk, k }: Env) {
     mk.drawMat({ r: rD, vals: TD, kind: 'score', alpha: fin, name: 'A · B = ΔW', shape: '6 × 8, rank 2', label: 'bottom', reveal: g.rev })
     mk.hit('d', rD, 6, 8)
     const fs = mk.resolve({ d: { g, K: 2 } })
-    if (fs) mk.gemmOverlay({ A: rA, Av: TA, B: rB, Bv: TB, C: rD, f: fs, names: ['ΔW', 'A', 'B'], note: 'Each cell of ΔW is a sum of just r products. Every row of ΔW is a mix of the same r rows of B: that is what rank r means.' })
+    if (fs) mk.gemmOverlay({ A: rA, Av: TA, B: rB, Bv: TB, C: rD, f: fs, names: ['ΔW', 'A', 'B'], note: 'Each row of A · B is a linear combination of the r rows of B. The product can therefore have at most r linearly independent rows.' })
     else mk.formula = { segs: [['ΔW = A · B', C.ink], ['   ', C.mute], ['d·r + r·k numbers instead of d·k', C.ink2]], note: 'Sample dimensions. In the GPT-2 run below, W is 768 × 2,304 and r = 4, giving 12,288 trainable parameters per matrix instead of 1,769,472.' }
     caption('toy numbers', rW.x, rW.y - 20, fin, C.mute, 'left')
   }
@@ -94,7 +94,7 @@ function scenes({ stage, mk, k }: Env) {
   /* ---------- 2: how few ---------- */
   function sceneCount(p: number) {
     const { W } = stage, x0 = pad + 250, y0 = top + 60, bw = W - pad - x0 - 170
-    const rows: [string, string, number, number][] = [['GPT-2 small', `here: r = ${R} on W_qkv`, Lo.run.trainable, Lo.full.trainable], ['LLaMA 3 8B', 'r = 16 on W_q, W_k, W_v, W_o', LLAMA_LORA, LLAMA]]
+    const rows: [string, string, number, number][] = [['GPT-2 small', `here: r = ${R} on W_qkv`, Lo.run.trainable, Lo.full.trainable], ['Llama 3 8B', 'r = 16 on W_q, W_k, W_v, W_o', LLAMA_LORA, LLAMA]]
     rows.forEach(([name, sub, t, total], i) => {
       const a = eout(clamp((p - 0.05 - i * 0.3) / 0.15)), y = y0 + i * 110
       ctx.font = F.mono(12, 600); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, a); ctx.fillText(name, x0 - 16, y + 8)
@@ -104,8 +104,8 @@ function scenes({ stage, mk, k }: Env) {
       ctx.font = F.mono(11); ctx.textAlign = 'left'; ctx.fillStyle = rgba(C.ink, a); ctx.fillText(`${(t / 1e6).toFixed(2)}M trainable · ${pct(t / total)}`, x0 + bw + 10, y + 8)
     })
     const ma = eout(clamp((p - 0.65) / 0.12))
-    caption(`optimizer state for LLaMA 3 8B: about ${Math.round((LLAMA_LORA * 8) / 1e6)} MB for the adapters, against about ${Math.round((LLAMA * 8) / 1e9)} GB for every weight`, pad, y0 + 250, ma, C.ink2, 'left')
-    mk.formula = { segs: [['per matrix', C.ink2], ['  r (d + k)', C.ink], ['  vs  ', C.mute], ['d k', C.ink2]], note: 'The frozen weights still need memory and a forward and backward pass, but no gradients and no Adam state; that is where most of the saving comes from.' }
+    caption(`optimizer state for Llama 3 8B: about ${Math.round((LLAMA_LORA * 8) / 1e6)} MB for the adapters, against about ${Math.round((LLAMA * 8) / 1e9)} GB for every weight`, pad, y0 + 250, ma, C.ink2, 'left')
+    mk.formula = { segs: [['per matrix', C.ink2], ['  r (d + k)', C.ink], ['  vs  ', C.mute], ['d k', C.ink2]], note: 'Frozen weights still take memory and participate in computation. Training the adapters alone saves space for parameter gradients and optimizer state.' }
   }
 
   /* ---------- 3: the real run ---------- */
@@ -134,14 +134,14 @@ function scenes({ stage, mk, k }: Env) {
       ctx.font = F.mono(11); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink2, ta); ctx.fillText(t, xa, y0 + 96 + i * 42)
       ctx.fillStyle = rgba(C.ink, ta); ctx.fillText(`${pct(b)} → ${pct(af)}`, xa, y0 + 114 + i * 42)
     })
-    mk.formula = { segs: [['learning rate', C.ink2], [` LoRA ${Lo.lr.lora}`, C.ink], ['  ·  ', C.mute], [`full ${Lo.lr.full}`, C.ink]], note: 'Two sentences are far too few for a real fine-tune; the unseen sentence shows why: the model now puts the moon under everything. Real fine-tunes use thousands of examples and watch a held-out set.' }
+    mk.formula = { segs: [['learning rate', C.ink2], [` LoRA ${Lo.lr.lora}`, C.ink], ['  ·  ', C.mute], [`full ${Lo.lr.full}`, C.ink]], note: 'Both examples end the same way. The model also assigns a high probability to “ moon” on a new prompt. Test on varied prompts to check whether it learned more than that ending.' }
   }
 
   /* ---------- 4: how low-rank is a real change ---------- */
   function sceneRank(p: number) {
     const { H } = stage, x0 = pad + 60, x1 = pad + 560, y0 = top + 40, y1 = H - 90
     const ranks = [1, 2, 4, 8, 16, 32], X = (r: number) => lerp(x0, x1, Math.log2(r) / 5), Y = (v: number) => lerp(y1, y0, v)
-    title('share of the change held by the top r directions', x0, y0 - 16, 1)
+    title('Fraction of squared norm in the top r singular values', x0, y0 - 16, 1)
     ctx.strokeStyle = rgba(C.faint, 1); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke()
     ctx.font = F.mono(10.5); ctx.fillStyle = rgba(C.mute, 1); ctx.textAlign = 'center'; ctx.textBaseline = 'top'
     ranks.forEach((r) => ctx.fillText(String(r), X(r), y1 + 6))
@@ -158,7 +158,7 @@ function scenes({ stage, mk, k }: Env) {
     const q = QD.mats[0], qr = QD.ranks.filter((r) => r <= 32)
     curve(q.delta.captured.slice(0, qr.length), qr, C.tok[0], `Qwen3-1.7B minus its base: layer ${QD.layer + 1} W_q`, eout(clamp((p - 0.35) / 0.2)), 1)
     curve(q.weight.captured.slice(0, qr.length), qr, C.ink2, 'and the base weight W_q itself', eout(clamp((p - 0.6) / 0.2)), 2)
-    mk.formula = { segs: [['captured(r)', C.ink], [' = ', C.mute], ['Σ top-r σᵢ² / ‖ΔW‖²', C.ink2]], note: `Singular values by randomized SVD. Qwen’s post-training changed its weights by about ${pct(q.relChange)} of their size, in every direction at once: as full-rank as the weights themselves.` }
+    mk.formula = { segs: [['captured(r)', C.ink], [' = ', C.mute], ['Σ top-r σᵢ² / ‖ΔW‖²_F', C.ink2]], note: `The curves use randomized SVD. For this Qwen3 matrix, the update norm is about ${pct(q.relChange)} of the original weight norm. The curve shows how that change is distributed across singular directions.` }
   }
 
   /* ---------- 5: serving ---------- */

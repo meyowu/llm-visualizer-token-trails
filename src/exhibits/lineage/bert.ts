@@ -56,11 +56,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['BERT-base has exactly GPT-2 small’s shape: 12 layers, 768 wide, 12 heads. What differs is the direction: there is no causal mask, so every token sees the whole sentence, and it is trained to fill in hidden words instead of predicting the next one. Like the 2017 Transformer, it normalises after each residual add.', '12 × 768 · 110M · encoder-only'],
-  masks: ['GPT-2’s strongest previous-token head can only look backwards, whereas BERT’s layer 3 head 1 is its mirror image: nearly all of its attention lands on the next token, a connection a causal mask forbids. Hover any cell.', 'causal triangle · full square'],
-  inputs: ['BERT reads one or two sentences at a time: [CLS] first and [SEP] after each sentence. Each input vector is the sum of a WordPiece token embedding, a segment embedding (sentence A or B) and a learned position embedding. WordPiece splits rare words: mailman → mail ##man.', 'token + segment + position'],
-  mlm: ['During pretraining, 15% of tokens are masked and BERT predicts them using context from both sides (masked language modelling). Compare BERT-base’s bidirectional predictions with GPT-2’s left-only guesses using the arrows below.', 'predict [MASK] from both sides'],
-  use: ['BERT is built to read, not to write: with no left-to-right order it has no natural way to generate text. Instead a small classifier is trained on top, on the final [CLS] vector for a label per sentence (such as sentiment) or on each token’s vector for tagging.', 'label = softmax(h_CLS · W)'],
+  blocks: ['BERT-base and GPT-2 small both have 12 layers, a hidden size of 768 and 12 attention heads. BERT can use context on both sides and applies LayerNorm after each residual addition.', '12 × 768 · 110M · encoder-only'],
+  masks: ['In this example, head 1 of BERT’s third layer puts most of its weight on the next token. GPT-2’s causal mask rules out that connection. Hover over a cell to compare the weights.', 'causal triangle · full square'],
+  inputs: ['BERT places [CLS] first and [SEP] after each segment. Each input vector sums a WordPiece embedding, a segment embedding and a learned position embedding. Here mailman splits into mail and ##man.', 'token + segment + position'],
+  mlm: ['BERT selects 15% of input tokens as prediction targets during pretraining. Most selected tokens become [MASK]. Try another sentence to compare BERT’s prediction with the one GPT-2 makes from the left context alone.', 'predict [MASK] from both sides'],
+  use: ['For sentence classification, a classifier can read the final [CLS] representation. For tagging, it reads each token’s representation and predicts a label at each position.', 'label = softmax(h_CLS · W)'],
 }
 
 export function mountBert(root: HTMLElement, nav: Nav): () => void {
@@ -82,13 +82,13 @@ export function mountBert(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'BERT compared with GPT-2: the same size, but no causal mask, so every token sees the whole sentence; it is trained to fill in masked words from both sides and used to classify text through its [CLS] vector.',
+    aria: 'BERT uses context on both sides of a masked position. The diagrams show WordPiece inputs, attention weights, masked-token predictions and a classifier that reads the [CLS] vector.',
     phases: PHASES, learn: 'bert', tokens: SEQ, compare: COMPARE, caps: CAPS,
     still: ['mlm', 10],
     hints: {
       blocks: 'Click a dark label on the drawing to jump to that part.',
       masks: 'Hover a cell of either map to read its weight; click or tap to pin it.',
-      mlm: 'Switch sentences with the arrows below.',
+      mlm: 'Use the arrows in Parameters to switch sentences.',
       use: 'Hover a score to see how it is computed; click or tap to pin it.',
     },
     scenes,
