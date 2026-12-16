@@ -1,7 +1,7 @@
 {
   "name": "token-trails",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Interactive, animated visualizations of AI concepts, starting with the Transformer.",
   "license": "MIT",
   "author": "Zhehao Wu <zhehao075@gmail.com>",
