@@ -110,10 +110,10 @@ export function mountStart(root: HTMLElement, nav: Nav): () => void {
   if (last && pageName(last.route) && last.route !== 'start') {
     const a = document.createElement('a')
     a.className = 'st-go st-resume'
-    a.href = routeHref(last.route, `phase=${last.phase}`)
+    a.href = routeHref(last.route, last.qs)
     const page = pageName(last.route) ?? last.route.split('/').pop()
     a.textContent = `${t('Resume')}: ${t(page ?? '')} ›`
-    a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav(`${last.route}?phase=${last.phase}`) } })
+    a.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav(`${last.route}?${last.qs}`) } })
     q('.st-go').after(a)
   }
   return () => {}

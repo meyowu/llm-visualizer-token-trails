@@ -4,7 +4,7 @@ import { t as tr } from './i18n'
 import { readAddress, setParams } from './link'
 import { markSeen } from './progress'
 import { pref } from './prefs'
-import { clamp } from './util'
+import { clamp, reducedMotion } from './util'
 
 export interface Phase {
   id: string
@@ -82,7 +82,7 @@ export class Player {
   recap: string[] = []
   /** Slot for exhibit-specific controls (head switcher, temperature…). */
   readonly meta: HTMLElement
-  private byId: Record<string, TimedPhase> = {}
+  private byId: Record<string, TimedPhase> = Object.create(null)
   private segs: { el: HTMLButtonElement; fill: HTMLElement }[] = []
   private steps: HTMLDetailsElement
   private shown = -1
@@ -218,6 +218,7 @@ export class Player {
     controls.closest('.view')?.addEventListener('tt-restart', () => { this.card.hidden = true; this.seek(0); this.setPlaying(true) })
 
     const onKey = (e: KeyboardEvent) => {
+      if (!this.btn.isConnected || this.btn.closest('[inert]')) return
       const tag = (e.target as HTMLElement).tagName
       if (e.defaultPrevented || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
       if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'SUMMARY' && tag !== 'A') { e.preventDefault(); this.setPlaying(!this.playing) }
@@ -249,6 +250,8 @@ export class Player {
   }
 
   setPlaying(v: boolean) {
+    // Choosing Play while a question is open has the same effect as Skip.
+    if (v) this.card.hidden = true
     if (v && this.held) {
       const ci = this.curIndex()
       this.t = ci === this.phases.length - 1 ? this.total : this.phases[ci + 1].start + 0.001
@@ -273,6 +276,7 @@ export class Player {
    * Play would jump past the step just chosen.
    */
   seek(t: number) {
+    this.card.hidden = true
     this.setHeld(false)
     this.t = t
   }
@@ -285,7 +289,6 @@ export class Player {
 
   /** Jump to the next step, or back to the start of this one (the previous one when already there), and play it. */
   step(dir: number) {
-    this.setHeld(false)
     this.seekPhase(dir)
     const q = dir > 0 && this.pending(this.cur().id)
     if (q) { this.setPlaying(false); this.ask(q); return }
@@ -298,21 +301,19 @@ export class Player {
   }
 
   seekPhase(dir: number) {
-    this.setHeld(false)
     const ci = this.curIndex()
-    if (dir > 0) this.t = ci === this.phases.length - 1 ? this.total : this.phases[ci + 1].start + 0.001
-    else this.t = this.t - this.phases[ci].start > 0.4 ? this.phases[ci].start + 0.001 : this.phases[Math.max(0, ci - 1)].start + 0.001
+    if (dir > 0) this.seek(ci === this.phases.length - 1 ? this.total : this.phases[ci + 1].start + 0.001)
+    else this.seek(this.t - this.phases[ci].start > 0.4 ? this.phases[ci].start + 0.001 : this.phases[Math.max(0, ci - 1)].start + 0.001)
   }
 
   private seekFromX(cx: number) {
-    this.setHeld(false)
     const rects = this.segs.map((s) => s.el.getBoundingClientRect())
-    if (cx <= rects[0].left) { this.t = 0; return }
+    if (cx <= rects[0].left) { this.seek(0); return }
     for (let i = 0; i < this.phases.length; i++) {
       const r = rects[i]
       const nextL = i < this.phases.length - 1 ? rects[i + 1].left : Infinity
       if (cx < nextL) {
-        this.t = Math.min(this.total - 0.001, this.phases[i].start + clamp((cx - r.left) / r.width) * this.phases[i].dur)
+        this.seek(Math.min(this.total - 0.001, this.phases[i].start + clamp((cx - r.left) / r.width) * this.phases[i].dur))
         return
       }
     }
@@ -339,6 +340,12 @@ export class Player {
     }
   }
 
+  /** A different model or diff can change both the captions and the resume link at the same step. */
+  refreshSteps() {
+    this.shown = -1
+    this.updateUI()
+  }
+
   updateUI() {
     const ci = this.curIndex()
     // the recap shows once the last step has played to its end
@@ -362,10 +369,10 @@ export class Player {
     }
   }
 
-  /** Keep the address pointing at the current step (omit ?phase= on the opening step so the canonical URL stays clean). */
+  /** Reduced motion can open on a later still, so the first step needs an explicit phase there. */
   private linkPhase(ci: number, id: string) {
     if (!this.btn.isConnected || this.btn.closest('.leaving') || readAddress().route !== this.route) return
-    setParams({ phase: ci === 0 ? null : id }, this.route)
+    setParams({ phase: ci === 0 && !reducedMotion() ? null : id }, this.route)
     markSeen(this.route, id, this.phases.map((p) => p.id))
   }
 

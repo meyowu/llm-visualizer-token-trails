@@ -225,7 +225,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     frame.setTitle(c.A().name); frame.setSpecs(c.specs()); c.captions()
     // the list leaves out the model on the page, so it is rebuilt when that changes
     pick?.remove()
-    select(player.meta, 'Diff with', options(), c.sel.b, (v) => { c.sel.b = v; refresh(); poke() })
+    select(player.meta, 'Diff with', options(), c.sel.b, (v) => { c.sel.b = v; refresh(); player.refreshSteps(); poke() })
     pick = player.meta.querySelector<HTMLElement>('.pick')
     const lab = pick?.querySelector<HTMLElement>('span')
     if (lab) lab.style.color = c.sel.b ? `rgb(${HUE[1].join(',')})` : ''
@@ -268,7 +268,7 @@ function scenes({ stage, ctx, mk, k, frame, player }: Env, c: Ctl) {
     const q = new URLSearchParams((e as CustomEvent<string>).detail ?? ''), b = q.get('b')
     const a = q.get('a') && modelById(q.get('a')!).id === q.get('a') ? q.get('a')! : DEFAULT_MODEL
     c.sel.a = a; c.sel.b = b && b !== a && modelById(b).id === b ? b : ''
-    refresh(); poke()
+    refresh(); player.refreshSteps(); poke()
   })
 
   let mouse: [number, number] | null = null

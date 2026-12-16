@@ -3,7 +3,8 @@ import { raw } from '../../core/i18n'
 import { TERMS } from '../../core/glossary'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout, lerp } from '../../core/util'
-import { Gpt2Bpe, byteSymbols, pretokenize } from '../../lib/gpt2/bpe'
+import { loadTokenizer, MERGE_ERROR } from '../merges'
+import { byteSymbols, pretokenize } from '../../lib/gpt2/bpe'
 import { mountExhibit, words, type Env } from '../kit'
 import type { Nav } from '../registry'
 
@@ -64,11 +65,6 @@ function segment(text: string, n: number) {
 }
 const show = (s: string) => s.replace(/\u0000/, ' + ')
 
-let gpt2: Gpt2Bpe | null = null
-let loading: Promise<void> | null = null
-// a failed fetch is tried again on the next visit
-const loadGpt2 = () => (loading ??= import('../../lib/gpt2/merges.txt?raw').then((m) => { gpt2 = new Gpt2Bpe(m.default) }, (err) => { loading = null; throw err }))
-
 const COMPARE: Record<string, [string, string]> = {
   bytes: ['text to bytes, in the tokenizer', 'anatomy/tokenizer?phase=bytes'],
   count: ['the pre-split into words', 'anatomy/tokenizer?phase=split'],
@@ -86,7 +82,6 @@ const CAPS: Record<string, [string, string]> = {
 }
 
 export function mountBpeTrain(root: HTMLElement, nav: Nav): () => void {
-  loadGpt2()
   return mountExhibit(root, nav, {
     frame: {
       legend: ['tokens'],
@@ -109,6 +104,7 @@ export function mountBpeTrain(root: HTMLElement, nav: Nav): () => void {
 }
 
 function scenes({ stage, mk, k }: Env) {
+  const tokenizer = loadTokenizer(stage.signal)
   const { title, caption } = k
   const pad = 36, top = 56
   /** A segmentation as chips; returns the x after the last. */
@@ -206,12 +202,13 @@ function scenes({ stage, mk, k }: Env) {
       })
     }
     list(TR.merges.map((m) => [m.a, m.b] as [string, string]), pad, 'ours · this site’s glossary', 1)
+    const gpt2 = tokenizer.bpe
     if (gpt2) {
       list(gpt2.merges as [string, string][], pad + colW + 60, 'GPT-2 · 40 GB of web text', 1)
       const sa = eout(clamp((p - 0.6) / 0.12))
-      const g = gpt2.encode(' tokenizer').map((id) => gpt2!.symbolOf(id)), o = segment(' tokenizer', TR.merges.length)
+      const g = gpt2.encode(' tokenizer').map((id) => gpt2.symbolOf(id)), o = segment(' tokenizer', TR.merges.length)
       caption(`“ tokenizer”: ours ${o.join(' · ')}   GPT-2 ${g.join(' · ')}`, pad, y0 + 12 * 27 + 26, sa, C.ink2, 'left')
-    } else caption('loading GPT-2’s merges.txt …', pad + colW + 60, y0 + 12, 1, C.mute, 'left')
+    } else caption(tokenizer.failed ? MERGE_ERROR : 'loading GPT-2’s merges.txt …', pad + colW + 60, y0 + 12, 1, C.mute, 'left')
     mk.formula = { segs: [['GPT-2', C.ink2], ['  50,000 merges · ', C.mute], ['vocabulary 256 + 50,000 + <|endoftext|> = 50,257', C.ink]], note: 'The merge list is the tokenizer. Tokenizing new text replays it in rank order within each word, which is what the Tokenizer page animates.' }
   }
 

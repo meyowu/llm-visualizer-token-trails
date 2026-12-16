@@ -16,7 +16,7 @@ import { ALIASES, CATEGORIES, DEFAULT_MODEL, DEFAULT_ROUTE, FOUNDATIONS, GLOSSAR
 // a Chinese reader's text arrives before anything is drawn. If it cannot be fetched (a deploy renamed its chunk, or the
 // network failed), reload once for the new names as go() does for a page's code, then carry on in English
 try { await loadLang(lang) } catch (err) {
-  if (reloadOnce()) await new Promise(() => {}) // reloading: go no further, or a page would mount and clear the reload flag
+  if (reloadOnce()) await new Promise(() => {}) // wait for the new document without mounting this one
   console.error(err)
   fallBackToEnglish()
 }
@@ -86,12 +86,19 @@ function applyStatic() {
   syncLangLink(current?.route ?? readAddress().route)
 }
 applyStatic()
-langBtn.addEventListener('click', (e) => {
-  if (!plainClick(e)) return
+// Home and the rail share the same chunk, including its recovery path.
+let switching = false
+document.addEventListener('click', (e) => {
+  if (!plainClick(e) || !(e.target as Element).closest?.('.lang-btn, .home-lang')) return
   e.preventDefault()
+  if (switching) return
   if (lang === 'zh') { setLang('en'); return }
   // the Chinese chunk may be gone after a deploy (a later click fetches it again): reload once, into Chinese, for the new one
-  loadLang('zh').then(() => setLang('zh'), (err) => { pref.set('lang', 'zh'); if (!reloadOnce()) console.error(err) })
+  switching = true
+  loadLang('zh').then(() => setLang('zh'), (err) => {
+    pref.set('lang', 'zh')
+    if (!reloadOnce()) console.error(err)
+  }).finally(() => { switching = false })
 })
 onLang(() => {
   // the address follows the language: /zh/… for Chinese
@@ -407,7 +414,7 @@ function parse(): string {
   }
   if (!h) h = DEFAULT_ROUTE
   // an address that names no page: the start of the tour, with a word that the page asked for does not exist
-  if (!ROUTES[h]) { missed = h; h = 'start'; qs = ''; fix = true }
+  if (!Object.hasOwn(ROUTES, h)) { missed = h; h = 'start'; qs = ''; fix = true }
   if (fix) try { history.replaceState(null, '', routeHref(h, qs)) } catch { /* sandboxed frames may refuse */ }
   return h + (qs ? '?' + qs : '')
 }
@@ -444,17 +451,21 @@ let lastRoute: string | null = null, pendingPush = false
 /** Open a route, e.g. 'anatomy/unembed' or 'anatomy/unembed?phase=sample' to start at a phase. */
 async function go(target: string, origin?: { x: number; y: number }, push = true) {
   const [route, qs] = target.split('?')
+  if (!Object.hasOwn(ROUTES, route)) return
   const load = ROUTES[route]
-  if (!load) return
-  if (current?.route === route) {
-    // a page still loading is dropped for this one. Its pushed entry goes too (Back lands here and starts it over);
-    // after a Back / Forward to it, this page takes its address back
+  // A rail click restarts the page. Back/Forward already moved the history cursor:
+  // mount from that entry's full query even when both entries share a route.
+  if (push && current?.route === route) {
     ++navTicket
-    if (pendingPush) { pendingPush = false; try { history.back(); return } catch { /* fall through */ } }
+    if (pendingPush) {
+      pendingPush = false
+      // A bare link cancels the departure. A model link needs its own entry in that slot.
+      if (!qs) try { history.back(); return } catch { /* fall through */ }
+    }
     const at = readAddress()
     if ((at.route || 'home') !== route) try { history.replaceState(history.state, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
     // another model from the rail is a page of its own (/models/<id>/): its own history entry, so Back returns to the last
-    else if (push && qs && new URLSearchParams(qs).get('a') !== new URLSearchParams(at.qs).get('a')) try { history.pushState({ prev: route }, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
+    else if (qs && new URLSearchParams(qs).get('a') !== new URLSearchParams(at.qs).get('a')) try { history.pushState({ prev: route }, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
     // the page starts over; a query is the state to start in (a rail link to one of the page's views)
     current.root.dispatchEvent(new CustomEvent('tt-restart', { detail: qs ?? '' }))
     // the rail marks the view now on screen; on a phone the drawer closes, as for any other page
@@ -464,14 +475,20 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   if (push) {
     // "← Forward pass" and the like: if that is where we came from, go back instead of stacking history
     if (!qs && history.state?.prev === route) { try { history.back(); return } catch { /* fall through */ } }
-    try { history.pushState({ prev: current?.route ?? null }, '', routeHref(route, qs)) } catch { /* sandboxed frames may refuse */ }
-  }
+    // Only the most recent in-flight page can mount. Keep one provisional history entry
+    // so cancelling or going Back always returns to the last page that actually opened.
+    try {
+      if (pendingPush) history.replaceState(history.state, '', routeHref(route, qs))
+      else history.pushState({ prev: current?.route ?? null }, '', routeHref(route, qs))
+      pendingPush = true
+    } catch { /* sandboxed frames may refuse */ }
+  } else pendingPush = false
   // each page is its own chunk: wait for its code; a newer navigation that starts meanwhile wins
   const ticket = ++navTicket
-  pendingPush = push
   let mount: Mount | null = null
   let loadErr: unknown = null
   try { mount = await load() } catch (err) {
+    if (ticket !== navTicket) return
     // after a deploy the old chunk names are gone: reload once for the new ones
     if (reloadOnce()) return
     loadErr = err
@@ -481,6 +498,11 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
   // the step to open on, and the page before
   openAtPhase(new URLSearchParams(qs ?? '').get('phase'), lastRoute)
   harvest.route = route
+  // Retire a reused route before its replacement reads or writes the same address.
+  if (current?.route === route) {
+    current.destroy(); current.root.remove()
+    current = null
+  }
   const old = current
   const root = document.createElement('div')
   root.className = 'view'
@@ -491,7 +513,6 @@ async function go(target: string, origin?: { x: number; y: number }, push = true
     if (!mount) throw loadErr ?? new Error(`no code for ${route}`)
     destroy = mount(root, go)
     lastRoute = route
-    try { sessionStorage.removeItem('tt-reloaded') } catch { /* storage may be blocked */ }
   } catch (err) {
     // a page that fails to start says so instead of leaving a blank screen
     console.error(err)
@@ -567,7 +588,8 @@ function remount() {
 
 /**
  * Reload the page when a page's code fails to load, as after a deploy renamed the chunks: once a minute at most, so a
- * page that fails for another reason shows its error instead of reloading for ever.
+ * page that fails for another reason shows its error instead of reloading for ever. Even a successful
+ * mount can follow a failed language import, so let the timestamp expire on its own.
  */
 function reloadOnce(): boolean {
   try {

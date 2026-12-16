@@ -27,16 +27,24 @@ async function get(url: string, headers: Record<string, string> = {}): Promise<R
   }
 }
 
+/** An interrupted write can leave invalid JSON. Only a miss or a parse error warrants a refetch. */
+function cached<T>(path: string): T | undefined {
+  if (!existsSync(path)) return undefined
+  try { return JSON.parse(readFileSync(path, 'utf8')) }
+  catch (e) { if (e instanceof SyntaxError) return undefined; throw e }
+}
+
 /** A JSON file from the repo, cached; null when the repo has no such file. */
 export async function repoJson<T>(repo: string, file: string): Promise<T | null> {
   const path = `${dirOf(repo)}/${file.replace(/\//g, '__')}`
-  if (existsSync(path)) { const s = readFileSync(path, 'utf8'); return s === 'null' ? null : JSON.parse(s) }
+  const hit = cached<T | null>(path)
+  if (hit !== undefined) return hit
   const r = await get(`${HUB}/${repo}/resolve/main/${file}`)
   if (r.status === 404) { writeFileSync(path, 'null'); return null }
   if (!r.ok) throw new Error(`${repo}/${file}: HTTP ${r.status}`)
-  const text = await r.text()
+  const text = await r.text(), data = JSON.parse(text)
   writeFileSync(path, text)
-  return JSON.parse(text)
+  return data
 }
 
 async function range(url: string, a: number, b: number): Promise<Buffer> {
@@ -48,7 +56,8 @@ async function range(url: string, a: number, b: number): Promise<Buffer> {
 /** The tensors of one safetensors file: its header only, read with two range requests. */
 async function header(repo: string, file: string): Promise<Layout> {
   const path = `${dirOf(repo)}/${file.replace(/\//g, '__')}.header.json`
-  if (existsSync(path)) return JSON.parse(readFileSync(path, 'utf8'))
+  const hit = cached<Layout>(path)
+  if (hit !== undefined) return hit
   const url = `${HUB}/${repo}/resolve/main/${file}`
   const n = Number((await range(url, 0, 7)).readBigUInt64LE(0))
   const h = JSON.parse((await range(url, 8, 8 + n - 1)).toString('utf8'))
@@ -75,7 +84,8 @@ export async function layout(repo: string): Promise<Layout> {
 /** The Hub's own count of the checkpoint's parameters, by dtype (includes any quantization scales). */
 export async function hubCount(repo: string): Promise<number | null> {
   const path = `${dirOf(repo)}/hub-count.json`
-  if (existsSync(path)) return JSON.parse(readFileSync(path, 'utf8'))
+  const hit = cached<number | null>(path)
+  if (hit !== undefined) return hit
   const r = await get(`${HUB}/api/models/${repo}?expand[]=safetensors`)
   const j = r.ok ? ((await r.json()) as { safetensors?: { total?: number } }) : {}
   const n = j.safetensors?.total ?? null

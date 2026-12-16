@@ -32,7 +32,8 @@ export function step(st: St, c: string): St | null {
     if (g.k === 'str') {
       if (n === 0) return c === '"' ? { i, n: 1, buf: '' } : null
       if (c === '"') return buf.length ? { i: i + 1, n: 0, buf: '' } : null
-      if (c === '\\' || c < ' ' || buf.length >= MAX_STR) return null
+      // n includes the opening quote. feed iterates code points, while buf.length counts UTF-16 units.
+      if (c === '\\' || c < ' ' || n - 1 >= MAX_STR) return null
       return { i, n: n + 1, buf: buf + c }
     }
     if (g.k === 'int') {

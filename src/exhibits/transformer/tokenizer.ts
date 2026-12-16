@@ -6,7 +6,8 @@ import { pref } from '../../core/prefs'
 import { Stage, poke, runLoop } from '../../core/stage'
 import { C, mixc, rgba, type RGB } from '../../core/theme'
 import { clamp, eio, eout, lerp, reducedMotion } from '../../core/util'
-import { Gpt2Bpe, PRETOKENIZE_SOURCE, symbolBytes, type PieceTrace } from '../../lib/gpt2/bpe'
+import { loadTokenizer, MERGE_ERROR } from '../merges'
+import { PRETOKENIZE_SOURCE, symbolBytes, type PieceTrace } from '../../lib/gpt2/bpe'
 import { teach } from '../learn'
 import type { Nav } from '../registry'
 
@@ -33,10 +34,6 @@ const hex2 = (b: number) => b.toString(16).toUpperCase().padStart(2, '0')
 /** One merge that fires: in piece `piece`, at its `step`-th merge. */
 interface Fired { piece: number; step: number }
 
-let merges: Promise<Gpt2Bpe> | null = null
-/** GPT-2's merges.txt (456 KB) is loaded on first use of this page; a failed fetch is tried again on the next visit. */
-const loadBpe = () => (merges ??= import('../../lib/gpt2/merges.txt?raw').then((m) => new Gpt2Bpe(m.default), (err) => { merges = null; throw err }))
-
 export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
   const reduced = reducedMotion()
   const frame = createFrame(root, {
@@ -61,11 +58,12 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
   const specText = root.querySelector('.specs div:last-child dd') as HTMLElement
 
   /* ---------- text and its trace ---------- */
-  let bpe: Gpt2Bpe | null = null
+  const tokenizer = loadTokenizer(stage.signal, retrace)
   let text = pref.get('tokenizer-text') ?? EXAMPLES[0]
   let pieces: PieceTrace[] = [], fired: Fired[] = [], tokIndex: number[][] = [], ids: number[] = [], nTok = 0
   let cut = false
   function retrace() {
+    const { bpe } = tokenizer
     if (!bpe) return
     cut = false
     pieces = []
@@ -81,7 +79,6 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
     specText.textContent = tr(`${nBytes} bytes → ${nTok} tokens${cut ? ' (cut)' : ''}`)
     poke()
   }
-  loadBpe().then((b) => { bpe = b; retrace() })
 
   // controls: examples and a text field
   const field = document.createElement('label')
@@ -276,7 +273,7 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
         const la = clamp(f / 0.15) * (1 - clamp((move - 0.2) / 0.3))
         ctx.font = F.mono(10.5); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'
         for (let k = 0; k < w.length - 1; k++) {
-          const r = bpe!.rankOf(w[k], w[k + 1]), gx = cb[pi][k].x + cb[pi][k].w + GAP / 2, win = r === st.rank
+          const r = tokenizer.bpe!.rankOf(w[k], w[k + 1]), gx = cb[pi][k].x + cb[pi][k].w + GAP / 2, win = r === st.rank
           ctx.fillStyle = rgba(win ? C.ink : C.mute, (r === undefined ? 0.7 : 1) * la)
           ctx.fillText(r === undefined ? '–' : '#' + r, gx, b0(cb[pi][k].y) - 4 - (k % 2) * 13) // staggered so neighbours never overlap
           if (win) { ctx.strokeStyle = rgba(C.ink, la); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cb[pi][k].x + 4, b0(cb[pi][k].y) - 2); ctx.lineTo(cb[pi][k + 1].x + cb[pi][k + 1].w - 4, b0(cb[pi][k].y) - 2); ctx.stroke() }
@@ -371,9 +368,10 @@ export function mountTokenizer(root: HTMLElement, nav: Nav): () => void {
     stage.begin()
     hits = []
     formula = null
+    const { bpe, failed } = tokenizer
     if (!bpe || !pieces.length) {
       ctx.font = F.body; ctx.fillStyle = rgba(C.mute); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-      ctx.fillText(bpe ? 'Type some text below.' : 'Loading GPT-2’s 50,000 merge rules…', (G.mainL + G.mainR) / 2, G.rowY)
+      ctx.fillText(bpe ? 'Type some text below.' : failed ? MERGE_ERROR : 'Loading GPT-2’s 50,000 merge rules…', (G.mainL + G.mainR) / 2, G.rowY)
       frame.setFormula(null)
       return
     }

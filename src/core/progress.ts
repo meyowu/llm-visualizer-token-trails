@@ -1,3 +1,4 @@
+import { getParams } from './link'
 import { pref } from './prefs'
 
 /*
@@ -6,21 +7,43 @@ import { pref } from './prefs'
  */
 
 type Seen = Record<string, { steps: string[]; of: number }>
-const read = (): Seen => { try { return JSON.parse(pref.get('seen') ?? '{}') } catch { return {} } }
+function read(): Seen {
+  try {
+    const s = JSON.parse(pref.get('seen') ?? '{}')
+    return s && typeof s === 'object' && !Array.isArray(s) ? s : {}
+  } catch { return {} }
+}
+function entry(s: Seen, route: string) {
+  const e = s[route]
+  return Array.isArray(e?.steps) && Number.isInteger(e.of) && e.of > 0 ? e : null
+}
 
 /** Record that a page's step was reached; `ids` are the page's steps (another page's, stored by an older version, are dropped). */
 export function markSeen(route: string, phase: string, ids: string[]) {
-  const s = read(), of = ids.length, e = s[route] ?? { steps: [], of }
+  const s = read(), of = ids.length, e = entry(s, route) ?? { steps: [], of }
   const steps = [...new Set([...e.steps, phase])].filter((x) => ids.includes(x))
   if (steps.join() !== e.steps.join() || e.of !== of) { s[route] = { steps, of }; pref.set('seen', JSON.stringify(s)) }
-  pref.set('last', JSON.stringify({ route, phase }))
+  const q = route === 'lineage/compare' ? getParams() : null
+  pref.set('last', JSON.stringify({ route, phase, a: q?.get('a'), b: q?.get('b') }))
 }
 /** How far the reader got on a page: steps seen and steps in all (0 of 0 if never opened). */
 export function progress(route: string) {
-  const e = read()[route]
+  const e = entry(read(), route)
   return e ? { seen: e.steps.length, of: e.of } : { seen: 0, of: 0 }
 }
-/** Where the reader was last: a page and a step. */
-export function lastPlace(): { route: string; phase: string } | null {
-  try { return JSON.parse(pref.get('last') ?? 'null') } catch { return null }
+/**
+ * Model pages share a route. Keep their two ids in Resume, without copying unrelated
+ * query parameters. Older saved places only have a route and phase.
+ */
+export function lastPlace(): { route: string; qs: string } | null {
+  try {
+    const last = JSON.parse(pref.get('last') ?? 'null')
+    if (typeof last?.route !== 'string' || typeof last.phase !== 'string') return null
+    const q = new URLSearchParams({ phase: last.phase })
+    if (last.route === 'lineage/compare') {
+      if (last.a) q.set('a', last.a)
+      if (last.b) q.set('b', last.b)
+    }
+    return { route: last.route, qs: q.toString() }
+  } catch { return null }
 }
