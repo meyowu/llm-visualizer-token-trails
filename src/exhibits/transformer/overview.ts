@@ -1,6 +1,6 @@
 import { rememberOverview } from '../../ui/pass'
 import { createFrame, stepper, toggle } from '../../core/frame'
-import { t as tr } from '../../core/i18n'
+import { t as tr, tf } from '../../core/i18n'
 import { getParams, readAddress, setParams } from '../../core/link'
 import { Player, arrival } from '../../core/player'
 import { Stage, runLoop } from '../../core/stage'
@@ -66,7 +66,7 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
       { label: 'heads', value: '12' }, { label: 'vocab', value: '50,257' }, { label: 'params', value: '124M' },
     ],
   })
-  const stage = new Stage(frame.stageHost, 980, 460, 'GPT-2 small forward pass: the prompt is tokenized and embedded, flows through 12 attention and MLP blocks, and outputs next-token probabilities before appending the top pick.')
+  const stage = new Stage(frame.stageHost, 980, 460, 'GPT-2 small splits the prompt into tokens and looks up their embeddings. After 12 Transformer blocks, the model scores the vocabulary. The animation appends the most likely token.')
   const ctx = stage.ctx
   const player = new Player(PHASES, frame.controls, { playing: !reduced })
   teach(player, 'overview')
@@ -601,16 +601,16 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
     const N = V.N, pct = (p: number) => (p * 100).toFixed(1) + '%'
     switch (PHASES[ci].id) {
       case 'tokenize': return S.passIdx === 0
-        ? { t: "GPT-2's byte-level BPE splits the text into tokens, each an id in a 50,257-entry vocabulary; Ġ marks a token that starts with a space. Click the tokens to see the merges.", s: `ids [${V.seq.map((t) => t.id).join(', ')}]` }
-        : { t: 'The token picked in the last pass is appended and the whole sequence runs again. Real systems keep a KV cache (the keys and values of earlier positions) so those are not recomputed.', s: `${N} tokens · +${V.seq[N - 1].id}` }
-      case 'embed': return { t: 'Each ID selects a row of W_E and adds the W_P row for its position; the strips show the first 16 of GPT-2’s 768 dimensions. Click a strip to inspect the lookup.', s: `[${N} × 768]` }
-      case 'attn': return { t: 'Each query scores the keys at its own and earlier positions. The scores determine how much each value contributes. Hover over a lane to see the weights, browse the 144 heads below or click attn for the matrix products.', s: `12 heads × [${N} × ${N}]` }
-      case 'mlp': return { t: 'The MLP works on each position alone: it expands the 768 numbers to 3,072 neurons, applies GELU, and projects back. ln_1 and ln_2, the thin panes, normalise the stream before attn and mlp read it. Click mlp for the products.', s: `[${N} × 768] → [${N} × 3072]` }
-      case 'stack': return { t: 'The next eleven blocks have the same structure, each with its own weights. The logit lens on the right shows what GPT-2 would predict if it stopped after each block. The colours and bars trace how much each position contributed.', s: '12 blocks ≈85M params · embeddings ≈39M (W_E, reused as W_U)' }
-      case 'unembed': return { t: 'To predict what comes next, ln_f normalises the last vector. W_U (the LM head, tied to W_Eᵀ) scores all 50,257 tokens by dot product. Softmax converts the scores to probabilities. Click ln_f or W_U to inspect the calculation.', s: '[1 × 768] · W_Eᵀ → [1 × 50,257]' }
+        ? { t: 'GPT-2 splits the prompt with byte-level BPE. Each token has an ID in a vocabulary of 50,257 entries. Ġ marks a leading space. Select a token to inspect the merges.', s: `IDs [${V.seq.map((t) => t.id).join(', ')}]` }
+        : { t: 'This animation runs the full sequence again with the new token at the end. A decoder with a KV cache can reuse the keys and values it already computed.', s: `${N} tokens · +${V.seq[N - 1].id}` }
+      case 'embed': return { t: 'Add the row of W_E for the token ID to the row of W_P for its position. Each strip shows the first 16 of 768 components. Select a strip to inspect both rows.', s: `[${N} × 768]` }
+      case 'attn': return { t: 'Each query scores its own key and the keys before it. The resulting attention weights determine how much of each value to use. Select a lane to inspect the weights. Switch heads in Parameters.', s: `12 heads × [${N} × ${N}]` }
+      case 'mlp': return { t: 'The same MLP processes each position separately. It expands a 768-dimensional vector to 3,072 dimensions, applies GELU and projects back. The thin panels show where ln_1 and ln_2 normalize the inputs.', s: `[${N} × 768] → [${N} × 3072]` }
+      case 'stack': return { t: 'The next eleven blocks repeat these operations with different weights. The logit lens applies the final output layer after each block. Colors illustrate the mixing of attention weights across layers.', s: '12 blocks ≈85M params · embeddings ≈39M (W_E, reused as W_U)' }
+      case 'unembed': return { t: 'After ln_f normalizes the final position, GPT-2 takes its dot product with each of the 50,257 embedding rows. This output projection reuses W_Eᵀ as W_U. Softmax turns the scores into probabilities.', s: '[1 × 768] · W_Eᵀ → [1 × 50,257]' }
       default: {
         const p = V.dist.rows[0].p
-        return { t: 'This example always picks the most likely token (greedy decoding). Try other ways to choose a token in Unembed & Sampling.' + note(pct), s: `greedy → ${tokLabel(V.next.text)} · ${pct(p)}` }
+        return { t: tr('Greedy decoding picks the token with the highest probability. Open Unembed & Sampling to try other strategies.') + note(pct), s: tf('greedy → {} · {}', tokLabel(V.next.text), pct(p)) }
       }
     }
   }
@@ -619,9 +619,9 @@ export function mountOverview(root: HTMLElement, nav: Nav): () => void {
     if (S.passIdx > 0) return ''
     if (pr().key === 'france') {
       const d = nextDist(V.pass.next, 1, 256), r = d.rows.findIndex((c) => c.text === ' Paris')
-      return r < 0 ? '' : ` GPT-2 small is weak at facts: Paris is only number ${r + 1} (${pct(d.rows[r].p)}).`
+      return r < 0 ? '' : tr(` For this prompt, Paris ranks ${r + 1} with a probability of ${pct(d.rows[r].p)}.`)
     }
-    if (pr().key === 'count') return ' Block 6, head 6 is an induction head: at the second “three” it attends to “four”, the token that followed the first one.'
+    if (pr().key === 'count') return tr(' In block 6, head 6, the second “three” attends to the “four” that followed the first one. This is the pattern of an induction head.')
     return ''
   }
 

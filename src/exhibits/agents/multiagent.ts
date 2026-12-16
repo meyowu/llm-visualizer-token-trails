@@ -47,12 +47,12 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  single: [`First, one agent with a lookup tool answers the request alone. It looks up both models at once, keeps both fact sheets in one context (${maxCtx(M.calls.single)} tokens by the end) and answers.`, `1 agent · ${M.calls.single.length} calls · ${S.lookups.length} lookups`],
-  split: [`An orchestrator gets the same request and one tool, ask_worker. It hands off ${N} pieces, each a model and a question. A handoff is just a tool call whose result is another agent’s work.`, `${N} handoffs, one tool call each`],
-  worker: [`A worker starts from an empty context: its own short instructions and one task. It never sees the user’s request, the other workers or the plan. Its first reply must be a tool call (tool_choice “required”), so it looks the model up before it answers.`, 'a fresh context per worker'],
-  reports: [`The fact sheets stay in the workers’ contexts. The orchestrator reads only the ${N} short reports, as tool results, and writes the answer from them.`, `${N} reports in · 1 answer out`],
-  timeline: [`The workers do not depend on each other, so a server can run them at the same time; the orchestrator waits for all of them. On a task this small the extra calls outweigh the parallelism: the one agent still finishes first.`, 'fan out, run in parallel, gather'],
-  cost: [`Every worker re-reads its own instructions and fact sheet, so the split processes ${multiTotal.toLocaleString('en-US')} tokens against ${singleTotal.toLocaleString('en-US')}, and here the single agent’s answer was also more complete. Splitting pays when the pieces are big, independent and would crowd one context.`, `${multiTotal.toLocaleString('en-US')} vs ${singleTotal.toLocaleString('en-US')} tokens processed`],
+  single: [`One agent handles the whole request. It looks up both models, keeps both fact sheets in the same context and writes the answer. The final context contains ${maxCtx(M.calls.single)} tokens.`, `1 agent · ${M.calls.single.length} calls · ${S.lookups.length} lookups`],
+  split: [`Here the coordinator receives the same request and calls ask_worker to delegate ${N} tasks. Each call sends one model name and a question, then returns a worker’s report.`, `${N} handoffs, one tool call each`],
+  worker: ['Each worker sees its own instructions and one task. The coordinator does not send the rest of the conversation. The first reply must call a tool, so the worker looks up the model before answering.', 'a fresh context per worker'],
+  reports: [`The workers keep the full fact sheets in their own contexts. The coordinator receives ${N} short reports as tool results and uses them to write the final answer.`, `${N} reports in · 1 answer out`],
+  timeline: ['The workers can run in parallel. The coordinator must wait for all the reports. Even with parallel work, the extra calls make this path longer in the chart’s token-based estimate.', 'fan out, run in parallel, gather'],
+  cost: [`The split run processes ${multiTotal.toLocaleString('en-US')} tokens in total. The single agent processes ${singleTotal.toLocaleString('en-US')} and gives a more complete answer on this task. Compare total work with the size of the largest individual context.`, `${multiTotal.toLocaleString('en-US')} vs ${singleTotal.toLocaleString('en-US')} tokens processed`],
 }
 
 export function mountMultiAgent(root: HTMLElement, nav: Nav): () => void {
@@ -71,7 +71,7 @@ export function mountMultiAgent(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'Multi-agent handoff: an orchestrator hands each part of a request to a worker agent with an empty context; each worker looks up a fact sheet and reports; the orchestrator answers from the reports; compared with one agent doing the same request, the split processes more tokens in smaller contexts.',
+    aria: 'The coordinator delegates parts of one question. Five workers look up model specifications and return short reports. The charts compare this run with a single agent handling the same question.',
     phases: PHASES, learn: 'multiagent', tokens: words(['orchestrator', 'worker', 'report']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['reports', 10.5],
     scenes,
@@ -217,7 +217,7 @@ function scenes({ stage, mk, k }: Env) {
       caption(`${s.toLocaleString('en-US')} · one agent`, x0 + (s / mx) * bw + 10, y + 33, a, C.ink2, 'left')
     })
     const mM = maxCtx(M.calls.multi), mS = maxCtx(M.calls.single)
-    mk.formula = { segs: [['tokens in all', C.ink2], [` ${multiTotal} vs ${singleTotal}`, C.ink], ['   ·   largest context', C.ink2], [` ${mM} vs ${mS}`, C.ink]], note: mM >= mS ? `Even the largest context is not smaller here: the orchestrator’s last call reads its tool schema, the ${N} calls and the ${N} reports. With a long document per worker, one agent’s context is the one that would overflow.` : 'Each worker keeps a small, focused context, and the orchestrator reads only summaries.' }
+    mk.formula = { segs: [['tokens in all', C.ink2], [` ${multiTotal} vs ${singleTotal}`, C.ink], ['   ·   largest context', C.ink2], [` ${mM} vs ${mS}`, C.ink]], note: mM >= mS ? `The largest context is at least as long as in the single-agent run. The coordinator’s last call includes its tool definition, ${N} calls and ${N} reports. Short reports can save context when the source documents are longer.` : 'Each worker uses its own context. The coordinator reads the reports the workers send back.' }
   }
 
   return { single: sceneSingle, split: sceneSplit, worker: sceneWorker, reports: sceneReports, timeline: sceneTimeline, cost: sceneCost }

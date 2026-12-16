@@ -2,7 +2,7 @@ import type { Check, Code, Player } from '../core/player'
 
 /*
  * What each page teaches beyond its drawing: the matching lines of real code (nanoGPT-style
- * PyTorch, and the Hugging Face names for LLaMA), predict-then-reveal questions, and a recap.
+ * PyTorch, and the Hugging Face names for Llama), predict-then-reveal questions, and a recap.
  */
 
 interface Learn { code: Code; checks: Check[]; recap: string[]; refs?: [string, string][] }
@@ -54,12 +54,12 @@ const LEARN: Record<string, Learn> = {
       at: { split: [1, 5], bytes: [6], merge: [7, 8, 9, 10, 11], ids: [12, 13], decode: [15, 16, 17] },
     },
     checks: [
-      { phase: 'ids', q: 'Why is Ġthe’s id (262) so much smaller than Ġcat’s (3797)?', options: ['It was merged earlier in training, because it is more common', 'Ids are in alphabetical order', 'Shorter tokens get smaller ids', 'Ids are assigned at random'], answer: 0, why: 'A merged token’s id is 256 + its merge rank, and merges were learned in order of frequency.' },
+      { phase: 'ids', q: 'Why is the ID for Ġthe (262) lower than the ID for Ġcat (3797)?', options: ['GPT-2 learned the merge for Ġthe earlier', 'IDs are in alphabetical order', 'Shorter tokens get smaller IDs', 'IDs are assigned at random'], answer: 0, why: 'For GPT-2’s merged tokens, the ID is 256 plus the zero-based merge rank. This records merge order. It does not sort the final vocabulary by frequency.' },
     ],
     recap: [
-      'Text is split into pieces by a regex, then each piece into its UTF-8 bytes: 256 base symbols.',
-      'Inside each piece the lowest-ranked adjacent pair is merged, again and again; common words become one token, rare ones several.',
-      'A token’s id is 256 plus its merge rank, so common tokens have small ids.',
+      'GPT-2 first splits text with a regular expression and converts each piece to UTF-8 bytes. Each of the 256 byte values has its own symbol.',
+      'Within each piece, merge the available pair with the smallest rank. Repeat until no rule applies.',
+      'In GPT-2, IDs below 256 represent individual bytes. Merged tokens follow in merge order, then the end-of-text token.',
     ],
   },
   embedding: {
@@ -76,11 +76,11 @@ const LEARN: Record<string, Learn> = {
       at: { onehot: [0, 1], lookup: [2], pos: [3, 4, 5], stream: [5] },
     },
     checks: [
-      { phase: 'pos', q: 'Without W_P, how would “The dog bit the man” and “The man bit the dog” look to the model?', options: ['The same five E rows, only in another order', 'Completely different rows', 'Identical in every way, order included', 'The model would refuse the input'], answer: 0, why: 'E depends only on which tokens appear. Attention on its own does not care about order, so position rows are what tell the two sentences apart.' },
+      { phase: 'pos', q: 'Without W_P, how would “The dog bit the man” and “The man bit the dog” look to the model?', options: ['The same five E rows, only in another order', 'Completely different rows', 'Identical in every way, order included', 'The model would refuse the input'], answer: 0, why: 'Token embeddings depend on the IDs. In GPT-2 the position embeddings supply a different vector at each position, even when a token repeats.' },
     ],
     recap: [
-      'An id selects one row of W_E: a learned 768-number vector for that token.',
-      'Row i of W_P is added for position i, so word order survives.',
+      'A token ID selects one row of W_E, a learned vector of 768 features.',
+      'At position i, GPT-2 adds row i of the position embedding matrix W_P.',
       'The sum is the residual stream that every block reads and adds to.',
     ],
   },
@@ -103,11 +103,11 @@ const LEARN: Record<string, Learn> = {
       at: { stream: [0, 1, 2, 3, 4], mean: [7], scale: [8, 9], affine: [10] },
     },
     checks: [
-      { phase: 'scale', q: 'After subtracting μ and dividing by σ, what is the spread (standard deviation) of each token’s features?', options: ['1', '0', '768', 'It depends on the token'], answer: 0, why: 'That is the point of dividing by σ: every token comes out with mean 0 and spread 1, before γ and β.' },
+      { phase: 'scale', q: 'For a vector with nonzero variance, what is the standard deviation after centering and dividing by σ? Ignore ε and the learned scale and bias.', options: ['1', '0', '768', 'It depends on the token'], answer: 0, why: 'Under these assumptions the mean is 0 and the standard deviation is 1. Adding ε inside the square root makes the result slightly different.' },
     ],
     recap: [
       'Each sub-layer reads a normalised copy of the stream and adds its output back.',
-      'LayerNorm centres each token’s features (− μ) and scales them to unit spread (÷ σ).',
+      'LayerNorm subtracts the mean of one token’s features and divides by √(variance + ε).',
       'Learned γ and β then set each feature’s scale and offset.',
     ],
   },
@@ -158,8 +158,8 @@ const LEARN: Record<string, Learn> = {
       { phase: 'gelu', q: 'Without GELU, what would W_fc followed by W_proj amount to?', options: ['A single 768 × 768 matrix', 'Nothing at all', 'A bigger, more powerful layer', 'A softmax'], answer: 0, why: 'Two linear maps in a row are one linear map. The bend in between is what lets the MLP compute more than a matrix could.' },
     ],
     recap: [
-      'Each token is widened to 4 × (3,072 numbers), bent by GELU, and projected back to 768.',
-      'Without the nonlinearity the two matrices would collapse into one.',
+      'The MLP expands each 768-dimensional vector to 3,072 dimensions, applies GELU and projects back to 768 dimensions.',
+      'Without GELU, the two affine maps could be combined into one affine map.',
       'The MLP works on each token alone; its output is added to the residual stream.',
     ],
   },
@@ -180,10 +180,10 @@ const LEARN: Record<string, Learn> = {
       at: { lnf: [0], logits: [1], temp: [2], softmax: [3, 4, 5, 6], sample: [7, 8] },
     },
     checks: [
-      { phase: 'temp', q: 'What happens to sampling as the temperature T goes towards 0?', options: ['It becomes greedy: always the top token', 'It becomes uniformly random', 'Nothing changes', 'It keeps only the top 3 tokens'], answer: 0, why: 'Dividing by a tiny T stretches every gap between logits, so the top token takes nearly all the probability.' },
+      { phase: 'temp', q: 'With a unique highest logit, what happens to sampling as the temperature approaches 0 from above?', options: ['The top token’s probability approaches one', 'It becomes uniformly random', 'Nothing changes', 'It keeps only the top 3 tokens'], answer: 0, why: 'Dividing by a small positive temperature widens the gaps between logits. If the maximum is unique, softmax concentrates on that token.' },
     ],
     recap: [
-      'Only the last position is scored: ln_f, then a dot product with every row of W_E.',
+      'To choose the next token here, GPT-2 applies the final LayerNorm and scores the last position against every row of W_E.',
       'Temperature divides the logits; softmax turns them into probabilities over all 50,257 tokens.',
       'A strategy picks one token; it is appended and the model runs again.',
     ],
@@ -200,10 +200,10 @@ const LEARN: Record<string, Learn> = {
       at: { dot: [0], matmul: [1], softmax: [2], onehot: [3] },
     },
     checks: [
-      { phase: 'softmax', q: 'Softmax of the scores [2, 1, 0.2, −1]: which is true?', options: ['All four get some weight, most goes to the 2', 'The 2 gets everything', 'The −1 gets a negative weight', 'They all get 1/4'], answer: 0, why: 'exp is never 0 and never negative, so every score keeps a share, and larger scores get exponentially more.' },
+      { phase: 'softmax', q: 'Softmax of the scores [2, 1, 0.2, −1]: which is true?', options: ['All four get some weight, most goes to the 2', 'The 2 gets everything', 'The −1 gets a negative weight', 'They all get 1/4'], answer: 0, why: 'For finite scores, each exponential is positive in exact arithmetic. Dividing by the sum preserves the ranking and makes the weights sum to 1.' },
     ],
     recap: [
-      'A dot product multiplies and adds; it is large when two vectors point the same way.',
+      'The dot product is the sum of componentwise products. For fixed nonzero lengths it is largest when the vectors point in the same direction.',
       'A matrix product is a grid of dot products: row i of A (left) meets column j of B (above).',
       'Softmax turns scores into weights that sum to 1, and a one-hot row times a matrix picks one row.',
     ],
@@ -225,9 +225,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'loss', q: 'GPT-2 gives the right token 45% at one position and 0.07% at another. Which adds more to the loss?', options: ['The 0.07% one, by far', 'The 45% one', 'They add the same', 'Neither: only the last position counts'], answer: 0, why: '−ln 0.45 ≈ 0.8 but −ln 0.0007 ≈ 7.3: the loss punishes confident mistakes much more than mild ones.' },
     ],
     recap: [
-      'One sentence gives one training example per position: each predicts the token after it.',
+      'In a sequence of N tokens, the first N − 1 positions have a next token to predict.',
       'The loss is the average of −log p(right token), the cross-entropy.',
-      'Its gradient on the logits is p − onehot(target); backpropagation carries it to every weight.',
+      'For one prediction the logit gradient is p − onehot(target). For a mean loss, divide each contribution by the number of scored positions.',
     ],
   },
   transformer2017: {
@@ -265,7 +265,7 @@ const LEARN: Record<string, Learn> = {
     refs: [["Jiang et al. 2024, Mixtral of Experts", "https://arxiv.org/abs/2401.04088"], ["Shazeer et al. 2017, Outrageously Large Neural Networks: the Sparsely-Gated Mixture-of-Experts Layer", "https://arxiv.org/abs/1701.06538"], ["Fedus et al. 2021, Switch Transformers (load-balancing loss)", "https://arxiv.org/abs/2101.03961"]],
     code: {
       lines: [
-        '# the block is LLaMA\'s, with a sparse MoE layer where the MLP was',
+        '# a sparse MoE layer takes the place of the dense MLP',
         'h = x + self_attn(rms_norm(x)); out = h + moe(rms_norm(h))',
         '# moe: score the 8 experts, keep the best 2, renormalise their weights',
         'router_logits = self.gate(x)                          # (tokens, 8)',
@@ -285,9 +285,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'params', q: 'Mixtral stores 46.7B parameters. What sets its compute per token?', options: ['The 12.9B parameters a token actually runs through', 'All 46.7B parameters', 'Only the router', 'The size of the vocabulary'], answer: 0, why: 'About 2 FLOPs per weight used: the shared parts plus 2 experts per layer, 12.9B. Memory still has to hold all 46.7B.' },
     ],
     recap: [
-      'Mixtral keeps LLaMA’s attention and replaces each MLP with 8 expert MLPs and a router.',
-      'The router scores the experts for each token; the top 2 run, mixed by a softmax over their two scores.',
-      'It stores 46.7B parameters but uses 12.9B per token; a balancing loss keeps the experts evenly used.',
+      'Mixtral uses grouped-query attention. Each block has a router and 8 expert MLPs.',
+      'The router selects the top 2 experts for each token and combines their outputs using softmax weights over the selected scores.',
+      'Mixtral 8×7B has about 46.7B parameters and activates about 12.9B per token. Its auxiliary loss encourages a more even workload.',
     ],
   },
   deepseek: {
@@ -314,9 +314,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'balance', q: 'DeepSeek-V3 adds a bias to each expert’s score. What does the bias change?', options: ['Only which experts are chosen', 'How much each expert’s output counts', 'The training loss', 'The size of each expert'], answer: 0, why: 'The bias steers the top-8 choice toward idle experts; the gate weights still come from the unbiased scores.' },
     ],
     recap: [
-      'DeepSeek-V3 changes both halves of GPT-2’s block: MLA for attention and DeepSeekMoE for the MLP.',
-      'MLA caches one small latent per token and rebuilds keys and values from it: 57× less cache than MHA.',
-      'DeepSeekMoE runs 1 shared and 8 of 256 small experts, kept balanced by a per-expert bias instead of an extra loss.',
+      'DeepSeek-V3 uses MLA in its attention layers and DeepSeekMoE after the first three dense MLP layers.',
+      'Each MLA layer in DeepSeek-V3 caches a 512-dimensional latent vector and a 64-dimensional positional key per token.',
+      'Each MoE layer uses 1 shared expert and selects 8 of 256 routed experts. A routing bias helps balance load. A small auxiliary loss also discourages imbalance within a sequence.',
     ],
   },
   bert: {
@@ -338,12 +338,12 @@ const LEARN: Record<string, Learn> = {
     },
     checks: [
       { phase: 'masks', q: 'Why can BERT’s heads look at later tokens when GPT-2’s cannot?', options: ['BERT has no causal mask: it reads whole sentences, not left to right', 'BERT has more heads', 'BERT normalises after each residual add', 'BERT’s vocabulary is smaller'], answer: 0, why: 'GPT-2 must not see the token it is about to predict, so it masks later positions. BERT predicts hidden words instead, so it can look both ways.' },
-      { phase: 'mlm', q: 'In “She played the [MASK] in the orchestra”, why does BERT guess violin while GPT-2 guesses role?', options: ['BERT sees “in the orchestra” after the blank; GPT-2 sees only “She played the”', 'BERT is bigger', 'GPT-2 has never seen the word violin', 'BERT was trained only on music'], answer: 0, why: 'Both are about the same size. The difference is what each can see: the words after the blank decide it here.' },
+      { phase: 'mlm', q: 'In “She played the [MASK] in the orchestra”, why does BERT guess violin while GPT-2 guesses role?', options: ['BERT sees “in the orchestra” after the blank; GPT-2 sees only “She played the”', 'BERT is bigger', 'GPT-2 has never seen the word violin', 'BERT was trained only on music'], answer: 0, why: 'The models differ in training as well as architecture. Here BERT can use the clue after the blank. GPT-2 predicts the next token from the prefix alone.' },
     ],
     recap: [
-      'BERT has GPT-2 small’s exact shape but no causal mask: every token sees the whole sentence.',
-      'It is trained to fill in hidden words from both sides, not to predict the next word.',
-      'It is used to read and classify text, through the [CLS] vector, rather than to write it.',
+      'BERT-base and GPT-2 small both have 12 layers and a hidden size of 768. BERT uses bidirectional self-attention.',
+      'One BERT pretraining objective is to recover selected tokens using context on both sides.',
+      'For sentence classification, a classifier can read the final hidden state at [CLS].',
     ],
   },
   t5: {
@@ -372,7 +372,7 @@ const LEARN: Record<string, Learn> = {
     recap: [
       'T5 casts every task as text in, text out, named by a prefix such as “translate English to German:”.',
       'It is pretrained by span corruption: sentinels replace dropped spans, and the decoder writes the spans back.',
-      'Position enters as a learned bias per bucket of relative distance and per head, added to the attention scores.',
+      'T5 adds learned relative position biases to self-attention scores. The bias depends on the head and the bucket for the relative distance.',
     ],
   },
   vit: {
@@ -395,9 +395,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'head', q: 'Which output does ViT classify?', options: ['Only the [CLS] token’s', 'Every patch’s, one label each', 'The last patch’s', 'The average of the pixels'], answer: 0, why: 'The [CLS] token has no pixels of its own; through attention it gathers what the class head needs.' },
     ],
     recap: [
-      'ViT turns an image into 196 patch tokens plus a [CLS] token and runs GPT-2-sized encoder blocks on them, with no mask.',
-      'Each patch is flattened and multiplied by one shared matrix: a 16 × 16 convolution with stride 16.',
-      'Its learned 1D positions rediscover the 2D grid, and only the [CLS] output is classified.',
+      'For a 224 × 224 image, ViT-B/16 processes 196 patch tokens and a [CLS] token with bidirectional self-attention.',
+      'Applying the same linear projection to each flattened patch is equivalent to a convolution with kernel size 16 × 16 and stride 16.',
+      'Nearby patches often have similar learned position embeddings. The classifier uses the final [CLS] vector.',
     ],
   },
   clip: {
@@ -422,9 +422,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'zeroshot', q: 'How does CLIP classify an image into classes it was never trained on?', options: ['It compares the image with a caption written for each class and picks the most similar', 'It adds a new output layer and trains it', 'It generates the class name word by word', 'It looks the image up in its training set'], answer: 0, why: 'Class names are text, so the text encoder turns them into vectors in the same space as images.' },
     ],
     recap: [
-      'CLIP pairs an image encoder (a ViT) with a GPT-2-like text encoder, both ending in a length-1 vector of 512.',
-      'Training makes each image most similar to its own caption across the batch, in both directions.',
-      'Classes can be written as captions, which gives zero-shot classification; a learned temperature of 100 sharpens the softmax.',
+      'In CLIP ViT-B/32, the image and text encoders each produce a 512-dimensional vector normalized to unit length.',
+      'The contrastive loss rewards matched pairs in both image-to-text and text-to-image comparisons.',
+      'Captions can serve as class labels. In this checkpoint the scale on cosine similarity is 100, equivalent to a softmax temperature of 0.01.',
     ],
   },
   dit: {
@@ -449,9 +449,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'adaln', q: 'In DiT, what sets each LayerNorm’s scale and shift?', options: ['A small network reading the timestep and the class', 'Fixed learned constants, as in GPT-2', 'The previous patch', 'Nothing: DiT has no LayerNorm'], answer: 0, why: 'adaLN-Zero computes γ, β and a gate α from c = emb(t) + emb(class), separately in every block.' },
     ],
     recap: [
-      'DiT is a Transformer over latent image patches that predicts the noise in them, not the next token.',
+      'DiT-XL/2 takes noisy latent patches as input and predicts noise and variance parameters.',
       'The timestep and class enter through adaLN-Zero: they set every block’s LayerNorm scale and shift and a gate on each sub-layer.',
-      'One image takes many full passes (250 here), each removing a little noise.',
+      'In the example, sampling takes 250 denoising steps. Classifier-free guidance combines two predictions per step.',
     ],
   },
   mamba: {
@@ -478,7 +478,7 @@ const LEARN: Record<string, Learn> = {
     recap: [
       'Mamba replaces attention with a selective state-space scan: a fixed-size state updated once per token.',
       'Its step size Δ and its B and C depend on the input, so it chooses per token what to write and what to keep.',
-      'Its work grows linearly with the length of the text and its memory stays constant.',
+      'For a fixed model, the scan’s work is linear in sequence length. The recurrent and convolution states have fixed size during decoding.',
     ],
   },
   textdiffusion: {
@@ -502,9 +502,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'steps', q: 'Why do samples get worse when 32 tokens are written in 2 steps instead of 32?', options: ['Tokens unmasked in the same step are sampled without seeing each other', 'The model has fewer parameters at 2 steps', 'The tokenizer changes', 'The mask token runs out'], answer: 0, why: 'Each position is sampled from its own distribution given the input of that pass; two tokens chosen together can each be likely alone and wrong together.' },
     ],
     recap: [
-      'A masked diffusion model is trained like BERT at every masking rate, and generates by starting from all masks.',
-      'It has no causal mask: every position reads both sides, so there is no KV cache to reuse and each pass recomputes the whole sequence.',
-      'Too few steps cost quality: tokens unmasked together cannot agree with each other.',
+      'MDLM learns to recover hidden tokens at varying masking rates. In this example generation starts with every position masked.',
+      'Changing a token can change hidden states on either side. This sampler recomputes the sequence at each step.',
+      'Positions filled in the same step use the same earlier context. More steps give later choices more of the completed text to work with.',
     ],
   },
   hybrid: {
@@ -526,9 +526,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'reach', q: 'If most layers only see a window, how can the last token use something written 100,000 tokens earlier?', options: ['Through the layers that still reach everything: full, compressed or linear ones', 'It cannot reach that far', 'The window grows during generation', 'The tokenizer repeats old tokens'], answer: 0, why: 'Window layers handle what is nearby; the few full layers, or a compressed or linear layer’s summary of the past, carry what is far away.' },
     ],
     recap: [
-      'A KV cache grows with layers × tokens when every layer keeps every token; at a million tokens that is tens to hundreds of GiB for one sequence.',
-      'Hybrids keep every token in a few layers only: the rest hold a window, pooled entries, or a fixed state.',
-      'Stacked windows widen what a token has heard of layer by layer; a full layer, or a summary of the past, covers the rest.',
+      'Full self-attention usually stores a key and a value for each token, KV head and layer. The cache grows with the sequence length.',
+      'Hybrid models combine different attention mechanisms across layers. Depending on the layer, they may retain a full history, a sliding window, compressed entries or a fixed-size state.',
+      'Stacking sliding-window layers expands the receptive field. Full-attention layers can access the entire prefix directly.',
     ],
   },
   compare: {
@@ -549,12 +549,12 @@ const LEARN: Record<string, Learn> = {
     },
     checks: [
       { phase: 'params', q: 'Kimi K2 stores about 1T parameters. Roughly how many does one token run through?', options: ['About 33B: the shared parts plus 8 of 384 experts per layer', 'All 1T', 'About 1B', 'Half of them'], answer: 0, why: 'Each MoE layer sends a token to 8 of its 384 routed experts plus one shared expert; the idle experts sit in memory but are not computed.' },
-      { phase: 'kv', q: 'Why does gpt-oss-120b’s KV cache grow half as fast as it would if every layer were full attention?', options: ['Half its layers use a sliding window of 128 tokens and stop growing', 'It stores the cache in 8 bits', 'It has no attention at all', 'Its vocabulary is larger'], answer: 0, why: 'Its sliding-window layers keep only the last 128 tokens, so past that only its 18 full layers add to the cache.' },
+      { phase: 'kv', q: 'Once its local windows are full, why does the KV cache of gpt-oss-120b grow at half the rate of an all-full-attention model with the same dimensions?', options: ['Half its layers use a sliding window of 128 tokens and stop growing', 'It stores the cache in 8 bits', 'It has no attention at all', 'Its vocabulary is larger'], answer: 0, why: 'Its sliding-window layers keep only the last 128 tokens, so past that only its 18 full layers add to the cache.' },
     ],
     recap: [
-      'New models mostly change the same few parts: what attention caches (GQA, latent, sliding windows, linear layers), the MLP (experts), positions and norms.',
-      'A mixture of experts stores far more parameters than a token runs through; the idle experts cost memory, not compute.',
-      'The KV cache per token decides how long a context fits; sliding windows and linear layers stop it growing.',
+      'Compare how each model mixes positions, processes features in the MLP and represents position. These choices can differ from layer to layer.',
+      'An MoE layer stores all expert weights but routes each token to a subset. The other experts still occupy memory.',
+      'Cache capacity depends on layer type, context length, batch size and precision. Sliding windows cap the history in a layer. Recurrent linear attention keeps a fixed-size state.',
     ],
   },
   kvcache: {
@@ -577,9 +577,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'bound', q: 'Why is a decode step at batch size 1 limited by memory rather than compute?', options: ['It reads every weight to produce one token, so it does few FLOPs per byte', 'It needs more FLOPs than prefill', 'The cache lives on disk', 'Softmax is slow'], answer: 0, why: 'About 2 FLOPs per 2-byte weight: 1 FLOP per byte, far below the 156 an A100 needs to be compute-bound.' },
     ],
     recap: [
-      'A KV cache keeps every earlier token’s keys and values, so each new token computes only its own.',
-      'Prefill runs the prompt in one pass; each decode step attends one new query over the whole cache.',
-      'The cache grows with every token and layer, and decoding is limited by memory bandwidth rather than compute.',
+      'In GPT-2, previously computed keys and values stay valid when the model appends a new token.',
+      'Prefill processes the prompt. During ordinary decoding, each new query attends to cached keys and combines their values.',
+      'Longer sequences need more space for full attention. Small-batch decoding often hits the memory bandwidth limit.',
     ],
   },
   flashattention: {
@@ -607,9 +607,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'io', q: 'What does FlashAttention avoid storing?', options: ['The N × N score and weight matrices', 'The keys and values', 'The model weights', 'The output'], answer: 0, why: 'Each tile of scores lives only in SRAM, so attention’s memory grows with N rather than N².' },
     ],
     recap: [
-      'GPU compute is fast; moving data between HBM and on-chip SRAM is the bottleneck.',
+      'Moving intermediate matrices between HBM and on-chip SRAM can cost more time than the arithmetic.',
       'FlashAttention computes attention in tiles held in SRAM, with an online softmax that rescales running sums.',
-      'The result is exact, the N × N matrices are never stored, and much less data crosses to HBM.',
+      'Tiling avoids writing the full N × N attention matrices to HBM. The result matches standard attention up to floating-point rounding.',
     ],
   },
   prefix: {
@@ -633,9 +633,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'blocks', q: 'Why is a block’s key a hash of the previous key and its own tokens, not of its own tokens alone?', options: ['So that equal keys mean the whole prefix up to that block is equal', 'To make the hash faster', 'Because blocks are stored in order', 'So that blocks can be evicted'], answer: 0, why: 'The KV of a block depends on every token before it, so two blocks with the same tokens after different prefixes hold different values.' },
     ],
     recap: [
-      'A server can keep the KV cache of prompts it has seen and skip prefill for any new prompt that starts the same way.',
-      'vLLM keeps the cache in blocks, each found by a hash of everything before it; SGLang matches token by token in a tree. Either way a match must be exact from the first token.',
-      'Put what is the same for every request first and what changes last: a timestamp at the top of a prompt defeats the cache.',
+      'A server can reuse cached blocks for an identical prompt prefix. The rest of the prompt still needs prefill.',
+      'vLLM uses the block’s tokens and its parent hash to identify a prefix. SGLang’s RadixAttention organizes shared prefixes in a radix tree.',
+      'When the task allows it, put stable instructions before changing fields. A timestamp near the start can shorten the reusable prefix.',
     ],
   },
   structured: {
@@ -660,8 +660,8 @@ const LEARN: Record<string, Learn> = {
     ],
     recap: [
       'Asked for JSON in words, a model can still add a code fence or a sentence, and a program that parses the reply fails.',
-      'Constrained decoding turns a schema into an automaton and, at each step, masks every token that would leave the format.',
-      'The mask guarantees the shape of the output, not that what fills it is right.',
+      'Here the decoder tests possible continuations against a state machine and masks tokens that would violate its grammar.',
+      'A valid JSON object can still contain incorrect values. Check the content separately.',
     ],
   },
   pagedattention: {
@@ -686,9 +686,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'share', q: 'Two samples share a prompt block that is only partly full. What happens when one of them writes its next token?', options: ['It copies the block first, then writes into its own copy', 'It overwrites the shared block', 'Both samples stop', 'The prompt is recomputed'], answer: 0, why: 'Copy-on-write: a block with a reference count above 1 is copied before it is changed, so the other sample still sees the original.' },
     ],
     recap: [
-      'Reserving each request’s maximum length wastes most of the KV cache and limits how many requests run at once.',
+      'Reserving the maximum possible cache for every request can leave less space for concurrent requests.',
       'PagedAttention stores the cache in small blocks allocated on demand and found through a block table.',
-      'Blocks can be shared between sequences with copy-on-write, and the saved memory becomes a larger batch.',
+      'Sequences can share blocks until a write requires a private copy. The space saved may let more requests run at once.',
     ],
   },
   batching: {
@@ -709,13 +709,13 @@ const LEARN: Record<string, Learn> = {
       at: { why: [7], static: [0, 1], continuous: [2, 3, 4, 5, 6, 7], compare: [4, 5, 6], chunked: [8, 9] },
     },
     checks: [
-      { phase: 'why', q: 'Why does a decode step for 32 sequences take about as long as one for a single sequence?', options: ['Both read all the weights once, and that reading dominates the time', 'The GPU runs 32 copies of the model', 'Longer batches skip layers', 'It does not: it takes 32 times as long'], answer: 0, why: 'Decoding is memory-bound: weights are read once per step regardless of batch size, so extra compute for more sequences fits within the same read time.' },
-      { phase: 'continuous', q: 'What does continuous batching change?', options: ['A finished request leaves and a waiting one joins after every step', 'Every request gets its own GPU', 'Requests are sorted by length first', 'The batch size grows every step'], answer: 0, why: 'Scheduling at the level of single iterations keeps every slot doing useful work and lets new requests start almost at once.' },
+      { phase: 'why', q: 'In this estimate, why does decoding a batch of 32 sequences take about as long per step as decoding one sequence?', options: ['Both read all the weights once, and that reading dominates the time', 'The GPU runs 32 copies of the model', 'Longer batches skip layers', 'It does not: it takes 32 times as long'], answer: 0, why: 'The estimate assumes that weight reads dominate both batches. Reading more KV cache data or doing more arithmetic can change the result.' },
+      { phase: 'continuous', q: 'What does continuous batching change?', options: ['A finished request leaves and a waiting one joins after every step', 'Every request gets its own GPU', 'Requests are sorted by length first', 'The batch size grows every step'], answer: 0, why: 'Scheduling after each iteration lets a waiting request use a newly available slot without waiting for the whole batch.' },
     ],
     recap: [
-      'A decode step reads all the weights once, so batching many sequences multiplies throughput almost for free.',
-      'Static batching waits for a whole batch to finish; continuous batching refills free slots after every step.',
-      'Long prompts are prefilled in chunks so they do not stall the tokens of requests already running.',
+      'Batching can increase throughput by spreading the cost of reading weights across many sequences.',
+      'Static batching waits for a whole batch to finish. Continuous batching can refill slots after each step.',
+      'Chunked prefill spreads a long prompt across steps. This can reduce delays for ongoing requests while delaying the new request’s first token.',
     ],
   },
   speculative: {
@@ -737,12 +737,12 @@ const LEARN: Record<string, Learn> = {
     },
     checks: [
       { phase: 'round', q: 'The draft guesses 4 tokens and GPT-2 agrees with the first 2. How many tokens does the round add?', options: ['3: the 2 agreed guesses plus GPT-2’s own token', '2', '4', '1'], answer: 0, why: 'At the first disagreement GPT-2’s own choice is used, so a round always adds the accepted prefix plus one token.' },
-      { phase: 'run', q: 'Is the text from speculative decoding different from the large model’s own greedy text?', options: ['No: every token is checked by the large model', 'Yes: it mixes in the small model’s choices', 'Only in the first round', 'Only for long outputs'], answer: 0, why: 'A guess is kept only if it is exactly what the large model would have picked, so the output is identical; only the number of large-model passes changes.' },
+      { phase: 'run', q: 'Does this greedy speculative run produce different text from greedy decoding with the target alone?', options: ['No: every token is checked by the large model', 'Yes: it mixes in the small model’s choices', 'Only in the first round', 'Only for long outputs'], answer: 0, why: 'The verifier keeps only the matching prefix and supplies the next token. With the same greedy choices, the output matches the target’s own sequence.' },
     ],
     recap: [
-      'A large model’s pass costs about the same for one token or several, because decoding is memory-bound.',
-      'A small draft model guesses k tokens; the large model checks them in one pass and keeps the agreeing prefix plus one.',
-      'The output is exactly the large model’s; the speed-up depends on the acceptance rate and on how cheap the draft is.',
+      'When weight reads dominate, a target model can check several proposed tokens for about the cost of decoding one.',
+      'In greedy verification, keep the draft’s matching prefix and take the next token from the target.',
+      'Speculative sampling preserves the target distribution with an acceptance test and a correction step. Speed depends on acceptance rates and drafting cost.',
     ],
   },
   quantization: {
@@ -764,9 +764,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'outliers', q: 'Why are activations harder to quantize than weights?', options: ['A few dimensions are much larger than the rest, and they stretch the grid', 'Activations are always negative', 'Activations change size during training only', 'There are fewer activations than weights'], answer: 0, why: 'With one scale per vector, a single large value makes the step between levels large, so most ordinary values round to zero.' },
     ],
     recap: [
-      'Quantization stores weights as small integers times a scale: 8 bits halve a 16-bit model, 4 bits quarter it.',
-      'Finer scales (per channel, per group of 128) keep the rounding error small; one scale per matrix does not.',
-      'Activations have outliers, so 4-bit serving usually quantizes only the weights; on GPT-2, int8 is nearly lossless.',
+      'Ignoring scales and metadata, 8-bit and 4-bit weights use half and a quarter of the space required by 16-bit weights.',
+      'A separate scale for each channel or group can reduce rounding error, at the cost of storing more scales.',
+      'For the GPT-2 paragraph tested here, per-channel INT8 changes perplexity very little. The result depends on the model, text and quantization scheme.',
     ],
   },
   llama: {
@@ -791,8 +791,8 @@ const LEARN: Record<string, Learn> = {
       { phase: 'gqa', q: 'With 32 query heads and 8 key/value heads, how much smaller is the KV cache than with one key/value head per query head?', options: ['4 ×', '8 ×', '32 ×', 'The same size'], answer: 0, why: 'The cache stores keys and values only: 8 heads instead of 32 is 4 × less.' },
     ],
     recap: [
-      'LLaMA keeps GPT-2’s pre-norm block with residual adds.',
-      'RoPE rotates q and k instead of adding position vectors; RMSNorm drops the mean.',
+      'GPT-2 and Llama 3 both normalize the input to each residual branch.',
+      'RoPE rotates queries and keys according to position. RMSNorm scales by the root mean square without subtracting the mean.',
       'SwiGLU gates the MLP, and GQA shares keys and values to shrink the KV cache.',
     ],
   },
@@ -816,9 +816,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'copy', q: 'From the last “:”, where does the copying head put most of its attention?', options: ['On the answers after the earlier colons, most on the latest', 'On the country names', 'On the first token', 'Evenly on every token'], answer: 0, why: 'It attends to the tokens that followed earlier copies of the current token, which is what an induction head does, and weights recent ones more.' },
     ],
     recap: [
-      'Examples in the prompt tell a model which task to do; its weights stay fixed.',
-      'Induction heads, which copy what followed earlier copies of the current token, are part of the mechanism, and they also bring majority and recency bias.',
-      'Instruction-tuned models follow a plain instruction in a chat template, so examples are needed mainly for formats.',
+      'Examples in a prompt can change a model’s prediction while its weights stay fixed.',
+      'An induction head can attend to tokens that followed an earlier match. The choice and order of examples can bias the answer.',
+      'On this question the instruction-tuned model answers without examples. Examples can still specify the task or the desired format.',
     ],
   },
   reasoning: {
@@ -843,9 +843,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'trace', q: 'While it writes “Wait, let me count again”, what is the model doing?', options: ['Predicting one next token at a time, as always', 'Running a separate checker on its answer', 'Searching over several answers in parallel', 'Updating its weights'], answer: 0, why: 'Every token of the thought is one sample from the next-token distribution. What it wrote earlier is in the context, so later tokens can build on it.' },
     ],
     recap: [
-      'A reasoning model writes a thought between <think> and </think> before it answers; the thought is ordinary next-token sampling, read back as context.',
-      'Qwen3 turns thinking off with an empty think block in the prompt; cutting the thought short (budget forcing) trades accuracy for tokens.',
-      'Thinking tokens are output tokens: each costs a decode step and KV cache, and a majority vote over several samples multiplies that again.',
+      'In thinking mode, this Qwen3 model generates a reasoning trace inside <think> tags and uses that text as context for its answer.',
+      'An empty thinking block requests a direct reply in this template. Truncating a generated trace at different points can change the answer.',
+      'Each extra reasoning token requires decoding and adds to the KV cache. Voting across samples also adds the cost of generating each sample.',
     ],
   },
   react: {
@@ -864,12 +864,12 @@ const LEARN: Record<string, Learn> = {
     },
     checks: [
       { phase: 'observe', q: 'Who runs the lookup?', options: ['The program around the model, after it stops the text', 'The model, inside its forward pass', 'The tokenizer', 'The KV cache'], answer: 0, why: 'The model only writes text naming a tool; the loop parses that text, calls the function and appends what it returns.' },
-      { phase: 'unstopped', q: 'Why stop generation at “Observation”?', options: ['Otherwise the model writes an observation itself, a guess', 'To save memory', 'The model cannot write that word', 'To clear the KV cache'], answer: 0, why: 'The model has learned the format, so it happily continues with a made-up result; the stop string hands control back to the program first.' },
+      { phase: 'unstopped', q: 'Why stop generation at “Observation”?', options: ['To let the program insert the tool result', 'To save memory', 'The model cannot write that word', 'To clear the KV cache'], answer: 0, why: 'If generation continues, the model can invent a plausible result. Stopping at the marker lets the program insert the actual observation.' },
     ],
     recap: [
-      'A ReAct agent alternates Thought, Action and Observation lines in one growing context.',
-      'The model only writes text; the host program stops generation, parses the action, runs the tool and appends the actual result.',
-      'Every turn lengthens the context so prefix caching matters, and the stop string stops the model from inventing tool output.',
+      'Each round adds a Thought, an Action and the tool’s Observation to the ReAct trace.',
+      'In this ReAct loop the host parses the model’s action, runs the tool and appends its result as the observation.',
+      'Stopping at the observation marker gives the host a chance to insert the actual result. A cached prefix can save work on the next call.',
     ],
   },
   toolcalling: {
@@ -891,13 +891,13 @@ const LEARN: Record<string, Learn> = {
       { phase: 'constrain', q: 'With constrained decoding, what happens to a token that cannot continue a valid call?', options: ['Its probability is set to zero before the next token is chosen', 'It is chosen less often', 'It is swapped for the nearest valid token afterwards', 'The whole call is retried'], answer: 0, why: 'Its logit is set to −∞, so after softmax it has probability zero and the remaining tokens are renormalised, as in a causal mask.' },
     ],
     recap: [
-      'Tools reach the model as JSON schemas in its system prompt, written there by the chat template.',
-      'The model writes a call as JSON in <tool_call> tags; the program parses, validates and runs it, and returns the result in a <tool_response>.',
-      'Calling or answering directly is a next-token choice; constrained decoding can guarantee the call is well formed.',
+      'Qwen’s chat template puts each tool’s name, description and parameter schema into the system prompt.',
+      'In this example the model generates a JSON call between <tool_call> tags. The host checks the arguments, runs the function and returns the result.',
+      'Constraining the next token can enforce the call format. The host still needs to check whether the requested operation and arguments are appropriate.',
     ],
   },
   rag: {
-    refs: [["Lewis et al. 2020, Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks", "https://arxiv.org/abs/2005.11401"], ["Reimers & Gurevych 2019, Sentence-BERT", "https://arxiv.org/abs/1908.10084"], ["sentence-transformers/all-MiniLM-L6-v2, the embedding model used here", "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2"], ["Malkov & Yashunin 2016, HNSW approximate nearest neighbours", "https://arxiv.org/abs/1603.09320"]],
+    refs: [["Lewis et al. 2020, Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks", "https://arxiv.org/abs/2005.11401"], ["Reimers & Gurevych 2019, Sentence-BERT", "https://arxiv.org/abs/1908.10084"], ["sentence-transformers/all-MiniLM-L6-v2, the embedding model used here", "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2"], ["Malkov & Yashunin 2016, HNSW approximate nearest neighbours", "https://arxiv.org/abs/1603.09320"], ["Kwon et al. 2023, Efficient Memory Management for Large Language Model Serving with PagedAttention", "https://arxiv.org/abs/2309.06180"]],
     code: {
       lines: [
         'embedder = SentenceTransformer("all-MiniLM-L6-v2")',
@@ -912,12 +912,12 @@ const LEARN: Record<string, Learn> = {
     },
     checks: [
       { phase: 'rank', q: 'Why is the dot product enough to rank passages here?', options: ['Every vector was scaled to length 1, so the dot product is the cosine similarity', 'MiniLM outputs probabilities', 'The passages are sorted alphabetically first', 'Longer passages always score higher'], answer: 0, why: 'Cosine similarity divides the dot product by both lengths; when both lengths are 1, that division does nothing.' },
-      { phase: 'miss', q: 'The question shares no words with the passage that answers it, and retrieval misses it. What changed in the model?', options: ['Nothing: the model only sees what retrieval put in its prompt', 'Its weights were updated by the wrong passages', 'Its vocabulary shrank', 'Its temperature rose'], answer: 0, why: 'Retrieval only chooses the text in the prompt. A miss leaves the model with the wrong context, and the best it can do is say so.' },
+      { phase: 'miss', q: 'What changes when the retriever selects passages that do not answer the question?', options: ['The prompt includes those passages. The model’s weights stay the same.', 'Its weights were updated by the wrong passages', 'Its vocabulary shrank', 'Its temperature rose'], answer: 0, why: 'Retrieval changes the context for this request. To answer from that context, the model needs a passage that supports its claim.' },
     ],
     recap: [
-      'Passages are embedded once; a question is embedded the same way and compared with every passage by cosine similarity.',
-      'The closest passages are pasted into the prompt, and the model answers from them; nothing in the model changes.',
-      'Retrieval can miss, by wording or because no passage holds the answer, and the answer is only as good as what was retrieved.',
+      'This retriever encodes the question and each passage with the same model, then ranks passages by cosine similarity.',
+      'The selected passages enter the prompt. The language model uses the added context without changing its weights.',
+      'Check both the retrieved evidence and the answer. A relevant passage can rank too low, and the collection may lack the information altogether.',
     ],
   },
   mcp: {
@@ -938,13 +938,13 @@ const LEARN: Record<string, Learn> = {
       at: { protocol: [1, 2, 6], schema: [2, 3], cost: [3], choice: [4, 5], skills: [8, 9], follow: [9] },
     },
     checks: [
-      { phase: 'schema', q: 'Who sends tools/call to the MCP server?', options: ['The host, after it reads the model’s tool call', 'The model, directly', 'The server, on its own', 'The user'], answer: 0, why: 'The model only writes text in its own tool-call format. The host parses it and speaks MCP to the server.' },
-      { phase: 'skills', q: 'What does a skill cost in the context before it is used?', options: ['Its name and one line of description', 'Its whole instructions', 'Nothing at all', 'Its scripts and reference files'], answer: 0, why: 'Only the list of names and descriptions is in the prompt; the body is loaded with a tool call when a task needs it.' },
+      { phase: 'schema', q: 'Who sends tools/call to the MCP server?', options: ['The host’s MCP client, after the host parses the call', 'The model, directly', 'The server, on its own', 'The user'], answer: 0, why: 'The model proposes a tool call in its own format. The host parses the proposal and sends the request through an MCP client.' },
+      { phase: 'skills', q: 'What does the prompt include for each skill before the host loads its instructions?', options: ['Its name and one line of description', 'Its whole instructions', 'Nothing at all', 'Its scripts and reference files'], answer: 0, why: 'Only the list of names and descriptions is in the prompt; the body is loaded with a tool call when a task needs it.' },
     ],
     recap: [
-      'MCP is one protocol for tools: a host connects to servers, lists their tools and calls them for the model.',
-      'Every listed tool becomes a schema in the prompt, so each one costs tokens on every call.',
-      'Skills keep a line per skill in the context and load the full instructions only when a task needs them.',
+      'An MCP client uses tools/list to discover a server’s tools and tools/call to request execution.',
+      'This host sends all listed tool definitions on each call. The resulting token cost depends on how many tools it exposes and how long their definitions are.',
+      'A host can list skill names and descriptions first, then load the relevant SKILL.md instructions on demand.',
     ],
   },
   multiagent: {
@@ -961,13 +961,13 @@ const LEARN: Record<string, Learn> = {
       at: { single: [], split: [0, 4, 5], worker: [1, 2], reports: [2, 5], timeline: [5], cost: [1, 2] },
     },
     checks: [
-      { phase: 'worker', q: 'What does a worker see of the user’s original request?', options: ['Only what the orchestrator wrote into its task', 'The whole request', 'The request and the other workers’ reports', 'Everything the orchestrator has read'], answer: 0, why: 'A worker starts from an empty context with its own instructions and its task; the handoff is all it gets.' },
+      { phase: 'worker', q: 'What does a worker see of the user’s original request?', options: ['Only what the orchestrator wrote into its task', 'The whole request', 'The request and the other workers’ reports', 'Everything the orchestrator has read'], answer: 0, why: 'A worker receives its instructions and the delegated task. It has no access to the coordinator’s conversation beyond that handoff.' },
       { phase: 'cost', q: 'Why did the multi-agent run process more tokens than one agent?', options: ['Every worker reads its own instructions and fact sheet, and there are more model calls', 'Workers use a bigger model', 'The orchestrator reads every fact sheet', 'Reports are longer than fact sheets'], answer: 0, why: 'Splitting repeats the fixed costs (instructions, tool schemas) in every context and adds calls; in exchange each context stays small and the workers can run at once.' },
     ],
     recap: [
-      'An orchestrator hands pieces of a task to worker agents with a tool call; each worker starts from an empty context.',
-      'Workers do their own tool calls and return short reports; the orchestrator never sees their full contexts.',
-      'The split costs more tokens overall but keeps contexts small and lets independent work run in parallel.',
+      'Here the coordinator sends each worker a task. The worker starts with its own instructions and that task.',
+      'The workers return short reports. The coordinator does not receive their full tool results in this setup.',
+      'The workers could run in parallel. In this example, both the total token count and the largest individual context grew after the split.',
     ],
   },
   context: {
@@ -991,7 +991,7 @@ const LEARN: Record<string, Learn> = {
       'In this example, tool results took up 77% of the context on the second call.',
       'Clearing old tool results keeps the model’s own turns but drops what the tools said.',
       'Compaction replaces the context with the model’s summary; whatever the summary leaves out has to be read again.',
-      'Making room only helps if the agent reads back what it threw away; here it did not: after clearing it answered wrong, and after compaction it stopped without an answer.',
+      'Here the agent gave an incorrect answer after clearing. After compaction it stopped without calling the tool that could recover the missing evidence.',
     ],
   },
   harness: {
@@ -1008,13 +1008,13 @@ const LEARN: Record<string, Learn> = {
       at: { file: [0, 1, 2, 3], first: [2], check: [3, 5], stuck: [1, 5], retry: [5], cost: [1] },
     },
     checks: [
-      { phase: 'file', q: 'What does a new session know about the work done before it?', options: ['Only what the progress file says', 'Everything earlier sessions read', 'The last session’s context', 'Nothing at all'], answer: 0, why: 'Each session starts from an empty context with the system prompt and the file; anything not written into the file is gone.' },
+      { phase: 'file', q: 'What does a new session know about the work done before it?', options: ['Only what the progress file says', 'Everything earlier sessions read', 'The last session’s context', 'Nothing at all'], answer: 0, why: 'Each session receives the system prompt and reads the file. Earlier observations must be recorded there if later sessions will need them.' },
       { phase: 'stuck', q: 'Why did sessions 5–7 record the same wrong value?', options: ['They read the same file and decoding was greedy, so the same input gave the same output', 'The checker was broken', 'The model remembered its earlier answer', 'The tools returned different sheets'], answer: 0, why: 'Each read the same file: the note only said the check failed, and greedy decoding turns the same tokens into the same reply.' },
     ],
     recap: [
-      'A harness splits a long task into sessions that each start from an empty context and share a progress file.',
-      'A checker program, not the model, decides whether an item is done, and writes failures back into the file.',
-      'A session only knows what the file says, so a useful failure note says what to do differently.',
+      'The harness starts a fresh session for each attempt. A progress file carries results and error reports between sessions.',
+      'An independent checker decides which items pass and records any errors in the progress file.',
+      'The next session reads that file. A useful failure note identifies the input or calculation to revisit.',
     ],
   },
   backprop: {
@@ -1036,12 +1036,12 @@ const LEARN: Record<string, Learn> = {
     },
     checks: [
       { phase: 'linear', q: 'In dW = Xᵀ · dY, what is summed over?', options: ['The positions (and, in a batch, every example)', 'The output dimensions', 'The layers', 'Nothing: each weight sees one position'], answer: 0, why: 'A weight is used at every position, so its gradient adds up its blame from each of them; a batch simply adds more rows to X and dY.' },
-      { phase: 'depth', q: 'Why does the gradient not fade away through 12 blocks?', options: ['Each block adds to the residual stream, and the add passes the gradient back unchanged', 'LayerNorm amplifies it', 'The learning rate compensates', 'The attention weights sum to 1'], answer: 0, why: 'x + f(x) has slope 1 + f′, so the gradient always has a direct path around every block.' },
+      { phase: 'depth', q: 'What gives the gradient a direct path through all 12 blocks?', options: ['The identity branch of each residual addition', 'LayerNorm amplifies it', 'The learning rate compensates', 'The attention weights sum to 1'], answer: 0, why: 'For y = x + f(x), the Jacobian is I + J_f. The identity term carries a copy of the incoming gradient. The branch through f contributes as well.' },
     ],
     recap: [
       'Backpropagation applies the chain rule from the loss backwards and gets every weight’s gradient in one pass.',
       'For a linear layer, dW = Xᵀ · dY (summed over positions) and dX = dY · Wᵀ is passed down.',
-      'Residual adds keep the gradient alive through depth; finite differences confirm the numbers.',
+      'Residual connections provide direct gradient paths. Central differences can check selected derivatives numerically.',
     ],
   },
   optimizer: {
@@ -1061,14 +1061,14 @@ const LEARN: Record<string, Learn> = {
       at: { sgd: [3, 5], momentum: [6], adam: [0, 6, 7], decay: [0, 7], muon: [8], schedule: [1, 5], memory: [0, 6] },
     },
     checks: [
-      { phase: 'adam', q: 'Why does Adam cope with the narrow valley better than plain gradient descent?', options: ['It divides each weight’s step by the size of that weight’s own gradients', 'It uses a larger learning rate', 'It computes the exact minimum', 'It ignores the steep direction'], answer: 0, why: 'Dividing by √v evens out the scales, so a step size that is safe across the valley is not also tiny along it.' },
-      { phase: 'memory', q: 'Roughly how many bytes per weight does mixed-precision Adam training keep?', options: ['About 16: bf16 weights and gradients, fp32 master weights, m and v', 'About 2, the same as serving', 'About 4', 'About 64'], answer: 0, why: '2 + 2 + 4 + 4 + 4 = 16 bytes, before activations; serving needs only the 2-byte weights.' },
+      { phase: 'adam', q: 'Why does Adam make faster progress along this example’s narrow valley?', options: ['It scales each coordinate using its history of squared gradients', 'It uses a larger learning rate', 'It computes the exact minimum', 'It ignores the steep direction'], answer: 0, why: 'Adam divides each corrected first moment by the square root of its corrected second moment plus ε. Here this helps in the direction with smaller gradients.' },
+      { phase: 'memory', q: 'How many bytes per parameter does the mixed-precision Adam setup shown here use, excluding activations?', options: ['About 16: bf16 weights and gradients, fp32 master weights, m and v', 'About 2, the same as serving', 'About 4', 'About 64'], answer: 0, why: 'Here the weight, gradient, master weight and two Adam moments take 2 + 2 + 4 + 4 + 4 = 16 bytes. Inference also needs memory for activations and caches.' },
     ],
     recap: [
-      'Plain gradient descent zigzags when directions have very different steepness; momentum smooths it.',
+      'On this loss surface, gradient descent oscillates across the valley. Momentum accumulates updates along its length.',
       'Adam scales each weight’s step by its own gradient history; AdamW adds weight decay directly to the weights.',
-      'Muon evens out the directions of a whole matrix’s update with a few matrix products; some recent large models, Kimi K2 and DeepSeek-V4, train most matrices with it.',
-      'The learning rate is warmed up, then decayed, and Adam’s state makes training cost about 16 bytes per weight.',
+      'Muon applies Newton–Schulz iterations to approximately orthogonalize a momentum update matrix.',
+      'The example schedule uses a linear warmup followed by cosine decay. The mixed-precision setup stores about 16 bytes per parameter before activations.',
     ],
   },
   bpetrain: {
@@ -1089,13 +1089,13 @@ const LEARN: Record<string, Learn> = {
       at: { bytes: [0, 1], count: [4, 5, 6], merge: [3, 7, 8, 9], vocab: [3], gpt2: [8] },
     },
     checks: [
-      { phase: 'count', q: 'Why can a pair not span two words?', options: ['Pairs are counted inside each pre-split word only', 'Spaces are removed first', 'The merge list is sorted alphabetically', 'Bytes of different words are different'], answer: 0, why: 'Training counts pairs within the pieces the pre-tokenizer produced, so no merge ever joins a word to the next one.' },
-      { phase: 'vocab', q: 'What does a larger vocabulary cost?', options: ['A bigger embedding and output layer, and rarer tokens with less training each', 'Longer sequences', 'Slower tokenizing only', 'Nothing'], answer: 0, why: 'Every token needs its own rows in the input and output matrices, and its row is only trained when the token appears.' },
+      { phase: 'count', q: 'Why can’t this BPE trainer merge symbols across a pre-tokenization boundary?', options: ['It counts adjacent pairs separately inside each piece', 'Spaces are removed first', 'The merge list is sorted alphabetically', 'Bytes of different words are different'], answer: 0, why: 'The pre-tokenizer fixes the piece boundaries. Both training and encoding respect those boundaries.' },
+      { phase: 'vocab', q: 'What does a larger vocabulary cost?', options: ['More rows in the embedding and output matrices', 'Longer sequences', 'Slower tokenizing only', 'Nothing'], answer: 0, why: 'Each vocabulary entry needs an input vector and an output score. Tied embeddings let both operations share one matrix. A full softmax can update output rows even for tokens absent from the input.' },
     ],
     recap: [
-      'BPE starts from the 256 bytes and repeatedly merges the most frequent adjacent pair within words.',
-      'The ordered list of merges is the tokenizer; encoding replays it.',
-      'More merges give fewer tokens per word at the cost of a bigger vocabulary.',
+      'Byte-level BPE starts with symbols for all 256 byte values and repeatedly merges a frequent adjacent pair within the pre-tokenized pieces.',
+      'The tokenizer uses merge ranks to decide which adjacent pair to combine next.',
+      'A larger vocabulary can shorten sequences while increasing the size of the embedding matrix.',
     ],
   },
   scaling: {
@@ -1112,13 +1112,13 @@ const LEARN: Record<string, Learn> = {
       at: { size: [], tokens: [], fit: [0, 1], compute: [2, 3, 4, 5], models: [5] },
     },
     checks: [
-      { phase: 'compute', q: 'With a fixed compute budget, why is the loss worse for a very large model?', options: ['It can only be trained on few tokens, so it is under-trained', 'Large models always overfit', 'Its learning rate is too low', 'It has too few layers'], answer: 0, why: 'C ≈ 6ND: a larger N leaves fewer tokens D, and the data term B/D^β grows faster than the size term falls.' },
-      { phase: 'models', q: 'Why train LLaMA 3 8B on about 1,900 tokens per parameter, far past the compute-optimal 20?', options: ['A smaller, longer-trained model reaches good quality and is much cheaper to serve', 'The Chinchilla fit is wrong', 'Tokens are free', 'To reduce training compute'], answer: 0, why: 'Compute-optimal minimizes training cost for a given loss; a model that will serve billions of requests is worth over-training to keep it small.' },
+      { phase: 'compute', q: 'In this fit, why can adding parameters raise the loss at a fixed compute budget?', options: ['The budget leaves too few training tokens for the larger model', 'Large models always overfit', 'Its learning rate is too low', 'It has too few layers'], answer: 0, why: 'C ≈ 6ND: a larger N leaves fewer tokens D, and the data term B/D^β grows faster than the size term falls.' },
+      { phase: 'models', q: 'Why train Llama 3 8B on roughly 1,900 tokens per parameter when a common training-budget estimate suggests about 20?', options: ['A smaller model trained longer can be cheaper to serve at a target quality', 'The Chinchilla fit is wrong', 'Tokens are free', 'To reduce training compute'], answer: 0, why: 'The compute-optimal trade-off considers training alone. When a model serves many requests, inference costs can also influence the choice of size.' },
     ],
     recap: [
-      'Loss falls smoothly as a power law in parameters, data and compute; three GPT-2 sizes show it on unseen text.',
-      'Chinchilla’s fit L = E + A/N^α + B/D^β puts the compute-optimal point near 20 training tokens per parameter.',
-      'Production models deliberately trade this off: GPT-3 was under-trained, whereas LLaMA 3 was over-trained to keep inference cheap.',
+      'Loss falls as GPT-2 grows across these three measurements. A power-law fit describes the trend over the range shown.',
+      'The Chinchilla study suggests scaling parameters and training tokens together. About 20 tokens per parameter is a rough guide. The fitted equation on this page gives different ratios at different budgets.',
+      'GPT-3 and Llama 3 used very different numbers of training tokens per parameter. Model size affects inference cost as well as training cost.',
     ],
   },
   lora: {
@@ -1139,12 +1139,12 @@ const LEARN: Record<string, Learn> = {
     },
     checks: [
       { phase: 'idea', q: 'Why does B start at zero?', options: ['So A·B = 0 and training starts from the unchanged pretrained model', 'To save memory', 'Because A is random and B must match it', 'So the rank starts at zero and grows'], answer: 0, why: 'With B = 0 the adapted layer computes exactly what the frozen layer does; the change grows only as training needs it.' },
-      { phase: 'rank', q: 'When is LoRA’s low-rank bet a good one?', options: ['For narrow fine-tunes, whose weight changes are close to low-rank', 'For any amount of training', 'Only for attention matrices', 'Only when r is larger than the matrix'], answer: 0, why: 'A narrow task needs a small change in a few directions; broad post-training like Qwen’s changes weights in every direction, which a low rank cannot capture.' },
+      { phase: 'rank', q: 'When can low-rank adapters capture most of a full fine-tuning update?', options: ['When most of the update’s squared norm lies in a few singular directions', 'For any amount of training', 'Only for attention matrices', 'Only when r is larger than the matrix'], answer: 0, why: 'The decay of the singular values matters. In the two matrices shown, a low-rank approximation retains much more of the GPT-2 update than of the Qwen3 update.' },
     ],
     recap: [
-      'LoRA freezes W and learns ΔW = A·B with a small rank r, a fraction of a percent of the weights.',
-      'Only the adapters need gradients and optimizer state; after training they can be merged into W for free.',
-      'Narrow fine-tunes change weights in few directions, so a low rank suffices; broad post-training does not.',
+      'LoRA freezes W and learns an update A · B with rank at most r. The number of trainable parameters depends on r and the matrices selected.',
+      'Training only the adapters saves gradient and optimizer memory. The update can be merged into W before inference.',
+      'A low-rank approximation fits some updates better than others. Compare the singular values of each update matrix.',
     ],
   },
   distill: {
@@ -1167,9 +1167,9 @@ const LEARN: Record<string, Learn> = {
       { phase: 'today', q: 'A lab wants to distill a model behind an API that returns only text. Which route is open?', options: ['Fine-tune the student on text the teacher writes', 'Match the teacher’s logits with a KL loss', 'Neither: distillation needs the teacher’s weights', 'Copy the teacher’s attention layers'], answer: 0, why: 'Matching logits needs the teacher’s probabilities over a shared vocabulary. Text is all a student needs for sequence-level distillation, which is how DeepSeek’s R1-Distill models were made.' },
     ],
     recap: [
-      'Distillation trains a small student on a big teacher’s whole next-token distribution, not only the one-hot label.',
+      'The student in this example learns from the teacher’s distribution over the next token as well as the observed target.',
       'A temperature T above 1 flattens the teacher’s distribution; the loss is a KL divergence scaled by T², often mixed with the label loss.',
-      'Students that share the teacher’s tokenizer can match its logits; any student can train on the teacher’s text.',
+      'Comparing token distributions directly requires aligned vocabularies. Training on generated text lets the student use its own tokenizer.',
     ],
   },
   dpo: {
@@ -1188,12 +1188,12 @@ const LEARN: Record<string, Learn> = {
     },
     checks: [
       { phase: 'dpo', q: 'At the first step, when the policy equals the reference, what is the DPO loss?', options: ['ln 2 ≈ 0.693, since both implicit rewards are 0', '0', '1', 'It depends on the answers'], answer: 0, why: 'Both log-ratios are 0, so the margin is 0 and −log σ(0) = ln 2.' },
-      { phase: 'rl', q: 'With a small β, where does the RLHF loop leave the probabilities?', options: ['Piled onto the highest-scoring token', 'Where they started', 'Spread evenly over all tokens', 'On the token GPT-2 liked most'], answer: 0, why: 'The loop settles at π_ref · exp(r / β). A small β makes the reward term dominate, so almost all probability goes to the best-scoring token; a large β keeps it near the start.' },
-      { phase: 'effect', q: 'In this run, how did the margins mostly grow?', options: ['The rejected answers’ probabilities fell far', 'The chosen answers became near-certain', 'The reference model changed', 'β grew'], answer: 0, why: 'The chosen log-probabilities moved a little; the rejected ones dropped by tens of nats. Lowering the rejected answer is the cheapest way to widen the gap.' },
+      { phase: 'rl', q: 'With a small positive β, where does the optimal policy concentrate probability in this example?', options: ['Piled onto the highest-scoring token', 'Where they started', 'Spread evenly over all tokens', 'On the token GPT-2 liked most'], answer: 0, why: 'At the optimum the probability of each token is proportional to π_ref · exp(r / β). A small positive β amplifies reward differences. A larger β keeps the policy closer to the reference.' },
+      { phase: 'effect', q: 'In this run, how did the margins mostly grow?', options: ['The rejected answers’ probabilities fell far', 'The chosen answers became near-certain', 'The reference model changed', 'β grew'], answer: 0, why: 'In this run the chosen log probabilities moved only slightly, while the rejected log probabilities fell by tens of nats. Both changes can widen the margin.' },
     ],
     recap: [
-      'Preference tuning learns from pairs of answers where one was preferred, which is easier to collect than written answers.',
-      'RLHF trains a reward model and then optimizes the policy with PPO and a KL penalty; DPO gets the same objective from one loss.',
+      'Each preference pair records a prompt, a chosen answer and a rejected answer.',
+      'A common RLHF pipeline fits a reward model and optimizes a policy with PPO and a KL penalty. DPO uses a classification loss on preference pairs and a reference model.',
       'DPO’s loss compares log-probability ratios to a frozen reference; it can widen the gap by pushing rejected answers down.',
     ],
   },
@@ -1211,13 +1211,13 @@ const LEARN: Record<string, Learn> = {
       at: { chat: [0], grade: [1, 2, 3, 4], before: [5], sharp: [4], untrained: [2] },
     },
     checks: [
-      { phase: 'grade', q: 'Which tokens does SFT’s loss count?', options: ['Only the answer’s tokens (and its end marker)', 'Every token of the conversation', 'Only the user’s question', 'Only special tokens'], answer: 0, why: 'The prompt and template tokens get the ignore label, so the model is trained to write answers, not to predict the user.' },
-      { phase: 'sharp', q: 'Why does the tuned model give a human-written answer a higher loss than the base model does?', options: ['It has become very sure of its own phrasing, so other wordings get less probability', 'The answer is wrong', 'It forgot English', 'Its vocabulary changed'], answer: 0, why: 'Post-training concentrates probability on the model’s own style of answer; its own answer costs 0.12 nats per token, a different wording much more.' },
+      { phase: 'grade', q: 'Which targets contribute to the SFT loss in this example?', options: ['Only the answer’s tokens (and its end marker)', 'Every token of the conversation', 'Only the user’s question', 'Only special tokens'], answer: 0, why: 'The loss mask excludes the prompt and role markers. Those tokens still provide context for predicting the answer.' },
+      { phase: 'sharp', q: 'Why is the model’s loss higher on this example answer after post-training?', options: ['It assigns low probability to some of the author’s wording', 'The answer is wrong', 'It forgot English', 'Its vocabulary changed'], answer: 0, why: 'On this prompt, the post-trained model averages 0.12 nats per token on its own answer. Low probabilities where the example uses different words raise its mean loss.' },
     ],
     recap: [
-      'SFT is the pretraining loss on chat-formatted conversations, counted only on the answers.',
-      'It turns a text continuer into an assistant that answers and stops.',
-      'Tuned models become sure of their own phrasing, and masked tokens get no training at all.',
+      'In this chat example, supervised fine-tuning uses next-token cross-entropy on the assistant’s reply and its end marker.',
+      'The chat template identifies each speaker. In this example the post-trained model answers the question directly.',
+      'Masking a target removes its own loss term. The token can still influence predictions that follow.',
     ],
   },
 }

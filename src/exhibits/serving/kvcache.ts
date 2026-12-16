@@ -33,22 +33,22 @@ const OUT = Array.from({ length: SHOW }, (_, d) => W.reduce((s, w, j) => s + w *
 const kib = (layers: number, kvHeads: number, dHead: number) => (2 * layers * kvHeads * dHead * 2) / 1024
 const MODELS: [string, number, string][] = [
   ['GPT-2 small', kib(12, 12, 64), '12 layers · 12 heads × 64'],
-  ['LLaMA 3 8B', kib(32, 8, 128), '32 layers · 8 kv heads × 128'],
-  ['LLaMA 3 70B', kib(80, 8, 128), '80 layers · 8 kv heads × 128'],
-  ['DeepSeek-V3', ((512 + 64) * 61 * 2) / 1024, '61 layers · MLA latent 576'],
+  ['Llama 3 8B', kib(32, 8, 128), '32 layers · 8 kv heads × 128'],
+  ['Llama 3.1 70B', kib(80, 8, 128), '80 layers · 8 kv heads × 128'],
+  ['DeepSeek-V3', ((512 + 64) * 61 * 2) / 1024, '61 layers · 512 latent + 64 RoPE'],
 ]
 
 const COMPARE: Record<string, [string, string]> = {
   loop: ['GPT-2’s sampling loop', 'anatomy/unembed?phase=sample'], prefill: ['GPT-2’s q, k, v', 'anatomy/attention?phase=qkv'], step: ['GPT-2’s scores', 'anatomy/attention?phase=scores'],
-  size: ['LLaMA’s GQA', 'lineage/llama?phase=gqa'], bound: ['Mixtral’s active parameters', 'lineage/mixtral?phase=params'],
+  size: ['Llama’s GQA', 'lineage/llama?phase=gqa'], bound: ['Mixtral’s active parameters', 'lineage/mixtral?phase=params'],
 }
 
 const CAPS: Record<string, [string, string]> = {
-  loop: ['GPT-2 writes one token at a time, and each new token attends to every earlier one. Those tokens’ keys and values never change once computed, so a serving system keeps them in a KV cache instead of recomputing the whole prefix at every step.', 'K, V rows computed: n(n + 1) / 2 → n'],
-  prefill: ['Prefill runs the entire prompt in one parallel pass, writing every layer’s keys and values to the cache. Values shown come from one GPT-2 attention head (the first 8 of its 64 dimensions).', 'K, V = X · W_K, X · W_V for the whole prompt'],
-  step: [`Each decode step processes one token, computes its q, k and v, appends k and v to the cache and attends over all cached keys in a single row of scores. Values come from GPT-2 layer ${KV.layer + 1}, head ${KV.head + 1}; hover any cell.`, 'q · Kᵀ → softmax → · V'],
-  size: ['The cache holds two vectors (K and V) per token, per layer, per key/value head. It grows with every token of every sequence being served, and at long contexts it outgrows the model’s weights; grouped-query attention, latent attention and paging all attack it.', '2 × layers × kv heads × d_head × 2 bytes'],
-  bound: ['Prefill does many operations for each byte it reads, so it is limited by compute. A decode step reads every weight, and the cache, to produce a single token, so it is limited by memory bandwidth; serving many sequences in one batch is how a GPU’s compute gets used.', 'FLOPs per byte ≈ tokens per weight read'],
+  loop: ['When GPT-2 appends a token, the causal mask prevents earlier positions from seeing it. Their keys and values stay the same. A KV cache saves those vectors for the next step.', 'K, V rows computed: n(n + 1) / 2 → n'],
+  prefill: ['During prefill, the model processes the prompt positions in parallel and stores the keys and values at each layer. The diagram shows the first 8 of 64 dimensions in one GPT-2 head.', 'K, V = X · W_K, X · W_V for the whole prompt'],
+  step: [`A decode step computes q, k and v for the new token. It appends k and v to the cache and compares q with all cached keys, including the new one. Select a cell to see the value in GPT-2 layer ${KV.layer + 1}, head ${KV.head + 1}.`, 'q · Kᵀ → softmax → · V'],
+  size: ['A standard KV cache stores a key and a value per token, layer and KV head. GQA reduces the number of KV heads. MLA compresses what is stored. Paging changes how the space is allocated.', '2 × layers × kv heads × d_head × 2 bytes'],
+  bound: ['In this estimate, prefill reuses each weight across many tokens and can be compute-bound. Decoding one sequence at a time often hits the memory bandwidth limit first. Batching lets several sequences share a weight read.', 'FLOPs per byte ≈ tokens per weight read'],
 }
 
 export function mountKvCache(root: HTMLElement, nav: Nav): () => void {
@@ -207,9 +207,9 @@ function scenes({ stage, ctx, mk, k }: Env) {
       ctx.fillText(name === 'GPT-2 small' ? 'max 1,024 tokens' : `${gib >= 10 ? Math.round(gib) : gib.toFixed(1)} GiB`, Wd - pad - 190, y + 19)
     })
     const la = eout(clamp((p - 0.62) / 0.1))
-    caption('LLaMA 3 70B’s weights take 140 GB in 16-bit; its cache for one 128K-token sequence takes 40 GiB,', x0, top + 44 + MODELS.length * rowH + 20, la, C.ink2, 'left')
-    caption('and a server holds many sequences at once', x0, top + 44 + MODELS.length * rowH + 38, la, C.ink2, 'left')
-    mk.formula = { segs: [['bytes per token = 2 × layers × kv heads × d_head × 2', C.ink], ['     ·     ', C.mute], ['GPT-2 small: 2 × 12 × 12 × 64 × 2 = 36 KiB', C.ink2]], note: 'The 2 in front is for K and V; the last 2 is bytes per 16-bit number. Grouped-query attention cuts the kv heads, latent attention replaces them with one small latent, quantization cuts the bytes.' }
+    caption('Llama 3.1 70B uses about 140 GB for 16-bit weights. A full 128K-token KV cache takes 40 GiB per sequence.', x0, top + 44 + MODELS.length * rowH + 20, la, C.ink2, 'left')
+    caption('Multiply by the number of sequences with independent caches.', x0, top + 44 + MODELS.length * rowH + 38, la, C.ink2, 'left')
+    mk.formula = { segs: [['bytes per token = 2 × layers × kv heads × d_head × 2', C.ink], ['     ·     ', C.mute], ['GPT-2 small: 2 × 12 × 12 × 64 × 2 = 36 KiB', C.ink2]], note: 'The first 2 counts K and V. The last 2 is the byte width of each 16-bit value. In this DeepSeek-V3 example, MLA caches a compressed vector plus a separate positional key.' }
   }
 
   /* ---------- scene 5: the roofline ---------- */

@@ -38,7 +38,7 @@ export function mountFoundations(root: HTMLElement, _nav: Nav): () => void {
     subtitle: 'four calculations used in the diagrams',
     specs: [{ label: 'shown', value: 'small examples' }, { label: 'takes', value: '≈ 30 s' }],
   })
-  const stage = new Stage(frame.stageHost, 1040, 470, 'Foundations: a dot product as a similarity score, a matrix product as many dot products laid out row against column, softmax turning scores into probabilities, and a one-hot row times a matrix picking out one row.')
+  const stage = new Stage(frame.stageHost, 1040, 470, 'The diagrams show a dot product, matrix multiplication, softmax and a lookup with a one-hot vector.')
   const ctx = stage.ctx
   const player = new Player(PHASES, frame.controls, { playing: !reduced })
   teach(player, 'foundations')
@@ -66,7 +66,7 @@ export function mountFoundations(root: HTMLElement, _nav: Nav): () => void {
     // the geometric view: the same score is large when two arrows point the same way
     const gx = stage.W * 0.62, gy = top + 150, R = 58, ga = eout(clamp((p - 0.5) / 0.2))
     title('A SIMILARITY SCORE', gx - R, top + 12, ga)
-    const pairs: [number, string][] = [[0.35, 'same way'], [Math.PI / 2, 'at right angles'], [Math.PI * 0.9, 'opposite']]
+    const pairs: [number, string][] = [[0.35, 'acute angle'], [Math.PI / 2, 'at right angles'], [Math.PI * 0.9, 'obtuse angle']]
     pairs.forEach(([ang, label], i) => {
       const cx = gx + i * (R * 2 + 44), base = -0.4
       ctx.strokeStyle = rgba(C.ink, 0.18 * ga); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, gy, R, 0, 7); ctx.stroke()
@@ -79,7 +79,7 @@ export function mountFoundations(root: HTMLElement, _nav: Nav): () => void {
       ctx.fillText(`a · b = ${fmt(Math.cos(ang))}`, cx, gy + R + 14)
       ctx.font = F.small; ctx.fillStyle = rgba(C.mute, ga); ctx.fillText(label, cx, gy + R + 34)
     })
-    mk.formula = { segs: [['a · b  =  Σₖ aₖ bₖ  =  ', C.mute], [a.map((v, i) => `${fmtF(v)}×${fmtF(b[i])}`).join(' + '), C.ink2], ['  =  ', C.mute], [fmtF(sum), C.ink]], note: 'Multiply matching numbers and add them up. For vectors of the same length it is large when they point the same way, 0 at right angles and negative when opposite; attention scores and logits are dot products.' }
+    mk.formula = { segs: [['a · b  =  Σₖ aₖ bₖ  =  ', C.mute], [a.map((v, i) => `${fmtF(v)}×${fmtF(b[i])}`).join(' + '), C.ink2], ['  =  ', C.mute], [fmtF(sum), C.ink]], note: 'With both vector lengths fixed, the dot product is largest when the vectors point the same way. It is 0 at a right angle and negative at an obtuse angle.' }
   }
 
   /* ---------- matrix product ---------- */
@@ -114,7 +114,7 @@ export function mountFoundations(root: HTMLElement, _nav: Nav): () => void {
       ctx.fillText(s2 > 0.5 ? (pr[i] * 100).toFixed(1) + '%' : s1 > 0.5 ? fmtF(e[i]) : fmtF(sv), x + bw / 2, Math.min(yv, base) - 4)
       ctx.font = F.small; ctx.textBaseline = 'top'; ctx.fillStyle = rgba(C.mute, fin); ctx.fillText(`score ${fmtF(sv)}`, x + bw / 2, base + 8)
     })
-    mk.formula = { segs: [['softmax(s)ₖ  =  exp(sₖ) / Σ exp(s)', C.ink], ['   ·   Σ exp = ', C.mute], [fmtF(z), C.ink2]], note: 'exp makes every score positive and widens the gaps; dividing by the sum makes the results add up to 1. The largest score gets most of the weight, but never all of it.' }
+    mk.formula = { segs: [['softmax(s)ₖ  =  exp(sₖ) / Σ exp(s)', C.ink], ['   ·   Σ exp = ', C.mute], [fmtF(z), C.ink2]], note: 'Divide each exponential by the sum of all the exponentials. The weights add up to 1. The highest score gets the largest weight, which can still be less than half.' }
   }
 
   /* ---------- one-hot ---------- */
@@ -144,10 +144,10 @@ export function mountFoundations(root: HTMLElement, _nav: Nav): () => void {
   }
 
   const CAPS: Record<string, [string, string]> = {
-    dot: ['A dot product multiplies two vectors number by number and adds the results. It works as a similarity score: large when the vectors point the same way.', 'a · b = Σ aₖ bₖ'],
-    matmul: ['A matrix product is a grid of dot products: cell (i, j) takes row i of A and column j of B. Every page draws it this way, with A on the left and B above.', '[3 × 4] · [4 × 3] → [3 × 3]'],
-    softmax: ['Softmax turns any list of scores into positive weights that sum to 1, keeping their order. Attention and next-token prediction both use it.', 'exp(sₖ) / Σ exp(s)'],
-    onehot: ['A one-hot row has a single 1. Multiplied by a matrix, it simply picks out one row: the idea behind the embedding lookup.', 'onehot · M = one row'],
+    dot: ['Multiply the corresponding components and add the products. The three pairs on the right have the same lengths but different angles.', 'a · b = Σ aₖ bₖ'],
+    matmul: ['To find entry (i, j) of AB, take row i of A and column j of B. Their dot product goes where the highlighted row and column meet.', '[3 × 4] · [4 × 3] → [3 × 3]'],
+    softmax: ['Softmax converts scores into weights that sum to 1. In attention the weights apply to positions. In next-token prediction they give probabilities for vocabulary entries.', 'exp(sₖ) / Σ exp(s)'],
+    onehot: ['A one-hot row has a single 1 and zeros elsewhere. Multiplying it by a matrix selects the row at that position, just as an embedding lookup does.', 'onehot · M = one row'],
   }
   if (reduced && player.t === 0) player.t = player.start('matmul') + 5
   player.describe = (i) => CAPS[PHASES[i].id]

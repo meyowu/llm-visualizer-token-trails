@@ -283,10 +283,10 @@ export function mountMlp(root: HTMLElement, nav: Nav): () => void {
   }
 
   const CAPS: Record<string, [string, string]> = {
-    up: ["Attention moved information between tokens; the MLP works on each token alone, and is thought to hold much of what the model has learned. X (after ln_2) times W_fc plus b_fc widens every token from 8 numbers to 32 (768 → 3,072 in GPT-2): each column is one neuron.", 'GPT-2 [N×768]·[768×3072] · 4.7 MFLOPs / token'],
-    gelu: ['GELU bends every cell on its own: large positive inputs pass almost unchanged, small ones are damped, negative ones are squeezed toward 0 (never below −0.17). Without this bend, W_fc then W_proj would collapse into one 768 × 768 matrix.', 'elementwise · 5 × 32 cells'],
-    down: ['The 32 activations are projected back down to 8 (3,072 → 768), and the bias b_proj is added. W_proj is drawn transposed, so each output dimension is a row sitting directly above the activations it multiplies.', 'GPT-2 [N×3072]·[3072×768] · 4.7 MFLOPs / token'],
-    resid: ['The MLP output is added to the residual stream; no information moved between positions in this sub-layer. Next is block 2.', "h″ = h′ + MLP(ln_2(h′))"],
+    up: ['The MLP applies the same weights at every position. Each column of X · W_fc + b_fc is one neuron’s input. This example expands 8 features to 32. GPT-2 small expands 768 to 3,072.', 'GPT-2 [N×768]·[768×3072] · 4.7 MFLOPs / token'],
+    gelu: ['GELU acts on each number separately. Large positive inputs pass through almost unchanged, and large negative inputs approach zero. Without this nonlinearity, the two projections and their biases would reduce to one affine map.', 'elementwise · 5 × 32 cells'],
+    down: ['The second projection maps 32 activations back to 8 features and adds b_proj. The diagram shows W_proj transposed so each output feature lines up with its weights.', 'GPT-2 [N×3072]·[3072×768] · 4.7 MFLOPs / token'],
+    resid: ['Add each row of the MLP output to the same row of the residual stream. The MLP has kept the positions separate throughout.', "h″ = h′ + MLP(ln_2(h′))"],
   }
 
   if (reduced && player.t === 0) player.t = player.start('gelu') + 4

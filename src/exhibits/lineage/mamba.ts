@@ -48,16 +48,16 @@ const FIXED = scan(DSEL.map(() => DFIX)), SEL = scan(DSEL)
 const KV_PER_TOKEN = 2 * 12 * 768 * 2, STATE = 24 * 1536 * (16 + 3) * 2
 
 const COMPARE: Record<string, [string, string]> = {
-  blocks: ['GPT-2’s block', 'anatomy/layernorm?phase=stream'], cost: ['LLaMA’s KV cache', 'lineage/llama?phase=gqa'], scan: ['the 2017 RNN step', 'lineage/transformer-2017?phase=rnn'],
+  blocks: ['GPT-2’s block', 'anatomy/layernorm?phase=stream'], cost: ['Llama’s KV cache', 'lineage/llama?phase=gqa'], scan: ['the 2017 RNN step', 'lineage/transformer-2017?phase=rnn'],
   select: ['GPT-2’s attention', 'anatomy/attention'], predict: ['GPT-2’s prediction', 'anatomy?phase=pick'],
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['Mamba-130m is GPT-2 small’s size, but it has no attention. Each of its 24 blocks is one mixer: a widening projection, a short causal convolution, a selective state-space scan and a gate. Tokens exchange information only through a state carried from left to right.', '24 × 768 · 130M · no attention'],
-  cost: ['To predict the next token, attention compares it with every earlier token and keeps all their keys and values, so the KV cache grows with every token. Mamba carries a fixed-size state instead: each new token costs the same, and past about 38 tokens its state is smaller than GPT-2’s cache.', 'KV cache n × 36 KiB · state 1.3 MiB'],
-  scan: ['Each channel carries a small state vector (16 numbers in Mamba). Every token decays the old state by Ā, writes the input through B̄ and reads out via C, shown on one example channel with a 4-number state and fixed step size Δ (as in S4).', 'h_t = Ā h_{t−1} + B̄ x_t · y_t = C h_t'],
-  select: ['Mamba makes Δ, B and C depend on the current token: a large Δ writes the token strongly and forgets more past state, while a small Δ preserves memory. On the right, Mamba-130m’s middle layers assign the largest steps to names.', 'Δ_t = softplus(W x_t) · Ā_t = exp(Δ_t A)'],
-  predict: ['Next-token predictions for the same prompt from GPT-2 small (with attention) and Mamba-130m (without attention). Despite similar sizes and different training corpora, both rank plausible places for a cat to sit.', 'same prompt, two architectures'],
+  blocks: ['Mamba-130m has 24 blocks. Each expands the input, runs a short causal convolution and a selective state-space scan, then gates the result. Information passes between positions through the convolution and the recurrent state.', '24 × 768 · 130M · no attention'],
+  cost: ['GPT-2 caches a key and a value for every token in each layer. Mamba keeps a fixed amount of state. At the precision used here, GPT-2 small’s KV cache exceeds Mamba-130m’s state after about 38 tokens.', 'KV cache n × 36 KiB · state 1.3 MiB'],
+  scan: ['Each Mamba-130m channel has a state vector of length 16. The example uses 4 entries and a fixed step size Δ. At each position, Ā updates the previous state, B̄ adds the new input and C reads the result.', 'h_t = Ā h_{t−1} + B̄ x_t · y_t = C h_t'],
+  select: ['Mamba computes Δ, B and C from the input at each position. A larger Δ makes the previous state decay faster. In the prompt on the right, some middle layers take their largest steps at names.', 'Δ_t = softplus(W x_t) · Ā_t = exp(Δ_t A)'],
+  predict: ['Compare the next-token probabilities for the same prompt. GPT-2 small and Mamba-130m both suggest places a cat might sit. Their training data also differs, so the comparison cannot isolate the effect of attention.', 'same prompt, two architectures'],
 }
 
 export function mountMamba(root: HTMLElement, nav: Nav): () => void {

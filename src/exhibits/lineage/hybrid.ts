@@ -54,12 +54,12 @@ export function mountHybrid(root: HTMLElement, nav: Nav): () => void {
   const k3 = modelById('kimi-k3'), g4 = modelById('gemma-4-31b')
   const gWin = g4.attn.kinds.S.window ?? 0, gRun = g4.attn.codes.indexOf('F')
   const CAPS: Record<string, [string, string]> = {
-    wall: [tf('At {} tokens, {} would need {} for one sequence if every layer cached every key and value. Its actual cache takes {}. The layer diagram shows where it saves space.',
+    wall: [tf('For {} tokens, {} would use {} if every layer kept a full history. Its configured mix of layers needs an estimated {} at 16-bit precision.',
       fmtTokens(k3.context), k3.name, fmtBytes(allFull(k3, k3.context)), fmtBytes(kvBytes(k3, k3.context))), 'cache ∝ layers × tokens'],
-    kinds: [`Full attention keeps every token. A sliding window keeps only recent ones. Compressed attention groups older tokens together, while linear attention updates a fixed-size state. This example uses a window of ${TOY_W} and groups of ${TOY_R} tokens.`, 'kept: n · w · w + n / r · fixed'],
-    mix: [tf('One column per layer. No model here uses one kind throughout. {}: {}. {}: {}. {}: {}. {}: {}.', ...MS.flatMap((m) => [m.name, join(patternText(m))])), tf('layers that keep every token: {}', MS.map((m) => `${keepers(m)}/${m.layers}`).join(' · '))],
-    reach: [`A sliding window limits how far one layer can look back. Stacking layers extends that range. A single full attention layer can reach the entire prefix. This example uses ${REACH_N} tokens and a window of ${REACH_W}.`, 'after k window layers: k (w − 1) + 1 tokens'],
-    cache: ['Solid: the cache each model holds for one sequence, in 16-bit, up to its context length. Dashed: the same shapes if every layer kept every token. Window and linear layers go flat; compressed layers climb at a fraction of the slope.', 'Σ layers min(n, window) × per token + blocks, or a state'],
+    kinds: [`Full attention keeps an entry for each token. This example also shows a sliding window of ${TOY_W} tokens, compressed groups of ${TOY_R} tokens and a fixed-size recurrent state.`, 'kept: n · w · w + n / r · fixed'],
+    mix: [tf('Each column represents one layer. The colors show how each model alternates attention types. {}: {}. {}: {}. {}: {}. {}: {}.', ...MS.flatMap((m) => [m.name, join(patternText(m))])), tf('layers that keep every token: {}', MS.map((m) => `${keepers(m)}/${m.layers}`).join(' · '))],
+    reach: [`The last position can use information from all ${REACH_N} tokens after the full-attention layer. With a window of ${REACH_W} tokens, each preceding sliding-window layer adds at most ${REACH_W - 1} positions to the receptive field.`, 'after k window layers: up to k(w − 1) + 1 tokens'],
+    cache: ['Solid lines show estimated 16-bit cache sizes for one sequence. Dashed lines show how much memory the same models would need if every layer kept a full history.', 'Σ layers min(n, window) × per token + blocks, or a state'],
   }
 
   return mountExhibit(root, nav, {
@@ -68,7 +68,7 @@ export function mountHybrid(root: HTMLElement, nav: Nav): () => void {
       formulaHint: '',
       eyebrow: 'Architectures · Long context',
       title: 'Hybrid attention',
-      subtitle: 'full attention in some layers, something cheaper in the rest',
+      subtitle: 'How layer types affect memory use',
       specs: [
         { label: 'models', value: 'Gemma 4 · Qwen3.5 · DeepSeek-V4 · Kimi K3' },
         { label: 'context', value: MS.map((m) => fmtTokens(m.context)).join(' · ') },
@@ -143,7 +143,7 @@ function scenes({ stage, ctx, mk, k }: Env, real: { gWin: number; gRun: number; 
     label('as built', xs + 64 + lw, ly, la)
     mk.formula = {
       segs: MS.flatMap((m, r) => [...(r ? [['     ', C.mute] as [string, RGB]] : []), [m.name, hue[r]] as [string, RGB], [`  ${fmtBytes(allFull(m, m.context))} → ${fmtBytes(kvBytes(m, m.context))}`, C.ink2] as [string, RGB]]),
-      note: 'One sequence, in 16-bit, at each model’s full context. The hatched bar is arithmetic on the model’s own shapes: every layer caching every token the way its window, full or latent layers do. No such model was built.',
+      note: 'The hatched bar estimates the cost of keeping every position in every layer. It uses the model’s dimensions at full context and 16-bit precision.',
     }
   }
 
@@ -226,7 +226,7 @@ function scenes({ stage, ctx, mk, k }: Env, real: { gWin: number; gRun: number; 
       const code = h.m.attn.codes[h.i]
       mk.formula = { segs: [[h.m.name, hue[h.r]], [`  ${t(`layer ${h.i + 1} of ${h.m.layers}`)}`, C.ink], ['  ·  ', C.mute], [t(layerWord(h.m, code)), C.ink], ['  ', C.mute], [kindLine(h.m, code), C.ink2]], note: KIND_NOTE[kindOf(h.m, code)] }
     } else {
-      mk.formula = { segs: MS.flatMap((m, r) => [...(r ? [['     ', C.mute] as [string, RGB]] : []), [m.name, hue[r]] as [string, RGB], [`  ${keepers(m)}/${m.layers}`, C.ink2] as [string, RGB]]), note: 'How much of a column is filled is what the layer keeps per token: every token (full), a compressed latent, only a window, a window plus one entry per block (compressed), or a fixed state (outlined).' }
+      mk.formula = { segs: MS.flatMap((m, r) => [...(r ? [['     ', C.mute] as [string, RGB]] : []), [m.name, hue[r]] as [string, RGB], [`  ${keepers(m)}/${m.layers}`, C.ink2] as [string, RGB]]), note: 'The fill pattern shows what each layer stores. Full and latent attention retain an entry per token. Windowed layers keep recent entries. An outline marks fixed-size state.' }
     }
   }
 
@@ -260,12 +260,12 @@ function scenes({ stage, ctx, mk, k }: Env, real: { gWin: number; gRun: number; 
       }
       ctx.strokeStyle = rgba(C.ink, a); ctx.lineWidth = 1.5; ctx.strokeRect(xs + last * cw - 1, y - 1, cw - g + 2, ch + 2)
       value(String(reach[l]), xr + 16, y + 13, a, C.ink)
-      label(l ? (reach[l] === REACH_N ? 'tokens: all of them' : 'tokens heard of') : 'token: itself', xr + 16, y + 29, a)
+      label(l ? (reach[l] === REACH_N ? 'tokens: all of them' : 'reachable tokens') : 'token: itself', xr + 16, y + 29, a)
     }
     const { gWin, gRun, g4 } = real
     mk.formula = {
       segs: [[`${REACH_LAYERS.length} ${t('layers')}`, C.ink], ['     ', C.mute], [reach.slice(1).join(' → '), C.ink2], ['     ', C.mute], [g4.name, HUE()[0]], [`  ${gRun} × (${nf(gWin)} − 1) + 1 = ${nf(gRun * (gWin - 1) + 1)}`, C.ink2]],
-      note: tf('Toy sizes on the canvas. In {}, {} sliding-window layers of {} tokens come before each full layer: they reach {} tokens back, and the full layer reaches all {}.', g4.name, gRun, nf(gWin), nf(gRun * (gWin - 1) + 1), nf(g4.context)),
+      note: tf('In {}, a group of {} sliding-window layers with a window of {} tokens spans up to {} positions, including the current one. The next full-attention layer can access all {} positions at maximum context length.', g4.name, gRun, nf(gWin), nf(gRun * (gWin - 1) + 1), nf(g4.context)),
     }
   }
 
@@ -316,7 +316,7 @@ function scenes({ stage, ctx, mk, k }: Env, real: { gWin: number; gRun: number; 
     MS.forEach((m, r) => { if (n <= m.context) { ctx.fillStyle = rgba(hue[r], a0); ctx.beginPath(); ctx.arc(xn, Y(kvBytes(m, n)), 3, 0, 7); ctx.fill() } })
     mk.formula = {
       segs: [[tf('{} tokens', fmtTokens(n)), C.ink], ...MS.flatMap((m, r) => [['    ', C.mute] as [string, RGB], [m.name, hue[r]] as [string, RGB], [`  ${n <= m.context ? fmtBytes(kvBytes(m, n)) : '—'}`, C.ink] as [string, RGB]])],
-      note: 'One sequence. A server holds this for every sequence in its batch, on top of the weights.',
+      note: 'This estimate covers one sequence. Model weights and temporary workspaces use additional memory. Requests with a shared prefix may reuse cache blocks.',
     }
   }
 

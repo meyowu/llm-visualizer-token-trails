@@ -32,11 +32,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  formats: ['Models train in 32- or 16-bit floating point. Serving them in 8 or 4 bits makes the weights 2 to 4 times smaller, so a model fits on fewer GPUs and each decode step, which is limited by reading the weights, runs faster.', '32 → 16 → 8 → 4 bits per weight'],
-  round: ['The simplest scheme, absmax, scales weights so the largest magnitude lands on the top integer, rounds and rescales during compute. Because int8 has 255 levels while int4 has only 15, 4-bit rounding error is far larger, shown on a column of GPT-2 weights.', 'q = round(w / s) · s = max|w| / (2^(b−1) − 1)'],
-  scales: ['One scale per matrix is dictated by its single largest weight, leaving a coarse grid for the rest. Using a scale per output channel or per group of 128 weights tracks local ranges much better, measured across all quantized linear layers of GPT-2.', 'per tensor · per channel · per group of 128'],
-  outliers: ['One GPT-2 activation is 30 times the typical size, so sharing a single int4 scale rounds most values to zero. LLM.int8 keeps outlier dimensions in 16 bits, while most 4-bit serving quantizes only the weights.', 'one large value stretches the whole grid'],
-  effect: ['On this paragraph, GPT-2 small’s perplexity barely changes with per-channel int8. It rises slightly with int4 in groups of 128 and sharply with one int4 scale per matrix. GPTQ and AWQ can reduce the error.', 'perplexity on a paragraph · next-token guesses'],
+  formats: ['Compared with 16-bit weights, storing each weight in 8 or 4 bits halves or quarters the raw storage. Scales and other metadata take extra space. Inference speed depends on the hardware, kernel and workload.', '32 → 16 → 8 → 4 bits per weight'],
+  round: ['This symmetric absmax scheme maps the largest absolute weight to the largest positive code. It uses 255 levels for INT8 and 15 for INT4, leaving one code unused in each format. The dots show the reconstructed weights.', 'q = round(w / s) · s = max|w| / (2^(b−1) − 1)'],
+  scales: ['With one scale for a whole matrix, a single large weight sets the spacing for every entry. Compare the rounding errors when each output channel or each group of 128 weights gets its own scale.', 'per tensor · per channel · per group of 128'],
+  outliers: ['The largest absolute activation here is about 30 times the median absolute activation. One INT4 scale rounds many smaller values to zero. LLM.int8() handles outlier dimensions separately in higher precision.', 'one large value stretches the whole grid'],
+  effect: ['On this paragraph, per-channel INT8 barely changes GPT-2 small’s perplexity. Grouping INT4 weights in sets of 128 raises it slightly. Using one INT4 scale per matrix raises it much more.', 'perplexity on a paragraph · next-token guesses'],
 }
 
 export function mountQuantization(root: HTMLElement, nav: Nav): () => void {
@@ -76,11 +76,11 @@ function scenes({ stage, ctx, mk, k }: Env) {
     const { W } = stage
     const rows: [string, number[], string, string][] = [
       ['fp32', [1, 8, 23], 'sign · exponent · fraction', 'training'],
-      ['bf16', [1, 8, 7], 'fp32’s range, less precision', 'training, serving'],
-      ['fp16', [1, 5, 10], 'more precision, less range', 'serving'],
+      ['bf16', [1, 8, 7], 'FP32 exponent width, fewer fraction bits', 'training, serving'],
+      ['fp16', [1, 5, 10], 'More fraction bits than BF16, smaller range', 'serving'],
       ['fp8 E4M3', [1, 4, 3], 'H100 and later', 'serving'],
-      ['int8', [8], '255 evenly spaced levels', 'weights, activations'],
-      ['int4', [4], '15 levels', 'weights'],
+      ['int8', [8], '255 evenly spaced levels here', 'weights, activations'],
+      ['int4', [4], '15 symmetric levels', 'weights'],
     ]
     const x0 = pad + 110, bw = 12, y0 = top + 30, rh = 52
     rows.forEach(([name, parts, note], r) => {
@@ -106,7 +106,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       })
       caption('at 4 bits it fits a 24 GB gaming card', sx, y0 + 200, sa, C.mute, 'left')
     }
-    mk.formula = { segs: [['bytes = weights × bits / 8', C.ink], ['     ·     ', C.mute], ['LLaMA 3 8B: 8.03B × 4 / 8 = 4.0 GB, plus about 3% for int4’s scales', C.ink2]], note: 'Floating-point formats spend bits on an exponent, so they cover a wide range with relative precision. Integer formats are evenly spaced, so they need a scale that maps the weights onto their range; that scale is stored alongside.' }
+    mk.formula = { segs: [['bytes = weights × bits / 8', C.ink], ['     ·     ', C.mute], ['Llama 3 8B: 8.03B × 4 / 8 = 4.0 GB, plus about 3% for int4’s scales', C.ink2]], note: 'Floating-point formats spend bits on an exponent, so they cover a wide range with relative precision. Integer formats are evenly spaced, so they need a scale that maps the weights onto their range; that scale is stored alongside.' }
   }
 
   /* ---------- scene 2: absmax rounding of a real weight column ---------- */
@@ -146,7 +146,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     ctx.fillText(`levels: ${2 * q + 1}`, rx, top + 110)
     const rms = Math.sqrt(errSum / SHOW), wrms = Math.sqrt(vals.reduce((s, v) => s + v * v, 0) / SHOW)
     ctx.fillStyle = rgba(C.ink, 1); ctx.fillText(`rounding error: ${Math.round((rms / wrms) * 100)}%`, rx, top + 140)
-    caption('of the weights’ typical size', rx, top + 158, 1, C.mute, 'left')
+    caption('relative to the RMS weight', rx, top + 158, 1, C.mute, 'left')
     caption('bars: GPT-2 weights', rx, top + 196, 1, C.mute, 'left')
     caption('dots: after rounding', rx, top + 212, 1, C.mute, 'left')
     const f = mk.focus?.key === 'w' ? mk.focus : null

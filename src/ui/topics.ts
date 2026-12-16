@@ -1,22 +1,30 @@
-import { t } from '../core/i18n'
+import { t, termText } from '../core/i18n'
 import { CATEGORIES, exhibitsOf, pageName } from '../exhibits/registry'
 import { escHTML } from './icons'
 import { href } from './links'
 
 export const groups = [
   ['Inside the model', '#275ecd', '#e4eefc', 'Tokenizer · Attention · MLP'],
-  ['Architectures', '#7852bd', '#f1eafb', 'LLaMA · Mixtral · Mamba'],
+  ['Architectures', '#7852bd', '#f1eafb', 'Llama · Mixtral · Mamba'],
   ['Training', '#bf6329', '#faebdc', 'Loss · Backprop · LoRA'],
   ['Serving', '#087565', '#dbf2e9', 'KV Cache · PagedAttention'],
   ['Agents', '#ae486c', '#fae7ef', 'ReAct · RAG · MCP'],
 ]
 export const groupOf = (route: string) => CATEGORIES.findIndex((c) => exhibitsOf(c).some((e) => e.route === route))
 export const groupName = (i: number) => t(groups[i]?.[0] ?? 'Overview')
-export const title = (route: string) => t(pageName(route) ?? 'Token Trails')
+/** Spell out technical abbreviations in translated page titles without widening the canvas labels. */
+export function title(route: string) {
+  const name = pageName(route) ?? 'Token Trails'
+  if (name === 'MLP' || name === 'SFT' || name === 'LoRA') {
+    const full = termText(name, '', []).term
+    if (full !== name) return full + '（' + name + '）'
+  }
+  return t(name)
+}
 
 export function tile(i: number) {
   const [, , paper, detail] = groups[i]
-  return `<a class="topic" data-route="explore?g=${i}" href="${href('explore?g=' + i)}"><div class="pic" style="background:${paper}"><canvas width="600" height="282" data-icon="${i}" aria-hidden="true"></canvas></div><div class="topicName"><strong>${escHTML(groupName(i))}</strong><small>${detail}</small></div></a>`
+  return `<a class="topic" data-route="explore?g=${i}" href="${href('explore?g=' + i)}"><div class="pic" style="background:${paper}"><canvas width="600" height="282" data-icon="${i}" aria-hidden="true"></canvas></div><div class="topicName"><strong>${escHTML(groupName(i))}</strong><small>${escHTML(t(detail))}</small></div></a>`
 }
 
 export function tiles(root: HTMLElement) {

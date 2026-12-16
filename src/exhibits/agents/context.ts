@@ -52,15 +52,14 @@ const COMPARE: Record<string, [string, string]> = {
   cost: ['workers with contexts of their own', 'agents/multi-agent?phase=worker'],
 }
 
-const CAPS: Record<string, [string, string]> = {
-  fill: [`The context includes the system prompt, tool definitions, the question, earlier replies and tool results. After the agent reads the headers of six export scripts, those results take up ${toolShare}% of the next call’s context.`, `${nf(CTX)} tokens · ${nf(TOOLTOK)} of them tool results`],
-  read: [`The model asked for all six files in its first reply and answered from them in its second. ${wrongNamed.length ? `It named ${wrongNamed.join(', ')} too, whose header never mentions Qwen3-1.7B: a wrong conclusion that now sits in the context like any other text.` : 'Its answer matched the headers.'}`, `${X.steps.length} reads · ${named.length} named`],
-  clear: [`Clearing swaps every tool result but the last for a short marker, and the context drops from ${nf(total(X.full))} to ${nf(total(X.cleared))} tokens. Asked about rag-export.ts, whose header was cleared, the model ${X.cleared.reads.length ? 'read it again before answering.' : 'did not read it again, though read_file was still offered: it said the header does not give the answer, which is false.'}`, `${nf(total(X.full))} → ${nf(total(X.cleared))} tokens · ${X.cleared.reads.length} reads again`],
-  compact: [`Compaction has the model summarize the run and starts a new context from the summary: ${nf(total(X.compact))} tokens instead of ${nf(total(X.full))}. ${KEPT_WRONG ? 'The summary kept the wrong claim that all six files run Qwen3-1.7B and dropped what rag-export.ts said; ' : 'The summary dropped what rag-export.ts said; '}${X.compact.reads.length ? 'asked the follow-up, the model read the file again.' : 'asked the follow-up, the model said it would check the file and stopped without calling read_file.'}`, `${nf(X.summary.output)}-token summary · ${nf(total(X.compact))} tokens in all`],
-  cost: [CACHED ? `Only the full context gave the right answer, and it fed the fewest tokens: everything up to its last reply was already in the KV cache, so the call fed that reply and the follow-up, ${nf(X.full.fed)} tokens. Clearing changed text early in the context, so ${nf(X.cleared.fed)} tokens were fed again.` : `Only the full context gave the right answer. Clearing and compaction made the context shorter: ${nf(total(X.cleared))} and ${nf(total(X.compact))} tokens instead of ${nf(total(X.full))}.`, `tokens fed: ${nf(X.full.fed)} · ${nf(X.cleared.fed)} · ${nf(X.compact.fed)}`],
-}
-
 export function mountContext(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    fill: [tf('The context includes instructions, tool definitions, the question, earlier replies and tool results. After the model reads six script headers, tool results account for {} of the next call’s context.', `${toolShare}%`), `${nf(CTX)} tokens · ${nf(TOOLTOK)} of them tool results`],
+    read: [tf('The model requested six files in its first reply and answered in its second. {}', wrongNamed.length ? tf('It also named {}, although the header does not mention Qwen3-1.7B.', wrongNamed.join(', ')) : t('Its answer matched the headers.')), `${X.steps.length} reads · ${named.length} named`],
+    clear: [tf('Replacing all but the last tool result with short markers reduces the context from {} to {} tokens. The follow-up asks about rag-export.ts, whose header was removed. {}', nf(total(X.full)), nf(total(X.cleared)), X.cleared.reads.length ? t('The model reopened the file before answering.') : t('It did not reopen the file and incorrectly said the header lacked the answer.')), `${nf(total(X.full))} → ${nf(total(X.cleared))} tokens · ${X.cleared.reads.length} reads again`],
+    compact: [tf('Starting a new context from a summary takes {} tokens instead of {}. {} {}', nf(total(X.compact)), nf(total(X.full)), KEPT_WRONG ? t('The summary dropped the evidence from rag-export.ts and repeated the error about all six files using Qwen3-1.7B.') : t('The summary omitted the evidence from rag-export.ts.'), X.compact.reads.length ? t('The model reopened the file.') : t('The model said it would check the file but made no call to read_file.')), `${nf(X.summary.output)}-token summary · ${nf(total(X.compact))} tokens in all`],
+    cost: [CACHED ? `Only the full context produced the right answer here. Reusing the cached prefix left ${nf(X.full.fed)} tokens to process. Clearing earlier results broke the prefix match, so the next call had to process ${nf(X.cleared.fed)} tokens.` : `Only the full context produced the right answer in this run. Clearing and summarizing reduced context length to ${nf(total(X.cleared))} and ${nf(total(X.compact))} tokens, respectively, from ${nf(total(X.full))}.`, `tokens fed: ${nf(X.full.fed)} · ${nf(X.cleared.fed)} · ${nf(X.compact.fed)}`],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['who'],
@@ -213,7 +212,7 @@ function scenes({ stage, mk, k }: Env) {
       whoBar('model', x, ya + 3, yb - 3, a)
       runs([[verdict(f), right(f) ? C.ink : C.neg]], x + 12, yb + 12, a, F.mono(11, 600))
     })
-    mk.formula = { segs: [['cleared', C.ink], ['  =  ', C.mute], ['every tool result but the last replaced by', C.ink2], ['  [cleared: an old tool result]', C.ink]], note: 'The model’s own turns stay, so it still sees that it read each file, not what the file said.' }
+    mk.formula = { segs: [['cleared', C.ink], ['  =  ', C.mute], ['every tool result but the last replaced by', C.ink2], ['  [cleared: an earlier tool result]', C.ink]], note: 'The model’s own turns stay, so it still sees that it read each file, not what the file said.' }
   }
 
   /* ---------- 4: compaction ---------- */

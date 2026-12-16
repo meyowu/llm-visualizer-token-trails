@@ -41,16 +41,15 @@ const COMPARE: Record<string, [string, string]> = {
   unstopped: ['a base model continuing text', 'agents/in-context?phase=instruct'],
 }
 
-const CAPS: Record<string, [string, string]> = {
-  prompt: [`The system prompt teaches a format: a Thought, then one Action from a list of tools written in plain text, then an Observation. A worked example shows it once. That is ${L.promptTokens} tokens before the question is even read.`, `${L.promptTokens} prompt tokens · 3 actions · 1 worked example`],
-  step: [`${react.model} writes a Thought, then an Action. Naming the action is an ordinary next-token choice: after “Action 1:” it puts ${pct(S[0].choice[0]?.[1] ?? 0)} on “${(S[0].choice[0]?.[0] ?? '').trim()}”.`, 'Thought k: … → Action k: tool[argument]'],
-  observe: [`The model never executes tools itself. The host program watches the stream, stops generation before “Observation”, parses the action with a regular expression, runs the tool and appends the actual output before handing control back.`, 'stop → parse → run → append → continue'],
-  trace: [`The model makes two lookups and one calculation before writing finish[${ANSWER}]. The program returns the result of each action.`, `${S.length} model calls · ${S.filter((s) => s.obs).length} tool results · answer ${ANSWER}`],
-  context: [`Every step adds the model’s text and the tool’s result to the context, which is read again at the next call. Kept in a KV cache between calls, each token is processed once (${kept}). Sent afresh each time, the calls process ${resent}.`, `${kept} tokens with a cache kept · ${resent} re-sent`],
-  unstopped: [`Without a stop string, the model keeps writing and invents a plausible-looking Observation on its own. Cutting generation at “Observation” ensures the tool output comes from the program, not a guess.`, 'the stop string hands control to the tool'],
-}
-
 export function mountReact(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    prompt: [`The system prompt lists the tools and shows one worked example. Each round has three fields, Thought, Action and Observation. The prompt uses ${L.promptTokens} tokens before the question.`, `${L.promptTokens} prompt tokens · 3 actions · 1 worked example`],
+    step: [tf('{} writes a Thought and then an Action. The tool name is generated token by token. At the start of the first action, the probability of the token {} rounds to {}.', react.model, (S[0].choice[0]?.[0] ?? '').trim(), pct(S[0].choice[0]?.[1] ?? 0)), 'Thought k: … → Action k: tool[argument]'],
+    observe: ['The host pauses generation at the Observation marker. It parses the action, runs the requested tool and appends the result to the prompt before calling the model again.', 'stop → parse → run → append → continue'],
+    trace: [`Follow the two lookups and the calculation. The host returns each result to the model, which finishes by writing finish[${ANSWER}].`, `${S.length} model calls · ${S.filter((s) => s.obs).length} tool results · answer ${ANSWER}`],
+    context: [`Each round adds generated text and a tool result. With full KV reuse, this trace processes ${kept} tokens. Recomputing the entire conversation at every call takes ${resent} token evaluations.`, `${kept} tokens with a cache kept · ${resent} re-sent`],
+    unstopped: ['In the run without a stop string, the model writes its own Observation. In the other run, the host stops generation at the marker and inserts the tool’s return value.', 'the stop string hands control to the tool'],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['who'],
@@ -250,8 +249,8 @@ function scenes({ stage, mk, k }: Env) {
     lines([{ text: `Observation 1: ${S[0].obs}`, who: 'tool' }], xr, y0, colW, ra)
     const inv = txt.find((t) => /^Observation 1/.test(t)) ?? '', layers = (t: string) => t.match(/(\d+) layers/)?.[1] ?? '?'
     const ca = eout(clamp((p - 0.7) / 0.12))
-    runs([[t('layers of LLaMA 3 8B:') + '  ', C.mute], [t(`${layers(inv)} in its own observation`), C.ink], ['  ·  ', C.mute], [t(`${layers(S[0].obs ?? '')} from the lookup`), C.ink2]], xr, y0 + 100, ca, f11)
-    mk.formula = { segs: [['its own “Observation 1”', C.ink2], ['  vs  ', C.mute], ['the tool’s', C.ink]], note: inv ? `It wrote: “${inv.slice(0, 120)}${inv.length > 120 ? '…' : ''}”. Plausible, in the right format, and not looked up.` : 'It kept writing without an observation.' }
+    runs([[t('layers of Llama 3 8B:') + '  ', C.mute], [t(`${layers(inv)} in its own observation`), C.ink], ['  ·  ', C.mute], [t(`${layers(S[0].obs ?? '')} from the lookup`), C.ink2]], xr, y0 + 100, ca, f11)
+    mk.formula = { segs: [['its own “Observation 1”', C.ink2], ['  vs  ', C.mute], ['the tool’s', C.ink]], note: inv ? `It wrote: “${inv.slice(0, 120)}${inv.length > 120 ? '…' : ''}”. Plausible, in the right format, and not looked up.` : 'The model continued without receiving the tool result.' }
   }
 
   return { prompt: scenePrompt, step: sceneStep, observe: sceneObserve, trace: sceneTrace, context: sceneContext, unstopped: sceneUnstopped }

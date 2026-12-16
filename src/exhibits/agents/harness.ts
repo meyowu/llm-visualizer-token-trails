@@ -63,16 +63,15 @@ const COMPARE: Record<string, [string, string]> = {
   cost: ['a context that grows every step', 'agents/react?phase=context'],
 }
 
-const CAPS: Record<string, [string, string]> = {
-  file: ['A long task can be split into sessions. Each session starts empty, reads a progress file, does one item with its tools and records the result; a checker program recomputes the value and ticks the item or writes a note. The file is the only memory between sessions.', `${SES.length} sessions · ${H.models.length} items · 1 file`],
-  first: [`Told to do one item, session 1 looked up all ${H.models.length} models in one reply and calculated all ${H.models.length} in the next, then recorded the first. The harness ended the session there, so only that value was checked; ${S1wrong} of the other ${S1calcs.length - 1} calculations were wrong and never reached the file.`, `${S1.steps.length} tool calls in ${S1.calls.length} replies · 1 recorded`],
-  check: ['The model recorded LLaMA 3 8B and Qwen3-1.7B wrong: for LLaMA it took the 32 query heads instead of the 8 key-value heads and multiplied by d_model too; for Qwen3 it multiplied by both head counts. The checker recomputes the value from the sheet, refuses it and writes the failure into the file.', `${failed.length} failed checks`],
-  stuck: [`Sessions ${stuckFrom + 1}–${SES.length} all wrote the same wrong calculation. A note saying the check failed changed nothing; sessions ${stuckFrom + 2}–${SES.length} read the very same file, and with greedy decoding the same input gives the same output.`, `${SES.length - stuckFrom} sessions · 1 calculation`],
-  retry: [`A second run continued where the first stopped, with failure notes that say which input was off: the key-value heads, not the query heads. ${fixedOnRetry.join(' and ')} came out right at once; ${stillWrong.join(' and ')} multiplied by both head counts again in all ${wrongAgain} of its sessions. A better note helps only as far as the model can act on it.`, `${checked(H.retry.final)} / ${H.models.length} checked`],
-  cost: [`Each session re-reads the system prompt, the tool schemas and the file: both runs' sessions read ${nf(tokSessions)} tokens against ${nf(tokOne)} for the whole task in one context (${oneRight} of ${H.models.length} right, no retries). Sessions pay off when a task outgrows the window; here the checker is what kept wrong values out of the file.`, `${nf(tokSessions)} vs ${nf(tokOne)} tokens read`],
-}
-
 export function mountHarness(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    file: ['Each session reads a progress file, works on one item and records a value. A separate checker recalculates it and marks the item complete or records an error. The next session starts from that file.', `${SES.length} sessions · ${H.models.length} items · 1 file`],
+    first: [`Session 1 was asked to do one item. It looked up all ${H.models.length} models, calculated ${H.models.length} values and recorded only the first. The harness ended the session after that write, so the checker saw just one value. Of the rest, ${S1wrong} of ${S1calcs.length - 1} were incorrect.`, `${S1.steps.length} tool calls in ${S1.calls.length} replies · 1 recorded`],
+    check: ['For Llama 3 8B, the model used 32 query heads in place of 8 KV heads and multiplied by d_model as well. For Qwen3-1.7B it multiplied by both head counts. The checker recalculated each value from the specification and flagged both errors.', `${failed.length} failed checks`],
+    stuck: [`Sessions ${stuckFrom + 1}–${SES.length} repeated the same calculation error. The note only said the check had failed. Sessions ${stuckFrom + 2}–${SES.length} read identical input and produced the same result with greedy decoding.`, `${SES.length - stuckFrom} sessions · 1 calculation`],
+    retry: [tf('The retry started from the saved file. This time the checker specified which head count to use. The calculation for {} was correct on the next attempt. For {} the model still multiplied both head counts in all {} sessions.', fixedOnRetry.join(' and '), stillWrong.join(' and '), wrongAgain), `${checked(H.retry.final)} / ${H.models.length} checked`],
+    cost: [`Across both runs, rereading instructions, tool definitions and the progress file brought total input to ${nf(tokSessions)} tokens. One uninterrupted session used ${nf(tokOne)} tokens and got ${oneRight} of ${H.models.length} values right without retries. The checker kept incorrect values off the completed list.`, `${nf(tokSessions)} vs ${nf(tokOne)} tokens read`],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['who'],

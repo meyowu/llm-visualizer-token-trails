@@ -7,7 +7,7 @@ import type { Nav } from '../registry'
 /*
  * Continuous batching: why a server batches decode steps, and why it refills the batch after every
  * step instead of waiting for the whole batch to finish. The schedules are a toy simulation (4 slots,
- * 12 requests); step times are estimates for LLaMA 3 8B in 16-bit on an A100 (weights read once per
+ * 12 requests); step times are estimates for Llama 3 8B in 16-bit on an A100 (weights read once per
  * step at 2 TB/s, 2 FLOPs per weight per token at 312 TFLOP/s), ignoring attention's share.
  */
 
@@ -47,7 +47,7 @@ const stats = (s: Sched) => ({
 })
 const TOKS: TokLike[] = REQS.map((q) => ({ text: `r${q.id + 1}`, c: q.id }))
 
-/** LLaMA 3 8B, 16-bit, A100: step time in ms for a step that processes `tokens` tokens. */
+/** Llama 3 8B, 16-bit, A100: step time in ms for a step that processes `tokens` tokens. */
 const WEIGHT_MS = (16.06e9 / 2.0e12) * 1000, FLOP_MS = (2 * 8.03e9) / 312e12 * 1000
 const stepMs = (tokens: number) => Math.max(WEIGHT_MS, tokens * FLOP_MS)
 
@@ -57,11 +57,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  why: ['A decode step reads every weight in the model to produce one token per sequence. Because weight reads take the same time for one sequence or dozens, batching multiplies throughput nearly for free until compute catches up with memory bandwidth.', 'step time ≈ max(weights / bandwidth, FLOPs / peak)'],
-  static: ['With static batching the server starts a batch and runs it until its longest request is done. Finished requests keep their slot doing nothing (hatched), and new requests wait for the whole batch to end.', 'a batch lasts as long as its longest request'],
-  continuous: ['Continuous (iteration-level) batching, from the Orca paper, reschedules after every step: a finished request leaves at once and a waiting one takes its slot on the next step, with its prompt’s prefill folded into that step.', 'refill free slots after every step'],
-  compare: ['Same requests, same four slots. Refilling freed slots after every step eliminates idle padding, cutting queue wait times, lowering average latency and finishing the batch in fewer steps.', 'waiting ↓ · latency ↓ · throughput ↑'],
-  chunked: ['A new request’s prefill can be long: run in one step, its 512 prompt tokens make that step compute-bound and three times as slow, stalling every other request’s next token. Chunked prefill splits it into pieces small enough to hide under the memory-bound step time.', 'prefill in chunks of 128, mixed with decodes'],
+  why: ['A batch lets several sequences reuse a single read of the model weights. When memory bandwidth limits decoding, that reuse can raise throughput. Larger batches also require more computation and KV cache access.', 'step time ≈ max(weights / bandwidth, FLOPs / peak)'],
+  static: ['In this static batch, a finished request leaves an idle slot, shown with hatching. Waiting requests can start only after the longest request finishes.', 'a batch lasts as long as its longest request'],
+  continuous: ['Continuous batching reschedules requests after each generation step. When a request finishes, the scheduler can admit a waiting request at the next step. The Orca paper calls this iteration-level scheduling.', 'refill free slots after every step'],
+  compare: ['Compare the same requests with four slots. In this simulation, filling freed slots after each step shortens the queue and reduces the average time from arrival to completion.', 'waiting ↓ · latency ↓ · throughput ↑'],
+  chunked: ['A new request arrives with 512 prompt tokens. Processing them all at once delays decoding for the other requests. Splitting prefill into chunks spreads that work across steps, at the cost of a later first token for the new request.', 'prefill in chunks of 128, mixed with decodes'],
 }
 
 export function mountContinuousBatching(root: HTMLElement, nav: Nav): () => void {
@@ -75,11 +75,11 @@ export function mountContinuousBatching(root: HTMLElement, nav: Nav): () => void
       specs: [
         { label: 'toy server', value: '4 slots · 12 requests' },
         { label: 'steps', value: `${stats(STATIC).steps} static`, real: `${stats(CONT).steps} continuous`, realLabel: '→' },
-        { label: 'step time', value: `${WEIGHT_MS.toFixed(1)} ms`, real: 'LLaMA 3 8B · A100', realLabel: '' },
+        { label: 'step time', value: `${WEIGHT_MS.toFixed(1)} ms`, real: 'Llama 3 8B · A100', realLabel: '' },
       ],
     },
     size: [1040, 480],
-    aria: 'Continuous batching: because a decode step costs about the same for one sequence or many, servers batch requests; refilling free slots after every step instead of waiting for the whole batch cuts waiting time and raises throughput, and long prompts are prefilled in chunks.',
+    aria: 'The simulation compares static and continuous batching on one request queue. A separate timing estimate shows how chunked prefill can reduce delays for requests already decoding.',
     phases: PHASES, learn: 'batching', tokens: TOKS, compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['continuous', 10],
     scenes,
@@ -126,7 +126,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       caption('compute, not memory,', cx1 + 20, cy0 + 166, ra, C.ink2, 'left')
       caption('sets the pace', cx1 + 20, cy0 + 182, ra, C.ink2, 'left')
     }
-    mk.formula = { segs: [[`weights 16 GB ÷ 2 TB/s = ${WEIGHT_MS.toFixed(1)} ms`, C.ink2], ['     ·     ', C.mute], [`each token 16 GFLOPs ÷ 312 TFLOP/s = ${(FLOP_MS * 1000).toFixed(0)} µs`, C.ink2]], note: 'A step’s time is the larger of the two: reading the weights once, or doing the arithmetic for every token in the batch. Below about 156 sequences the reading dominates, so each extra sequence is nearly free. The KV cache reads, ignored here, grow with the batch too.' }
+    mk.formula = { segs: [[`weights 16 GB ÷ 2 TB/s = ${WEIGHT_MS.toFixed(1)} ms`, C.ink2], ['     ·     ', C.mute], [`each token 16 GFLOPs ÷ 312 TFLOP/s = ${(FLOP_MS * 1000).toFixed(0)} µs`, C.ink2]], note: 'The estimate takes the larger of weight-read time and compute time. With the hardware assumptions shown, weight reads dominate below about 156 sequences. This estimate omits KV cache traffic.' }
   }
 
   /* ---------- scenes 2 and 3: the Gantt charts ---------- */
@@ -199,7 +199,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     })
     const ra = eout(clamp((p - 0.6) / 0.12))
     ctx.font = F.mono(13, 500); ctx.fillStyle = rgba(C.ink, ra); ctx.textAlign = 'left'
-    ctx.fillText(`${(a.steps / b.steps).toFixed(1)} × the throughput, ${(a.latency / b.latency).toFixed(1)} × faster on average`, x0, top + 50 + 3 * 96 + 6)
+    ctx.fillText(`Throughput ×${(a.steps / b.steps).toFixed(1)} · mean latency ÷${(a.latency / b.latency).toFixed(1)}`, x0, top + 50 + 3 * 96 + 6)
     mk.formula = { segs: [['same 12 requests · same 4 slots', C.ink2]], note: 'The Orca paper reported up to 36.9 × the throughput of FasterTransformer at the same latency for GPT-3 175B; the gain in practice depends on how much request lengths vary. vLLM and every major serving system now schedule this way.' }
   }
 
@@ -232,7 +232,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       rr(kx, ky - 9, 14, 12, 3); ctx.fillStyle = rgba(col as RGB, 0.8); ctx.fill()
       caption(lab as string, kx + 22, ky + 1, 1, C.mute, 'left')
     })
-    mk.formula = { segs: [['step = max(8.0 ms to read the weights, tokens × 51 µs)', C.ink]], note: 'A 128-token chunk plus three decodes needs 6.7 ms of arithmetic, less than the 8 ms the weight read takes anyway, so it rides along for free. The new request’s first token comes a little later (4 steps), but nobody else stalls. Estimates for LLaMA 3 8B on an A100, ignoring attention.' }
+    mk.formula = { segs: [['step = max(8.0 ms to read the weights, tokens × 51 µs)', C.ink]], note: 'A 128-token chunk and three decode tokens take an estimated 6.7 ms of compute, below the 8 ms weight-read time. The new request now needs 4 steps of prefill. These estimates omit KV cache traffic and scheduling overhead.' }
   }
 
   return { why: sceneWhy, static: sceneStatic, continuous: sceneContinuous, compare: sceneCompare, chunked: sceneChunked }

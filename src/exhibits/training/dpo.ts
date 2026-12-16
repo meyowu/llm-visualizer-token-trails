@@ -94,12 +94,12 @@ const COMPARE: Record<string, [string, string]> = {
 
 const ratio = Math.exp(P[0].ref.rejected - P[0].ref.chosen)
 const CAPS: Record<string, [string, string]> = {
-  pairs: [`After instruction tuning, models are tuned on preferences: for one prompt, two answers and which one people preferred. Judging is easier than writing. In these three pairs GPT-2 small leans the other way: after “${P[0].prompt}” it finds “${P[0].rejected.trim()}” ${ratio.toFixed(0)} times as likely as “${P[0].chosen.trim()}”.`, 'prompt · chosen ≻ rejected'],
-  reward: [`Classic RLHF first trains a reward model on such pairs: a network that reads a prompt and an answer and outputs one score, trained so that the preferred answer scores higher. Here it scores six possible next tokens after “${PROMPT}”; these scores are made up for the example.`, 'P(chosen ≻ rejected) = σ(r_chosen − r_rejected)'],
-  rl: [`Then reinforcement learning: the model samples an answer, the reward model scores it, and probability moves toward what scores well. A penalty on drifting from the start (the outlined bars) holds it back, so it settles at π_ref · exp(r / β) rather than on the single best token. Change β to loosen or tighten that pull.`, 'max E[r] − β · KL(π ‖ π_ref)'],
-  dpo: [`DPO drops the reward model and the sampling. Its loss looks at each pair directly: how much more likely the model makes the chosen answer than the reference does, against the same for the rejected one, and it pushes that gap open. β again sets how far it may go.`, '−log σ(β [Δ log π(chosen) − Δ log π(rejected)])'],
-  run: [`Rank-4 adapters were trained on three answer pairs with GPT-2 small as the frozen reference (β = ${BETA}). After ${N} steps, loss fell from ${St[0].loss.toFixed(3)} to ${last.loss.toFixed(3)}, mostly because the rejected answers became less likely.`, `loss ${St[0].loss.toFixed(3)} → ${last.loss.toFixed(3)}`],
-  effect: [`After ${N} steps on “${P[0].prompt}”, probability shifts from floor, bed and couch almost entirely onto “mat”. With only three pairs the model memorizes them; production runs use thousands of pairs, with β and the reference model limiting drift.`, 'rejected pushed down more than chosen pulled up'],
+  pairs: [`A preference example pairs a prompt with a chosen answer and a rejected answer. GPT-2 small initially favors the rejected answer in these three examples. After “${P[0].prompt}”, it assigns “${P[0].rejected.trim()}” ${ratio.toFixed(0)} times the probability of “${P[0].chosen.trim()}”.`, 'prompt · chosen ≻ rejected'],
+  reward: [`A common RLHF pipeline trains a reward model to score the chosen answer above the rejected one for the same prompt. The six scores after “${PROMPT}” are illustrative values.`, 'P(chosen ≻ rejected) = σ(r_chosen − r_rejected)'],
+  rl: ['The objective rewards high scores and penalizes KL divergence from a reference policy. For these fixed rewards, the optimal probabilities are proportional to π_ref · exp(r / β). Increase β to keep the distribution closer to the reference.', 'max E[r] − β · KL(π ‖ π_ref)'],
+  dpo: ['DPO trains directly on preference pairs. It compares the chosen and rejected answers’ log probabilities relative to a reference model. The loss decreases as this margin grows. β scales the margin inside the sigmoid.', '−log σ(β [Δ log π(chosen) − Δ log π(rejected)])'],
+  run: [`This run trained adapters of rank 4 on three pairs with GPT-2 small as the frozen reference (β = ${BETA}). After ${N} steps the loss fell from ${St[0].loss.toFixed(3)} to ${last.loss.toFixed(3)}. Most of the change came from lower probabilities for rejected answers.`, `loss ${St[0].loss.toFixed(3)} → ${last.loss.toFixed(3)}`],
+  effect: [`After ${N} steps, the model puts almost all the probability on “mat” after “${P[0].prompt}”. This shows what the adapters learned on the three training pairs. It tells us little about new prompts.`, 'rejected pushed down more than chosen pulled up'],
 }
 
 export function mountDpo(root: HTMLElement, nav: Nav): () => void {
@@ -121,7 +121,7 @@ export function mountDpo(root: HTMLElement, nav: Nav): () => void {
     aria: 'Preference tuning with RLHF and DPO: chosen and rejected answer pairs, a reward model, KL-penalized RL updates, DPO’s direct loss and a GPT-2 small DPO run.',
     phases: PHASES, learn: 'dpo', tokens: words(['chosen', 'rejected']), compare: COMPARE, compareLabel: 'Related', caps: CAPS,
     still: ['rl', 13],
-    hints: { rl: 'β in the controls: how hard the start pulls back.', dpo: 'β in the controls: how far DPO may move.' },
+    hints: { rl: 'Adjust β to change the KL penalty.', dpo: 'Adjust β to scale the preference margin.' },
     scenes,
   })
 }
@@ -260,7 +260,7 @@ function scenes({ stage, mk, k, player, onFrame }: Env) {
     const pos = clamp((p - 0.08) / 0.8) * STEPS, kk = Math.min(STEPS - 1, Math.floor(pos)), f = pos >= STEPS ? 1 : eio(pos - kk)
     const pr = DPO.probs[kk].map((v, j) => lerp(v, DPO.probs[kk + 1][j], f)), step = Math.round(pos)
     const imp = DPO.implicit(step)
-    distBars(x0, y0, w, pr, 1, { note: (j) => `β log π/π_ref ${signed(imp[j])}` })
+    distBars(x0, y0, w, pr, 1, { note: (j) => `β log(π/π_ref) ${signed(imp[j])}` })
     // the pairs, and how sure the model now is of each
     const xp = W - pad - 270
     title('the pairs · σ(margin)', xp, top + 6, 1)
@@ -278,7 +278,7 @@ function scenes({ stage, mk, k, player, onFrame }: Env) {
     ctx.font = F.mono(12, 500); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.ink, 1)
     ctx.fillText(`loss ${DPO.losses[step].toFixed(3)}`, xp, ly)
     caption(tf('toy · step {} of {} · no reward model, no sampling', step, STEPS), xp, ly + 22, 1, C.mute, 'left')
-    mk.formula = { segs: [['m', C.ink], [' = ', C.mute], ['β [log π(y_w)/π_ref(y_w) − log π(y_l)/π_ref(y_l)]', C.ink2], ['   L = −log σ(m)', C.ink]], note: 'β log π/π_ref acts as the reward the model implies: DPO trains the policy so that this implicit reward orders each pair the way people did. At step 0 every margin is 0 and the loss is ln 2 ≈ 0.693. Rafailov et al. (2023).' }
+    mk.formula = { segs: [['m', C.ink], [' = ', C.mute], ['β [log(π(y_w)/π_ref(y_w)) − log(π(y_l)/π_ref(y_l))]', C.ink2], ['   L = −log σ(m)', C.ink]], note: 'DPO uses β log(π/π_ref) as an implicit reward, up to a constant shared by answers to the same prompt. At step 0 the policy matches the reference. All margins are zero, so each pair contributes ln 2 ≈ 0.693 to the loss.' }
   }
 
   /* ---------- 5: the real run ---------- */
@@ -331,7 +331,7 @@ function scenes({ stage, mk, k, player, onFrame }: Env) {
     })
     const na = eout(clamp((p - 0.6) / 0.12))
     caption(tf('“mat” was number {} for GPT-2; the others are no longer in the top {}', DIST.findIndex((r) => r.text === ' mat') + 1, Dp.after.length), pad, y0 + 6 * rowH + 10, na, C.mute, 'left')
-    mk.formula = { segs: [['p(“mat”)', C.ink2], [' ', C.mute], [pct(GPT[5]), C.ink], [' → ', C.mute], [pct(after(' mat') ?? 0), C.ink], ['   p(“floor”)', C.ink2], [' ', C.mute], [pct(GPT[0]), C.ink], [' → ', C.mute], ['<0.1%', C.ink]], note: 'Three pairs and 25 steps: the model has memorized its preferences. With thousands of varied pairs and the reference’s pull, the same loss makes a model prefer better answers without forgetting everything else.' }
+    mk.formula = { segs: [['p(“mat”)', C.ink2], [' ', C.mute], [pct(GPT[5]), C.ink], [' → ', C.mute], [pct(after(' mat') ?? 0), C.ink], ['   p(“floor”)', C.ink2], [' ', C.mute], [pct(GPT[0]), C.ink], [' → ', C.mute], ['<0.1%', C.ink]], note: 'After 25 steps on three training pairs, the probability of “mat” rounds to 100%. To test whether the preference carries over, evaluate prompts outside those pairs.' }
   }
 
   return { pairs: scenePairs, reward: sceneReward, rl: sceneRl, dpo: sceneDpo, run: sceneRun, effect: sceneEffect }

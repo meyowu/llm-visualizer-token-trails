@@ -246,14 +246,7 @@ export function createFrame(root: HTMLElement, o: FrameOptions): Frame {
       const key = a + b + c + d
       if (key === last) return
       last = key
-      text.innerHTML = withTerms(
-        rich(
-          c
-            .replaceAll('controls below', 'controls in Parameters')
-            .replaceAll('arrows below', 'arrows in Parameters')
-            .replaceAll('在下方切换', '在参数面板切换'),
-        ),
-      )
+      text.innerHTML = withTerms(rich(c))
       shape.innerHTML = rich(d || b || t(o.subtitle))
       full = false
       shrink()

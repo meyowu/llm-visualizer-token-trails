@@ -46,14 +46,14 @@ export function mountLayerNorm(root: HTMLElement, nav: Nav): () => void {
       { label: 'ε', value: '1e-5' },
     ],
   })
-  const stage = new Stage(frame.stageHost, 1040, 470, 'LayerNorm and the residual stream: the stream flows straight through a block while each sub-layer reads a normalised copy and adds its output back; LayerNorm centres each token vector, scales it to unit variance, then applies a learned scale and shift.')
+  const stage = new Stage(frame.stageHost, 1040, 470, 'GPT-2 normalizes a copy of the input before each attention and MLP branch. The branch output is added to the original input.')
   const ctx = stage.ctx
   const player = new Player(PHASES, frame.controls, { playing: !reduced })
   teach(player, 'layernorm')
   const compare = document.createElement('a')
   compare.className = 'compare'
-  compare.textContent = `${tr('Compare')}: ${tr('LLaMA’s RMSNorm')} ↗`
-  compare.title = tr('LayerNorm vs RMSNorm in LLaMA')
+  compare.textContent = `${tr('Compare')}: ${tr('Llama’s RMSNorm')} ↗`
+  compare.title = tr('LayerNorm vs RMSNorm in Llama')
   compare.href = routeHref('lineage/llama', 'phase=rms')
   compare.addEventListener('click', (e) => { if (plainClick(e)) { e.preventDefault(); nav('lineage/llama?phase=rms') } })
   player.meta.prepend(compare)
@@ -219,7 +219,7 @@ export function mountLayerNorm(root: HTMLElement, nav: Nav): () => void {
     numberLines((i, k) => (h[i][k] - st[i].mu) / sig(i), (i) => [-st[i].sigma / sig(i), st[i].sigma / sig(i)], 1, null)
     stats(1, clamp(p / 0.25))
     const hv = mk.hovered('H'), i = hv?.i ?? 0
-    mk.formula = { segs: [[`σ[${i}]`, C.ink], ['  =  √( mean((h − μ)²) + ε )  =  ', C.mute], [fmt(st[i].sigma), C.ink], ['     x̂  =  (h − μ) / σ', C.ink2]], note: `The shaded band is ±σ. Dividing by σ makes every token's features spread the same amount (ε = ${LN_EPS} guards against σ = 0).` }
+    mk.formula = { segs: [[`σ[${i}]`, C.ink], ['  =  √( mean((h − μ)²) + ε )  =  ', C.mute], [fmt(st[i].sigma), C.ink], ['     x̂  =  (h − μ) / σ', C.ink2]], note: `The band marks ±σ. LayerNorm divides by √(variance + ε), with ε = ${LN_EPS} to keep the denominator positive even for a constant vector.` }
   }
 
   function sceneAffine(p: number) {
@@ -276,10 +276,10 @@ export function mountLayerNorm(root: HTMLElement, nav: Nav): () => void {
   })
 
   const CAPS: Record<string, [string, string]> = {
-    stream: ['The residual stream runs straight through every block: each sub-layer reads a normalised copy and adds its result back, so information is only ever added, and that direct path keeps training stable. GPT-2 normalises before each sub-layer (pre-LN); the 2017 Transformer normalised after each add. Click attn or mlp to open them.', 'GPT-2: pre-LN, 12 blocks'],
-    mean: ['LayerNorm works on one token at a time, over its features. First the mean of the token\'s features is subtracted, so they centre on 0. (BatchNorm, common in vision, normalises each feature across a batch instead; a token\'s result would then depend on the other sequences in the batch, so Transformers use LayerNorm.)', 'μ over 768 features'],
-    scale: ['Then everything is divided by the standard deviation, so every token\'s features have the same spread no matter how large the stream has grown. That keeps each sub-layer\'s input in a range it was trained on.', 'σ = √(var + ε)'],
-    affine: ['Finally each feature is scaled by γ and shifted by β, both learned. The result X is what the attention layer receives. Newer models (LLaMA, DeepSeek) replace LayerNorm with RMSNorm, which drops both the mean subtraction and β.', 'X = γ ⊙ x̂ + β'],
+    stream: ['Follow the residual stream through the two addition signs. GPT-2 normalizes the input to each branch (pre-LN). The original Transformer normalizes the result after each addition (post-LN).', 'GPT-2: pre-LN, 12 blocks'],
+    mean: ['LayerNorm starts with one token’s feature vector. Subtract its mean from each component. The centered values now average to 0, regardless of the other tokens in the batch.', 'μ over 768 features'],
+    scale: ['Divide the centered values by √(variance + ε). The small constant ε keeps the calculation defined when the features are all equal.', 'σ = √(var + ε)'],
+    affine: ['Each feature has its own learned scale γ and bias β. The result X goes into attention. Llama’s RMSNorm skips both mean subtraction and the bias.', 'X = γ ⊙ x̂ + β'],
   }
 
   if (reduced && player.t === 0) player.t = player.start('scale') + 3

@@ -61,11 +61,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['ViT-B/16 has GPT-2 small’s width and depth, arranged like BERT (no mask), but its tokens are image patches: the vocabulary lookup becomes one matrix product on raw pixels, and the output is one class for the whole image, read from a [CLS] token.', '12 × 768 · 86M · 197 tokens'],
-  patches: ['A 224 × 224 image is sliced into a 14 × 14 grid of 16 × 16 patches. Read row by row, those 196 patches form the token sequence, each holding 16 × 16 × 3 = 768 RGB values (illustrated with a grayscale sample).', '224² → 14 × 14 patches → 196 tokens'],
-  embed: ['Every flattened patch is projected through one shared learned matrix, replacing GPT-2’s vocabulary lookup with the equivalent of a stride-16 convolution. On the right are the top principal components of ViT-B/16’s 768 learned filters.', 'x = patches · W_patch (768 × 768)'],
-  positions: ['A learned [CLS] token goes first, and all 197 slots receive learned 1D position vectors. Even without explicit 2D coordinates, ViT-B/16’s trained embeddings become most similar to neighbouring patches and same-row or same-column slots, rediscovering the 2D grid. Hover any map.', 'x = [CLS; patches] + P (197 × 768)'],
-  head: ['All 197 tokens pass through 12 encoder layers, every patch attending to every patch. For classification only the [CLS] output is used, mapped to 1,000 ImageNet classes. ViT needed very large pretraining sets (up to 300M images) to beat convolutional networks.', 'class = head(LN(x_CLS))'],
+  blocks: ['ViT-B/16 projects each image patch into a vector. Its encoder lets all patches attend to each other. A classifier reads the final [CLS] vector to predict the image class.', '12 × 768 · 86M · 197 tokens'],
+  patches: ['A 224 × 224 RGB image gives a 14 × 14 grid of patches. Each patch contains 16 × 16 × 3 values. Reading the grid row by row gives 196 patches. The drawing uses grayscale for clarity.', '224² → 14 × 14 patches → 196 tokens'],
+  embed: ['The same projection turns each flattened patch into a token embedding. A convolution with a 16 × 16 kernel and stride 16 gives the same result. The right panel shows principal components of the learned filters.', 'x = patches · W_patch (768 × 768)'],
+  positions: ['ViT prepends [CLS] and adds a learned position vector to each of the 197 tokens. The similarity maps show that nearby patches and patches in the same row or column often have similar position vectors.', 'x = [CLS; patches] + P (197 × 768)'],
+  head: ['The 197 tokens pass through 12 encoder layers. A linear classifier maps the final [CLS] vector to scores for 1,000 ImageNet classes.', 'class = head(LN(x_CLS))'],
 }
 
 export function mountVit(root: HTMLElement, nav: Nav): () => void {
@@ -166,7 +166,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       pill('positions', fx(0.18) + 20, yB + 70, 'positions', la)
       pill('[CLS]', sx1 + 64, yB - 46, 'head', la)
     }
-    mk.formula = { segs: [['GPT-2  x = W_E[ids] + W_P', C.ink2], ['     ·     ', C.mute], ['ViT  x = [CLS; patches · W_patch] + P', C.ink]], note: 'The encoder blocks are the same pre-LN blocks as GPT-2’s, with GELU, 12 heads and width 768; only the mask is gone. An MLP head on the final [CLS] vector gives the class.' }
+    mk.formula = { segs: [['GPT-2  x = W_E[ids] + W_P', C.ink2], ['     ·     ', C.mute], ['ViT  x = [CLS; patches · W_patch] + P', C.ink]], note: 'The encoder uses pre-LN blocks with GELU, 12 heads and a hidden size of 768. All patches are visible to each head. A linear layer reads the final [CLS] vector.' }
   }
 
   /* ---------- scene 2: patches ---------- */
@@ -216,7 +216,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     mk.hit('e', rE, n, 8)
     const fs = mk.resolve({ e: { g, K } })
     if (fs) mk.gemmOverlay({ A: rX, Av: EMB.X, B: rW, Bv: EMB.Wp, C: rE, f: fs, names: ['x', 'patch', 'W_patch'], note: `Patch ${PICK[fs.i] + 1}’s grey levels (minus a constant) times column ${fs.j + 1} of the shared matrix. Toy: 16 values per patch and 8 outputs, where ViT has 768 and 768.` })
-    else mk.formula = { segs: [['x = patches · W_patch + b', C.ink], ['     =     ', C.mute], ['Conv2d(3 → 768, kernel 16, stride 16)', C.ink2]], note: 'Every patch uses the same matrix, just as every text token uses the same embedding table. A convolution whose kernel is as large as its stride computes exactly this.' }
+    else mk.formula = { segs: [['x = patches · W_patch + b', C.ink], ['     =     ', C.mute], ['Conv2d(3 → 768, kernel 16, stride 16)', C.ink2]], note: 'ViT-B/16 applies one linear projection to every patch. A convolution with a 16 × 16 kernel and stride 16 computes the same projection on nonoverlapping patches.' }
     // the real filters' principal components
     const ra = eout(clamp((p - 0.55) / 0.12))
     if (ra > 0) {

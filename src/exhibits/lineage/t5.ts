@@ -35,11 +35,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  tasks: ['T5 frames every task as text in, text out. A short prefix names the task, and T5-small generates every answer as text, even a classification label (“negative”) or a numeric score (“3.6”).', 'prefix: input → output text'],
-  spans: ['T5 pretrains with span corruption: roughly 15% of tokens (in spans averaging 3 tokens) are replaced by sentinel tokens, and the decoder reconstructs only the dropped spans. The bottom lines show T5-small’s output.', 'input with sentinels → the missing spans'],
-  blocks: ['T5 is an encoder–decoder like the 2017 Transformer, with changes that became standard: LayerNorm before each sub-layer and scale-only (no mean, no β: an RMSNorm), no bias terms anywhere, and position as a learned bias on the attention scores instead of added sinusoids.', '6 + 6 layers · d_model 512 · 60M'],
-  buckets: ['Instead of a vector per position, T5 sorts each query–key pair by distance into one of 32 buckets: one per distance up to 7, then wider and wider, and everything from 91 on shares the last. The encoder keeps separate buckets for keys before and after the query; the decoder only looks back.', '32 buckets · exact below 8 · log-spaced to 128'],
-  bias: ['T5 assigns one learned relative position bias per distance bucket and head, shared across all layers and added directly to attention scores. In T5-small, some encoder heads favour earlier tokens, others later ones, and one strongly avoids its own slot. Hover any cell.', 'score = q · k + b[bucket(j − i), head]'],
+  tasks: ['T5 takes text as input and generates text as output. The prefix identifies the task. A classification label such as “negative” and a score such as “3.6” are both generated as text.', 'prefix: input → output text'],
+  spans: ['T5 pretraining removes about 15% of tokens in spans averaging 3 tokens. Each gap gets a different sentinel. The decoder generates the missing spans with their sentinels.', 'input with sentinels → the missing spans'],
+  blocks: ['T5 normalizes each branch input using the root mean square and a learned scale. Its attention scores include a learned relative position bias. There is no position vector added to the input embeddings.', '6 + 6 layers · d_model 512 · 60M'],
+  buckets: ['T5-small uses 32 relative position buckets. The encoder separates the two directions. The causal decoder uses all its buckets for the current and earlier positions. Nearby distances get finer resolution.', '32 buckets · exact below 8 · log-spaced to 128'],
+  bias: ['Each attention head learns a bias for each bucket. T5-small shares these biases across the layers of each stack. Select a cell to see which distances a head favors.', 'score = q · k + b[bucket(j − i), head]'],
 }
 
 export function mountT5(root: HTMLElement, nav: Nav): () => void {
@@ -125,7 +125,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       ctx.font = F.mono(12, 500); ctx.fillStyle = rgba(C.ink, a)
       raw(() => lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, xo, y + i * 16)))
     })
-    mk.formula = { segs: [['“translate English to German: I have seen the cat.”', C.ink2], ['  →  ', C.mute], [`“${t5.tasks[0].text}”`, C.ink]], note: 'The same weights and the same loss for every task; only the prefix changes. Compare GPT-2, which can only continue text, and BERT, which needs a new output layer per task. Greedy decoding.' }
+    mk.formula = { segs: [['“translate English to German: I have seen the cat.”', C.ink2], ['  →  ', C.mute], [`“${t5.tasks[0].text}”`, C.ink]], note: 'The task prefix changes while the model weights stay fixed. These examples use greedy decoding.' }
   }
 
   /* ---------- scene 2: span corruption ---------- */

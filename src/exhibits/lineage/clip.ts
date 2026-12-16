@@ -39,11 +39,11 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  towers: ['CLIP has two encoders. The text one is shaped like GPT-2 (causal, 12 layers) but outputs one vector, read at the end-of-text token, instead of next-token scores. The image one is a Vision Transformer. Each vector is projected to 512 numbers and scaled to length 1.', 'image → ViT → 512 · text → Transformer → 512'],
-  space: ['CLIP ViT-B/32 embeddings of four drawn shapes and their captions. Along the first principal component, images cluster on one side and text on the other (the “modality gap”); along the second, matching shapes and captions line up from heart to triangle.', 'length-1 vectors · dot product = cosine'],
-  matrix: ['Training scores every image against every caption in a batch with one matrix product, pushing the true diagonal pairs up and mismatched pairs down along both rows and columns. Hover any cell to inspect CLIP’s scores.', 'S = I · Tᵀ · softmax both ways'],
-  zeroshot: ['Because labels are just text, CLIP classifies without training for the task: write one caption per class, embed them, and pick the most similar. CLIP was never trained on these shapes, yet all eight answers here are right.', 'class = argmax cos(image, “a photo of a …”)'],
-  scale: ['The raw cosines are close together (0.2 to 0.4). CLIP multiplies them by a learned scale, the inverse of a temperature, before the softmax. It starts at 14.3 and training pushes it to its cap of 100, which turns small gaps into confident answers.', 'softmax(100 · cos)'],
+  towers: ['CLIP ViT-B/32 encodes each image and caption separately. The text encoder has 12 causal layers and reads the vector at the end-of-text token. Both encoders project their outputs to 512 dimensions and normalize them to unit length.', 'image → ViT → 512 · text → Transformer → 512'],
+  space: ['These points represent four shapes and their captions. In this projection, the first principal component separates images from text. The second puts each shape near its caption, from the heart to the triangle.', 'length-1 vectors · dot product = cosine'],
+  matrix: ['Each row compares an image with all the captions. Each column compares a caption with all the images. Training favors the matched pairs on the diagonal in both directions. Select a cell to read its score.', 'S = I · Tᵀ · softmax both ways'],
+  zeroshot: ['For zero-shot classification, write a caption for each class and choose the one closest to the image in embedding space. CLIP gets all eight shape and color labels right in this example.', 'class = argmax cos(image, “a photo of a …”)'],
+  scale: ['The cosine similarities here range from about 0.2 to 0.4. CLIP multiplies them by a learned scale before softmax. Raising the scale from its initial value of 14.3 to 100 sharpens the probabilities without changing the ranking.', 'softmax(100 · cos)'],
 }
 
 export function mountClip(root: HTMLElement, nav: Nav): () => void {

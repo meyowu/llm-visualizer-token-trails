@@ -40,12 +40,12 @@ const COMPARE: Record<string, [string, string]> = {
 }
 
 const CAPS: Record<string, [string, string]> = {
-  chain: [`GPT-2 small reads “${bp.text}” and scores its ${N} next-token guesses: mean loss ${bp.loss}. Training needs, for each of its 124M weights, how the loss would change if that weight moved. Backpropagation gets all of them in one pass from the loss back to the input.`, `loss ${bp.loss} · 124M gradients in one backward pass`],
-  linear: [`Take block 12’s last matrix, y = x · W. Its gradient is dW = Xᵀ · dY: each weight’s blame is its input times the gradient arriving at its output, summed over the ${N} positions. Hover a cell for its sum.`, `dW = Xᵀ · dY · summed over ${N} positions`],
-  down: [`The same layer also passes blame to its input, dX = dY · Wᵀ, and so on down: through GELU (times its slope), the up-projection, LayerNorm, and attention. Every weight matrix gets its dW on the way. The residual add copies the gradient straight past each sub-layer.`, 'each layer: keep dW, pass dX down'],
-  blame: [`Position i’s loss can only reach tokens at or before i, because attention never looked ahead. Each row is one position’s loss; each column is how strongly it reaches that token’s embedding.`, 'loss at i → embeddings at j ≤ i'],
-  depth: [`The gradient reaches every block. Its size on the residual stream barely shrinks from block 12 to block 1, because each block adds to the stream and the gradient flows back through the adds unchanged. Only the embeddings see it grow, as LayerNorm divides their small vectors less.`, 'residual adds keep the gradient alive'],
-  check: [`To check, nudge one weight by ±0.0001, run the model forwards twice, and see how the loss moves. The slope matches backpropagation to six digits. That takes two passes per weight; backpropagation gets all 124M at the cost of about two.`, '(L(w + ε) − L(w − ε)) / 2ε = ∂L/∂w'],
+  chain: [`For “${bp.text}”, GPT-2 small makes ${N} next-token predictions with a mean loss of ${bp.loss}. One backward pass computes how sensitive that loss is to each of the model’s 124M parameters.`, `loss ${bp.loss} · 124M gradients in one backward pass`],
+  linear: [`The last projection in block 12 computes Y = X · W, omitting the bias here. Its weight gradient dW = Xᵀ · dY sums contributions from ${N} positions. Select a cell to see the terms.`, `dW = Xᵀ · dY · summed over ${N} positions`],
+  down: ['The input gradient is dX = dY · Wᵀ. Continue through GELU, the input projection, LayerNorm and attention. At each residual addition the gradient travels down both branches.', 'each layer: keep dW, pass dX down'],
+  blame: ['Rows are prediction positions and columns are input positions. Each cell shows the norm of the loss gradient with respect to an input embedding. The causal mask makes every entry above the diagonal zero.', 'loss at i → embeddings at j ≤ i'],
+  depth: ['In this example the residual stream’s gradient norm changes little from block 12 to block 1. Each shortcut passes the gradient unchanged. The other branch adds its own contribution.', 'Gradient paths through a residual block'],
+  check: ['Perturb one weight by ±0.0001 and compare the two losses. This central difference approximates a single derivative in two forward passes. One backward pass gives all 124M derivatives.', '(L(w + ε) − L(w − ε)) / (2ε) ≈ ∂L/∂w'],
 }
 
 export function mountBackprop(root: HTMLElement, nav: Nav): () => void {
@@ -238,7 +238,7 @@ function scenes({ stage, mk, k }: Env) {
       const num = (v: number) => { const [m, e] = Math.abs(v).toExponential(5).split('e'); return `${v < 0 ? '−' : ' '}${m} × 10${e.startsWith('-') ? '⁻' : ''}${sup(e.replace(/[-+]/, ''))}` }
       // the method's name (translated) and its number (as is) in two columns
       ctx.fillText('backprop', x0 + 20, y + 26)
-      raw(() => { ctx.fillText('(L(w+ε) − L(w−ε)) / 2ε', x0 + 20, y + 48); ctx.fillText(num(c2.backprop), x0 + 20 + 24 * 7.2, y + 26); ctx.fillText(num(c2.finite), x0 + 20 + 24 * 7.2, y + 48) })
+      raw(() => { ctx.fillText('(L(w+ε) − L(w−ε)) / (2ε)', x0 + 20, y + 48); ctx.fillText(num(c2.backprop), x0 + 20 + 24 * 7.2, y + 26); ctx.fillText(num(c2.finite), x0 + 20 + 24 * 7.2, y + 48) })
     })
     mk.formula = { segs: [['ε = 10⁻⁴', C.ink2], ['   ·   ', C.mute], ['2 forward passes per weight', C.ink2], ['   vs   ', C.mute], ['1 backward pass for all 124M', C.ink]], note: 'Numerical checks like this are how backpropagation code is tested. Frameworks (PyTorch’s autograd) derive the backward pass from the forward code automatically.' }
   }

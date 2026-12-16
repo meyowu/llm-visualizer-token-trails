@@ -6,7 +6,7 @@ import { C, blend, rgba } from '../../core/theme'
 import { clamp, eio, eout, lerp, reducedMotion } from '../../core/util'
 import { F, chipW, drawChip, fillRich, mathName, mathRun, plate, subLabel, useCtx } from '../../core/draw'
 import { MatrixKit, fmt, gemm, lr, type M, type Rect } from '../../core/matrix'
-import { tf } from '../../core/i18n'
+import { t as translate, tf } from '../../core/i18n'
 import { teach } from '../learn'
 import type { Nav } from '../registry'
 import { TOY, attention, laneMix, matmul, promptTokens, transpose, type Head } from './model'
@@ -52,7 +52,7 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
       { label: 'heads', value: String(TOY.heads), real: '12' },
     ],
   })
-  const stage = new Stage(frame.stageHost, 1040, 470, 'Step-by-step attention: X times W_Q, W_K and W_V gives Q, K and V; Q times K transposed gives scores, which are scaled, masked and softmaxed into attention weights A; A times V is projected by W_O and added back to the residual stream.')
+  const stage = new Stage(frame.stageHost, 1040, 470, 'Project X into queries, keys and values. Scale the query–key scores, apply a causal mask and take a row-wise softmax. Use these weights to combine the values, then project the result and add it to the residual stream.')
   const ctx = stage.ctx
   const player = new Player(PHASES, frame.controls, { playing: !reduced })
   teach(player, 'attention')
@@ -63,7 +63,7 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
   })
   const prog = (id: string) => player.prog(id)
   // "break it": recompute this head without the ÷√d scale or without the causal mask
-  const BREAKS = ['as trained', 'no ÷√d', 'no mask']
+  const BREAKS = ['standard', 'no ÷√d', 'no mask']
   toggle(player.meta, 'Variants', BREAKS, S.brk, (i) => { S.brk = i; sync(); player.refreshSteps() })
   function broken(h: Head): Head {
     if (!S.brk) return h
@@ -80,9 +80,9 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
   const breakNote = () => {
     if (S.brk === 1) {
       const peak = (A: M) => A.reduce((s, r) => s + Math.max(...r), 0) / A.length
-      return ` Broken: without ÷√d the rows get sharper (largest weight per row ${fmt(peak(hd().A))} instead of ${fmt(peak(R.heads[S.head].A))}). At GPT-2's d_head 64 the scores would be 8× too large and each row would collapse onto one token.`
+      return translate(` Without scaling, the average of the row maxima is ${fmt(peak(hd().A))}, compared with ${fmt(peak(R.heads[S.head].A))} with scaling.`)
     }
-    if (S.brk === 2) return ` Broken: without the mask ${tl(0)} attends to ${tl(1)} and later tokens. In training that is reading the answer: position i could copy token i + 1.`
+    if (S.brk === 2) return tf(' Here {} can read {}, its training target, along with every later token.', tl(0), tl(1))
     return ''
   }
 
@@ -240,8 +240,8 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
     }
     drawOps(L.opsX, L.S.y, c, [
       ['Q · Kᵀ', clamp((ps - 0.22) / 0.75), 'one dot product per cell'],
-      ['÷ √d_head', pc, S.brk === 1 ? 'skipped (broken)' : `÷ ${Math.sqrt(TOY.dh)}  (GPT-2: ÷ 8)`],
-      ['mask', pm, S.brk === 2 ? 'skipped (broken)' : 'set j > i to −∞'],
+      ['÷ √d_head', pc, S.brk === 1 ? 'skipped' : `÷ ${Math.sqrt(TOY.dh)}  (GPT-2: ÷ 8)`],
+      ['mask', pm, S.brk === 2 ? 'skipped' : 'set j > i to −∞'],
       ['softmax', pso, 'each row sums to 1'],
     ], tr)
 
@@ -253,12 +253,12 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
       const n = S.brk === 2 ? N : i + 1, row = h.Ss[i].slice(0, n), arow = h.A[i].slice(0, n)
       mk.formula = {
         segs: [[`A[${i}]`, C.ink], ['  =  softmax( ', C.mute], [row.map(fmt).join(', '), C.ink2], [' )  =  ', C.mute], [arow.map((v) => v.toFixed(2)).join(', '), C.ink]],
-        note: `The ${n} tokens ${tl(i)} can see: exponentiate, divide by the sum. The largest score gets the largest share. Real code subtracts the row’s max first: the same result, and exp never overflows.${breakNote()}`,
+        note: tf('For {}, softmax uses {} visible positions. Subtracting the row maximum before exponentiation prevents overflow without changing the weights.', tl(i), n) + breakNote(),
       }
       ctx.strokeStyle = rgba(C.ink, 0.9); ctx.lineWidth = 1.5; ctx.strokeRect(L.S.x - 1, L.S.y + i * c - 1, N * c + 2, c + 2)
     } else if (pm > 0) {
       mk.formula = S.brk === 2
-        ? { segs: [['no mask', C.ink], ['    (broken)', C.mute]], note: 'Every token now sees every other one, later ones included.' + breakNote() }
+        ? { segs: [['no mask', C.ink], ['    (disabled)', C.mute]], note: translate('The causal mask is off.') + breakNote() }
         : { segs: [['S′[i,j]  =  −∞', C.ink], ['    when j > i', C.mute]], note: 'Token i sees only itself and earlier tokens. exp(−∞) = 0, so these weights become 0.' }
     } else if (pc > 0) {
       mk.formula = S.brk === 1
@@ -366,7 +366,7 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
 
     const f = resolve({ Out: { g, K: TOY.d } })
     if (f) gemmOverlay({ A: L.CC, Av: R.concat, B: L.Wo, Bv: R.Wo, C: L.Out, f, names: ['out', 'concat', 'W_O'], note: `${tl(f.i)}'s attention output, dim ${f.j}: W_O mixes what the two heads found.` })
-    else if (pr > 0) mk.formula = { segs: [['h′  =  h + attn_out', C.ink]], note: "The result is added to the residual stream, not substituted for it. Each row's color is what that token gathered from the others." }
+    else if (pr > 0) mk.formula = { segs: [['h′  =  h + attn_out', C.ink]], note: 'The output projection feeds back into the residual stream. The colors illustrate how the head combined the values.' }
   }
 
   /* ---------- frame ---------- */
@@ -383,13 +383,13 @@ export function mountAttention(root: HTMLElement, nav: Nav): () => void {
   }
 
   const CAPS: Record<string, [string, string]> = {
-    qkv: ['X (after ln_1) is multiplied by W_Q, W_K and W_V; GPT-2 adds biases, which this small example omits. A query is what a token looks for, a key what it offers and a value what it passes on when selected. GPT-2 computes all three in one GEMM, X · W_qkv.', 'GPT-2 [N×768]·[768×2304] + b · 3.5 MFLOPs / token'],
-    scores: ["Q times K transposed. Row i, column j is the dot product of token i's query with token j's key: how much i should attend to j. Each head works in its own slice of d_model / heads numbers (64 in GPT-2, 4 here). The grid is N × N: 25 cells here, over a million per head at 1,024 tokens, so doubling the context quadruples this step.", 'GPT-2 12 × [N×64]·[64×N]'],
-    scale: ['Divide by √d_head. Dot products grow with dimension; scaling keeps softmax from saturating from the start.', 'toy ÷ 2 · GPT-2 ÷ 8'],
-    mask: ['Position i predicts token i + 1, so it may only look at positions ≤ i: the upper triangle is set to −∞. In training every position is predicted at once, and without the mask each could just read the next word.', 'causal: j > i → −∞'],
-    softmax: ['Softmax normalises each row into weights summing to 1, turning −∞ into 0. Each row is one token’s attention distribution. These small example weights are random; see Forward pass for GPT-2’s trained heads.', 'A = softmax(S / √d + mask)'],
-    av: ['Weight the rows of V by attention and sum them. Output row i blends the values of every visible token, and its color blends with them. The panel on the right breaks down the current row.', 'GPT-2 12 × [N×N]·[N×64]'],
-    out: ["Concatenate the heads' outputs, multiply by W_O to mix them, and add the result back to the residual stream. Several small heads can each follow a different relation for the cost of one big one. In code: (B, T, 768) is split into (B, 12, T, 64) for attention and merged back here.", 'GPT-2 [N×768]·[768×768] + b · 1.2 MFLOPs / token'],
+    qkv: ['Three projections of X produce queries, keys and values. GPT-2 computes them together as X · W_qkv + b. This small example draws the projections separately and omits the biases.', 'GPT-2 [N×768]·[768×2304] + b · 3.5 MFLOPs / token'],
+    scores: ['Entry (i, j) of QKᵀ is the dot product of query i and key j. Each head has an N × N score matrix, so doubling the sequence length quadruples the number of scores.', 'GPT-2 12 × [N×64]·[64×N]'],
+    scale: ['Divide by √d_head. This keeps the spread of the scores in check as the head dimension grows. The divisor is 2 here and 8 in GPT-2 small.', 'toy ÷ 2 · GPT-2 ÷ 8'],
+    mask: ['Position i predicts the next token. Setting scores above the diagonal to −∞ blocks access to later positions, even when training processes the entire sequence at once.', 'causal: j > i → −∞'],
+    softmax: ['Each row of softmax weights sums to 1. Masked positions get 0. The numbers here come from a small illustrative model. The forward pass page shows trained GPT-2 heads.', 'A = softmax(S / √d + mask)'],
+    av: ['Row i of the attention matrix gives the weights for summing the rows of V. The panel on the right shows how much each position contributes to this sum.', 'GPT-2 12 × [N×N]·[N×64]'],
+    out: ['GPT-2 small concatenates 12 head outputs of 64 dimensions each. The output projection mixes the resulting 768 features before adding the result to the residual stream.', 'GPT-2 [N×768]·[768×768] + b · 1.2 MFLOPs / token'],
   }
 
   if (reduced && player.t === 0) player.t = player.start('av') + 4

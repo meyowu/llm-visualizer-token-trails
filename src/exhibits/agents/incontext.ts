@@ -1,5 +1,5 @@
 import { F, chipW, ctx, drawChip } from '../../core/draw'
-import { t } from '../../core/i18n'
+import { t, tf } from '../../core/i18n'
 import { C, rgba } from '../../core/theme'
 import { clamp, eout } from '../../core/util'
 import { symbolText } from '../../lib/gpt2/bpe'
@@ -33,19 +33,18 @@ const COMPARE: Record<string, [string, string]> = {
   program: ['GPT-2’s forward pass', 'anatomy?phase=pick'],
   copy: ['attention weights', 'anatomy/attention?phase=softmax'],
   bias: ['the weighted sum of values', 'anatomy/attention?phase=av'],
-  instruct: ['special tokens and ids', 'anatomy/tokenizer?phase=ids'],
-}
-
-const CAPS: Record<string, [string, string]> = {
-  zero: [`With only “${Q}:” to go on, GPT-2 small favours a newline or “The”. It gives “ Cairo” a probability of ${pct(CAP.rows[0].p)}.`, `p( Cairo | “${Q}:” ) = ${pct(CAP.rows[0].p)}`],
-  shots: [`One country–capital example raises the probability of “ Cairo” to ${pct(CAP.rows[1].p)}. GPT-2’s weights stay fixed. With one example, the correct capital ranks first for ${icl.curve[1].top1} of ${icl.countries} countries.`, 'examples in the context, weights fixed'],
-  program: [`Keep the question and swap the examples, and GPT-2 switches tasks between capital, language and continent. Each top prediction shown comes after just two examples: in-context learning lets the prompt steer the task without touching weights.`, 'same weights · same question · three tasks'],
-  copy: [`Part of how: in ${layerHead}, the last “:” puts ${pct(HEAD.share)} of its attention on the words that followed the earlier colons, the answers. It looks for what came after this token before and copies from there. Heads that do this are called induction heads.`, `${layerHead}: attention from the last “:”`],
-  bias: [`Copying also brings bias. With two “Europe” labels among three examples, GPT-2 says “ Europe” for ${Q}; “ Africa” drops to ${pct(T.continent.rows[3].p)}. With capitals, the last example (Rome) pulls in “ Rome” and “ Milan”. More examples do not help here: ${icl.curve[1].top1}, ${icl.curve[2].top1}, ${icl.curve[3].top1}, ${icl.curve[4].top1} of ${icl.countries} right with 1 to 4.`, 'majority and recency bias'],
-  instruct: [`Given only the instruction, GPT-2 keeps writing text like its training data. ${icl.tuned.model} was instruction-tuned: trained further on instructions and answers in a chat template. It answers “${icl.tuned.answer}” with no examples. Examples still help to pin down a format, at ${extra} tokens for three here, paid on every call.`, 'the instruction is the program'],
+  instruct: ['special tokens and IDs', 'anatomy/tokenizer?phase=ids'],
 }
 
 export function mountInContext(root: HTMLElement, nav: Nav): () => void {
+  const CAPS: Record<string, [string, string]> = {
+    zero: [`With just “${Q}:” as context, GPT-2 small favors a newline or “The”. Its probability for “ Cairo” rounds to ${pct(CAP.rows[0].p)}.`, `p( Cairo | “${Q}:” ) = ${pct(CAP.rows[0].p)}`],
+    shots: [`Adding a single country–capital pair raises the probability of “ Cairo” to ${pct(CAP.rows[1].p)}. With the same example format, GPT-2 ranks the correct capital first for ${icl.curve[1].top1} of ${icl.countries} countries. Its weights stay fixed.`, 'examples in the context, weights fixed'],
+    program: ['Keep the question fixed and change the two examples. Compare GPT-2’s predictions when the examples pair a country with its capital, language or continent.', 'same weights · same question · three tasks'],
+    copy: [tf('In {}, the final colon assigns {} of its attention to tokens that followed earlier colons. This pattern of attending to what came after a previous match is characteristic of an induction head.', t(layerHead), pct(HEAD.share)), `${layerHead}: attention from the last “:”`],
+    bias: [tf('With Europe in two of three examples, GPT-2 predicts Europe for {}. Africa gets probability {}. For the capitals task, one through four examples give {}, {}, {} and {} correct top predictions out of {}.', Q, pct(T.continent.rows[3].p), icl.curve[1].top1, icl.curve[2].top1, icl.curve[3].top1, icl.curve[4].top1, icl.countries), 'majority and recency bias'],
+    instruct: [tf('With only an instruction, GPT-2 continues the text. The instruction-tuned {} answers {} without examples. Adding three examples to specify the format costs another {} tokens per prompt here.', icl.tuned.model, icl.tuned.answer, extra), 'An instruction without examples'],
+  }
   return mountExhibit(root, nav, {
     frame: {
       legend: ['tokens', 'plates'],

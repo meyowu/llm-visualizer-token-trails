@@ -71,7 +71,7 @@ const BAL = (() => {
 const kib = (perLayer: number, layers = 61) => (perLayer * layers * 2) / 1024
 const CACHE: [string, number, string][] = [
   ['MHA', kib(2 * 128 * 128), '128 key and 128 value heads'],
-  ['GQA', kib(2 * 8 * 128), '8 key/value heads (as LLaMA 3)'],
+  ['GQA', kib(2 * 8 * 128), '8 key/value heads (as Llama 3)'],
   ['MQA', kib(2 * 128), '1 key/value head'],
   ['MLA', kib(512 + 64), 'latent 512 + RoPE key 64'],
   ['GPT-2 small', kib(2 * 12 * 64, 12), 'MHA, 12 layers of 768'],
@@ -79,15 +79,15 @@ const CACHE: [string, number, string][] = [
 
 const COMPARE: Record<string, [string, string]> = {
   blocks: ['GPT-2’s block', 'anatomy/layernorm?phase=stream'], mla: ['GPT-2’s K and V', 'anatomy/attention?phase=qkv'],
-  cache: ['LLaMA’s GQA', 'lineage/llama?phase=gqa'], moe: ['Mixtral’s experts', 'lineage/mixtral?phase=dispatch'], balance: ['Mixtral’s balancing loss', 'lineage/mixtral?phase=balance'],
+  cache: ['Llama’s GQA', 'lineage/llama?phase=gqa'], moe: ['Mixtral’s experts', 'lineage/mixtral?phase=dispatch'], balance: ['Mixtral’s balancing loss', 'lineage/mixtral?phase=balance'],
 }
 
 const CAPS: Record<string, [string, string]> = {
-  blocks: ['DeepSeek-V3 changes both halves of GPT-2’s block. Attention becomes multi-head latent attention (MLA), which caches one small latent per token instead of every head’s keys and values. The MLP becomes DeepSeekMoE: one shared expert plus 256 small routed experts, 8 per token.', '61 layers · 671B total · 37B per token'],
-  mla: ['MLA squeezes each token’s vector into a latent c of 512 numbers (2 here) and caches only that. Every head’s keys and values are rebuilt from c by up-projections. Position goes into a separate 64-number RoPE key shared by all heads, which is cached too. Hover the cells.', 'c = h · W_DKV · K = c · W_UK · V = c · W_UV'],
-  cache: ['Per token and layer, full multi-head attention would cache 2 × 128 heads × 128 numbers; MLA caches 512 + 64. Over 61 layers that is 3.8 MiB against 69 KiB per token, 57 times less, which is what makes a 128K-token context affordable.', '(512 + 64) × 61 layers × 2 bytes'],
-  moe: ['DeepSeekMoE splits the experts into many small ones: 256 routed experts, 8 chosen per token, plus one shared expert every token uses. Scores are sigmoids, normalised over the chosen 8. More, smaller experts give far more combinations to specialise.', '1 shared + top 8 of 256 routed'],
-  balance: ['To balance load without an auxiliary loss, each expert gets a routing bias added only during selection. After each step, overloaded experts lower their bias and underused ones raise theirs (shown with 16 experts and 64 tokens).', 'choose by s_i + b_i · weight by s_i'],
+  blocks: ['DeepSeek-V3 uses multi-head latent attention (MLA). The first three layers have dense MLPs. Each later layer uses one shared expert and routes each token to 8 of 256 other experts.', '61 layers · 671B total · 37B per token'],
+  mla: ['MLA caches a 512-dimensional vector for the key and value content plus a 64-dimensional key for rotary positions. The small example reconstructs each head’s keys and values from a two-dimensional vector.', 'c = h · W_DKV · K = c · W_UK · V = c · W_UV'],
+  cache: ['At 16-bit precision across 61 layers, MLA uses about 69 KiB per token. A hypothetical MHA version with 128 heads of 128 dimensions would use 3.8 MiB per token.', '(512 + 64) × 61 layers × 2 bytes'],
+  moe: ['The shared expert processes every token. This simplified router selects 8 of 256 experts and normalizes their sigmoid scores to sum to 1. The full model also groups experts and scales their combined output.', '1 shared + top 8 of 256 routed'],
+  balance: ['The routing bias affects expert selection. After each step, the bias decreases for overloaded experts and increases for underused ones. This example uses 16 experts and 64 tokens.', 'choose by s_i + b_i · weight by s_i'],
 }
 
 export function mountDeepseek(root: HTMLElement, nav: Nav): () => void {
@@ -109,7 +109,7 @@ export function mountDeepseek(root: HTMLElement, nav: Nav): () => void {
       ],
     },
     size: [1040, 480],
-    aria: 'DeepSeek-V3 compared with GPT-2: multi-head latent attention caches one small latent per token instead of all keys and values, and each MLP becomes a shared expert plus 8 of 256 small routed experts, balanced by a per-expert bias.',
+    aria: 'DeepSeek-V3 caches a compact latent vector and a position key. Its MoE layers combine a shared expert with eight routed experts per token. The final diagram shows how routing biases balance load.',
     phases: PHASES, learn: 'deepseek', tokens: TOKS, compare: COMPARE, caps: CAPS,
     still: ['mla', 11],
     hints: {
@@ -252,7 +252,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
       ctx.font = F.mono(12); ctx.fillStyle = rgba(isMla ? C.ink : C.ink2, a * g); ctx.fillText(at, W - pad - 130, y + 19)
     })
     const ra = eout(clamp((p - 0.75) / 0.1))
-    caption(`MLA caches ${Math.round(CACHE[0][1] / CACHE[3][1])}× less than MHA and about twice MQA, and the DeepSeek-V2 paper reports better quality than MHA`, x0, top + 44 + CACHE.length * rowH + 16, ra, C.ink2, 'left')
+    caption(`In this example, MHA uses about ${Math.round(CACHE[0][1] / CACHE[3][1])} times as much cache as MLA`, x0, top + 44 + CACHE.length * rowH + 16, ra, C.ink2, 'left')
     mk.formula = { segs: [['MHA  2 × 128 × 128 × 61 × 2 B = 3.8 MiB', C.ink2], ['     ·     ', C.mute], ['MLA  (512 + 64) × 61 × 2 B = 68.6 KiB', C.ink]], note: 'The cache grows with every token of every sequence being served, so its size per token sets how long a context and how large a batch fit in GPU memory.' }
   }
 
@@ -343,7 +343,7 @@ function scenes({ stage, ctx, mk, k }: Env) {
     ctx.font = F.small; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = rgba(C.mute, fin)
     fillRich('b_i −= γ if overloaded, += γ if idle', cx0, cy1 + 70)
     fillRich('gate weights still use s_i alone', cx0, cy1 + 88)
-    mk.formula = { segs: [['chosen = top-k of (s_i + b_i)', C.ink], ['     ·     ', C.mute], ['weight ∝ s_i', C.ink2], ['     ·     ', C.mute], [`b_i ± γ each step (γ = ${GAMMA} here, 0.001 in V3)`, C.ink2]], note: 'The bias changes which experts are chosen but not how much their outputs count, so balancing does not distort the training signal the way an auxiliary loss can. V3 keeps only a very small sequence-level balance loss as a safeguard.' }
+    mk.formula = { segs: [['chosen = top-k of (s_i + b_i)', C.ink], ['     ·     ', C.mute], ['weight ∝ s_i', C.ink2], ['     ·     ', C.mute], [`b_i ± γ each step (γ = ${GAMMA} here, 0.001 in V3)`, C.ink2]], note: 'The selection bias changes which experts run. The model uses the original affinity scores to weight their outputs. DeepSeek-V3 also uses a small sequence-level balance loss.' }
   }
 
   return { blocks: sceneBlocks, mla: sceneMla, cache: sceneCache, moe: sceneMoe, balance: sceneBalance }

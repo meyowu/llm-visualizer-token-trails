@@ -510,3 +510,108 @@ test('glossary lookup ranks a complete term ahead of a longer term that contains
   }
   assert.deepEqual(p.errors, [])
 })
+
+test('the bilingual glossary has matching entries and specific terms take precedence', async (t) => {
+  const p = await open(t, '/glossary/')
+  const inspect = () => p.evaluate(async () => {
+    const { TERMS, withTerms } = await import('/src/core/glossary.ts')
+    const { terms } = await import('/src/locales/zh/terms.ts')
+    const { lang } = await import('/src/core/i18n.ts')
+    const marked = document.createElement('div')
+    const phrase = lang === 'en' ? 'online softmax' : terms['Online softmax'][0]
+    marked.innerHTML = withTerms(`<b>${phrase}</b> and softmax. A linear layer. Adam and AdamW.`)
+    const matches = [...marked.querySelectorAll('abbr')].map((el) => [el.textContent, el.title])
+    const names = TERMS.map((entry) => entry.term)
+    const definition = (name) => lang === 'en' ? TERMS.find((entry) => entry.term === name).def : terms[name][1]
+    return {
+      aligned: JSON.stringify(names.sort()) === JSON.stringify(Object.keys(terms).sort()),
+      missing: Object.entries(terms).filter(([, [name, def]]) => !name || !/\p{Script=Han}/u.test(def)).map(([k]) => k),
+      matches, expected: [[phrase, definition('Online softmax')], ['softmax', definition('Softmax')], ['Adam', definition('Adam')]],
+    }
+  })
+  for (const locale of ['en', 'zh-CN']) {
+    if (locale === 'zh-CN') {
+      await click(p, '.lang-btn')
+      await waitFor(p, () => document.documentElement.lang === 'zh-CN' && !!document.querySelector('.glosshead input'))
+    }
+    const result = await inspect()
+    assert.ok(result.aligned)
+    assert.deepEqual(result.missing, [])
+    assert.deepEqual(result.matches, result.expected)
+  }
+  assert.deepEqual(p.errors, [])
+})
+
+test('questions, choices, explanations and recaps have Chinese entries', async (t) => {
+  const p = await open(t, '/zh/')
+  const missing = await p.evaluate(async () => {
+    const { norm } = await import('/src/core/i18n.ts')
+    const { ZH } = await import('/src/locales/zh/index.ts')
+    const { learnTexts } = await import('/src/exhibits/learn.ts')
+    const keys = new Set(Object.keys(ZH).map((key) => key.toLowerCase()))
+    return Object.entries(learnTexts()).flatMap(([page, texts]) =>
+      texts.filter((s) => /[a-z]/i.test(s) && !keys.has(norm(s.trim()).key.toLowerCase())).map((s) => [page, s]))
+  })
+  assert.deepEqual(missing, [])
+  assert.deepEqual(p.errors, [])
+})
+
+test('the Chinese tokenizer preserves input and explains repeated IDs for arbitrary text', async (t) => {
+  const p = await open(t, '/zh/anatomy/tokenizer/?phase=decode', { init: `
+    const fill = CanvasRenderingContext2D.prototype.fillText
+    window.labels = []
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (text === 'Training' || text === '训练') window.labels.push(text)
+      return fill.call(this, text, ...args)
+    }
+  ` })
+  await waitFor(p, () => document.documentElement.lang === 'zh-CN' && !!document.querySelector('.f-note')?.textContent)
+  const show = (id, text) => p.evaluate(([id, text]) => {
+    const input = document.querySelector('.textin input')
+    const player = window.__ttPlayer
+    player.setPlaying(false)
+    window.labels.length = 0
+    input.value = text
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    const step = player.phases.find((s) => s.id === id)
+    player.seek(step.start + 0.93 * step.dur)
+  }, [id, text])
+  for (const phase of ['split', 'decode']) {
+    await show(phase, 'Training')
+    await waitFor(p, () => window.labels.length > 0)
+    assert.deepEqual(await p.evaluate(() => [...new Set(window.labels)]), ['Training'])
+  }
+  await show('ids', 'the cat the cat the cat')
+  await waitFor(p, () => document.querySelector('.f-note').textContent.includes('3797'))
+  const note = await p.evaluate(() => document.querySelector('.f-note').textContent)
+  assert.match(note, /Ġcat/)
+  assert.match(note, /位置/)
+  assert.doesNotMatch(note, /twice|两次|\{\d*\}/)
+  assert.deepEqual(p.errors, [])
+})
+
+test('dynamic captions switch languages in both directions without reloading a module', async (t) => {
+  const p = await open(t, '/training/tokenizer/?phase=count')
+  const read = () => p.evaluate(() => ({
+    caption: document.querySelector('.view .cap-text').textContent,
+    step: document.querySelectorAll('.view details.steps li > p')[1].textContent,
+    phase: window.__ttPlayer.cur().id,
+  }))
+  const initial = await read()
+  assert.equal(initial.phase, 'count')
+  assert.match(initial.caption, /\d+/)
+  assert.equal(initial.step, initial.caption)
+  for (const locale of ['zh-CN', 'en']) {
+    await p.evaluate(() => { window.previousView = document.querySelector('.view') })
+    await click(p, '.lang-btn')
+    await waitFor(p, () => !window.previousView.isConnected && !!document.querySelector('.view .cap-text')?.textContent)
+    const current = await read()
+    assert.equal(current.phase, 'count')
+    assert.equal(current.caption, current.step)
+    assert.equal(/\p{Script=Han}/u.test(current.caption), locale === 'zh-CN')
+    assert.doesNotMatch(current.caption, /\{\d*\}|undefined/)
+    assert.deepEqual(current.caption.match(/\d+/g), initial.caption.match(/\d+/g))
+    if (locale === 'en') assert.deepEqual(current, initial)
+  }
+  assert.deepEqual(p.errors, [])
+})
